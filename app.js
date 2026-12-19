@@ -807,11 +807,13 @@
         });
       }
     });
-    const blob = normalize(`${item.title || ""} ${item.summary || ""} ${item.body || ""}`);
+    // Verifica menção no título, resumo e 1º parágrafo (lead), evitando puxar notícias sobre outros jogadores que só citam adversários de passagem no corpo
+    const firstParagraph = String(item.body || "").split(/\n\s*\n/)[0] || "";
+    const leadBlob = normalize(`${item.title || ""} ${item.summary || ""} ${firstParagraph}`);
     for (const term of terms) {
       const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const re = new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i");
-      if (re.test(blob)) return true;
+      if (re.test(leadBlob)) return true;
     }
     return false;
   }
