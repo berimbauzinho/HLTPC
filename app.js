@@ -1291,7 +1291,16 @@
       document.querySelectorAll("[data-match-stats-tab]").forEach((tab) => tab.classList.toggle("active", tab === button));
       document.querySelectorAll("[data-match-stats-panel]").forEach((panel) => { panel.hidden = panel.dataset.matchStatsPanel !== button.dataset.matchStatsTab; });
     }));
-    window.HLTPCDemoAnalyzer?.mount(document.querySelector("#matchDemoAnalyzer"), { teamA, teamB, matchId: match.id });
+    const demoLinks = [];
+    (match.maps || []).forEach((map, index) => {
+      if (map.status !== "not-played" && map.demoUrl) {
+        demoLinks.push({ label: map.name || mapLabel(map.mapName) || `Mapa ${index + 1}`, url: map.demoUrl });
+      }
+    });
+    if (!demoLinks.length && match.demoUrl) {
+      demoLinks.push({ label: mapLabel(match.demoInfo?.mapName) || "Demo da partida", url: match.demoUrl });
+    }
+    window.HLTPCDemoAnalyzer?.mount(document.querySelector("#matchDemoAnalyzer"), { teamA, teamB, matchId: match.id, demoLinks });
   }
 
   let matchRenderToken = 0;

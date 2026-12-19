@@ -767,6 +767,16 @@
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
     };
 
+    const demoLinks = Array.isArray(matchContext?.demoLinks) ? matchContext.demoLinks.filter((d) => d && d.url) : [];
+    const linkedMarkup = demoLinks.length ? `
+          <div class="demo-linked-list">
+            <span>Demos vinculadas a esta partida (Google Drive)</span>
+            <div class="demo-linked-buttons">
+              ${demoLinks.map((d) => `<a class="lt-btn lt-btn-ghost lt-btn-mini" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>${esc(d.label)}</span></a>`).join("")}
+            </div>
+            <p class="demo-linked-note">O Google Drive bloqueia leitura direta pelo navegador (CORS). Baixe a demo acima e solte o arquivo <code>.dem</code> aqui para abrir o replay 2D.</p>
+          </div>` : "";
+
     const renderDropzone = (statusText = "", progress = 0, errorText = "") => {
       stopLoop();
       container.innerHTML = `
@@ -790,6 +800,7 @@
               <span>Testar com Replay Simulado</span>
             </button>
           </div>
+          ${linkedMarkup}
           ${statusText ? `<div class="demo-progress"><div><b style="width:${progress}%"></b></div><small>${esc(statusText)}</small></div>` : ""}
           ${errorText ? `<p class="demo-error">${esc(errorText)}</p>` : ""}
         </div>`;
