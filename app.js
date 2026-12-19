@@ -746,7 +746,7 @@
 
     container.innerHTML = `<div class="empty compact"><b>Carregando estatísticas CS2 / FACEIT de ${escapeHtml(player)}…</b></div>`;
     try {
-      const res = await fetch(`/api/player-cs-profile?steamId=${encodeURIComponent(steamId)}`);
+      const res = await fetch(`/.netlify/functions/player-cs-profile?steamId=${encodeURIComponent(steamId)}`);
       const payload = res.ok ? await res.json() : { found: false };
       csProfileCache.set(steamId, payload);
       renderData(payload);
