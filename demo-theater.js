@@ -47,6 +47,89 @@
     return clean.startsWith("de_") ? `./assets/maps/icon-${clean}.png` : "";
   }
 
+  const WEAPON_ICON_MAP = {
+    "ak-47": "ak47", "ak47": "ak47",
+    "awp": "awp",
+    "m4a1-s": "m4a1_silencer", "m4a1 silencer": "m4a1_silencer", "m4a1_silencer": "m4a1_silencer",
+    "m4a4": "m4a1", "m4a1": "m4a1",
+    "famas": "famas",
+    "galil ar": "galilar", "galilar": "galilar",
+    "aug": "aug",
+    "sg 553": "sg556", "sg556": "sg556", "sg553": "sg556",
+    "ssg 08": "ssg08", "ssg08": "ssg08",
+    "g3sg1": "g3sg1",
+    "scar-20": "scar20", "scar20": "scar20",
+    "desert eagle": "deagle", "deagle": "deagle",
+    "usp-s": "usp_silencer", "usp silencer": "usp_silencer", "usp_silencer": "usp_silencer",
+    "glock-18": "glock", "glock": "glock",
+    "p2000": "hkp2000", "hkp2000": "hkp2000",
+    "p250": "p250",
+    "five-seven": "fiveseven", "fiveseven": "fiveseven",
+    "tec-9": "tec9", "tec9": "tec9",
+    "cz75-auto": "cz75a", "cz75a": "cz75a",
+    "dual berettas": "elite", "elite": "elite",
+    "r8 revolver": "revolver", "revolver": "revolver",
+    "mp9": "mp9",
+    "mac-10": "mac10", "mac10": "mac10",
+    "mp7": "mp7",
+    "mp5-sd": "mp5sd", "mp5sd": "mp5sd",
+    "ump-45": "ump45", "ump45": "ump45",
+    "p90": "p90",
+    "pp-bizon": "bizon", "bizon": "bizon",
+    "xm1014": "xm1014",
+    "mag-7": "mag7", "mag7": "mag7",
+    "nova": "nova",
+    "sawed-off": "sawedoff", "sawedoff": "sawedoff",
+    "m249": "m249",
+    "negev": "negev",
+    "zeus x27": "taser", "taser": "taser",
+    "high explosive grenade": "hegrenade", "hegrenade": "hegrenade",
+    "flashbang": "flashbang",
+    "smoke grenade": "smokegrenade", "smokegrenade": "smokegrenade",
+    "molotov": "molotov",
+    "incendiary grenade": "incgrenade", "incgrenade": "incgrenade",
+    "inferno": "inferno",
+    "decoy grenade": "decoy", "decoy": "decoy",
+    "c4 explosive": "c4", "c4": "c4", "planted_c4": "planted_c4",
+    "knife": "knife", "knife t": "knife_t", "knife_t": "knife_t",
+    "bayonet": "bayonet",
+    "m9 bayonet": "knife_m9_bayonet", "knife m9 bayonet": "knife_m9_bayonet",
+    "karambit": "knife_karambit", "knife karambit": "knife_karambit",
+    "butterfly knife": "knife_butterfly", "knife butterfly": "knife_butterfly",
+    "skeleton knife": "knife_skeleton", "knife skeleton": "knife_skeleton",
+    "talon knife": "knife_widowmaker", "knife widowmaker": "knife_widowmaker",
+    "huntsman knife": "knife_tactical", "knife tactical": "knife_tactical",
+    "classic knife": "knife_css", "knife css": "knife_css",
+    "nomad knife": "knife_outdoor", "knife outdoor": "knife_outdoor",
+    "paracord knife": "knife_cord", "knife cord": "knife_cord",
+    "kukri knife": "knife_kukri", "knife kukri": "knife_kukri",
+    "shadow daggers": "knife_push", "knife push": "knife_push",
+    "bowie knife": "knife_survival_bowie",
+    "flip knife": "knife_flip",
+    "gut knife": "knife_gut",
+    "falchion knife": "knife_falchion",
+    "stiletto knife": "knife_stiletto",
+    "ursus knife": "knife_ursus",
+    "navaja knife": "knife_gypsy_jackknife",
+    "survival knife": "knife_canis"
+  };
+
+  function weaponIconSrc(weaponName) {
+    const raw = String(weaponName || "").trim().toLowerCase();
+    if (!raw || raw === "world" || raw === "worldent") return "";
+    if (WEAPON_ICON_MAP[raw]) return `./assets/weapons/${WEAPON_ICON_MAP[raw]}.svg`;
+    const compact = raw.replace(/[^a-z0-9]/g, "");
+    if (WEAPON_ICON_MAP[compact]) return `./assets/weapons/${WEAPON_ICON_MAP[compact]}.svg`;
+    if (raw.includes("knife") || raw.includes("dagger") || raw.includes("bayonet")) return "./assets/weapons/knife.svg";
+    return "";
+  }
+
+  function weaponIconMarkup(weaponName, cls = "") {
+    const src = weaponIconSrc(weaponName);
+    if (!src) return `<span class="dt-wpn-fallback">${esc(weaponName || "—")}</span>`;
+    return `<img class="dt-wpn-icon ${cls}" src="${src}" alt="${esc(weaponName)}" title="${esc(weaponName)}" />`;
+  }
+
   // Projeta coordenadas do mundo CS2 para espaço normalizado 0..1024
   function worldToMap(x, y, mapMeta, useOfficialRadar) {
     if (useOfficialRadar && mapMeta && !mapMeta.autoBounds) {
@@ -591,7 +674,7 @@
                 </div>
                 <div class="dt-p-hpbar"><i style="width:${p.alive ? clamp(p.hp, 0, 100) : 0}%"></i></div>
                 <div class="dt-p-bot">
-                  <span class="dt-p-weapon">${p.alive ? esc(p.weapon || "—") : "Eliminado"}</span>
+                  <span class="dt-p-weapon">${p.alive ? weaponIconMarkup(p.weapon || "—", "is-hud") : '<span class="dt-p-dead-lbl">Eliminado</span>'}</span>
                   <span class="dt-p-hpnum">${p.alive ? `${p.hp} HP` : "✕"}</span>
                 </div>
               </div>`).join("")}
@@ -614,7 +697,9 @@
       killfeedEl.innerHTML = recent.map((k) => {
         const aCls = k.side === "CT" ? "ct" : "t";
         const vCls = k.side === "CT" ? "t" : "ct";
-        return `<div class="dt-kf-pill"><b class="${aCls}">${esc(k.actor)}</b><span class="dt-kf-wpn">${esc(k.weapon || "kill")}${k.hs ? " <em>HS</em>" : ""}</span><b class="${vCls}">${esc(k.target)}</b></div>`;
+        const wpnHtml = weaponIconMarkup(k.weapon || "kill", "is-kf");
+        const hsHtml = k.hs ? `<img class="dt-hs-icon" src="./assets/weapons/icon_headshot.svg" alt="Headshot" title="Headshot" />` : "";
+        return `<div class="dt-kf-pill"><b class="${aCls}">${esc(k.actor)}</b><span class="dt-kf-icons">${wpnHtml}${hsHtml}</span><b class="${vCls}">${esc(k.target)}</b></div>`;
       }).join("");
     };
 

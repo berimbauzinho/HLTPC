@@ -1532,7 +1532,7 @@
     const score = scores.length ? `${scores[0]} <i>:</i> ${scores[1]}` : "×";
     const matchName = match.name || "Partida";
     const descriptor = /\bMD\d\b/i.test(matchName) ? matchName : `${matchName} · MD${match.bestOf || 1}`;
-    return `<article class="event-overview-match clickable-match" data-open-match="${escapeHtml(match.id)}" role="link" tabindex="0"><header><span>${label}</span><time>${escapeHtml(match.subtitle || "Data a definir")}</time></header><div><a href="#time/${encodeURIComponent(match.teamA)}"><span>${teamBadge(match.teamA)}</span><b>${escapeHtml(match.teamA)}</b></a><strong>${score}</strong><a href="#time/${encodeURIComponent(match.teamB)}"><span>${teamBadge(match.teamB)}</span><b>${escapeHtml(match.teamB)}</b></a></div><footer>${escapeHtml(descriptor)}<em>Abrir partida →</em></footer></article>`;
+    return `<article class="event-overview-match clickable-match" data-open-match="${escapeHtml(match.id)}" role="link" tabindex="0"><header><span>${label}</span><time>${escapeHtml(match.subtitle || "Data a definir")}</time></header><div><div class="event-overview-team"><span>${teamBadge(match.teamA)}</span><a class="event-overview-team-name" href="#time/${encodeURIComponent(match.teamA)}">${escapeHtml(match.teamA)}</a></div><strong>${score}</strong><div class="event-overview-team is-right"><a class="event-overview-team-name" href="#time/${encodeURIComponent(match.teamB)}">${escapeHtml(match.teamB)}</a><span>${teamBadge(match.teamB)}</span></div></div><footer>${escapeHtml(descriptor)}<em>Abrir partida →</em></footer></article>`;
   }
 
   const numberOrZero = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
