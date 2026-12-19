@@ -683,20 +683,28 @@
       const r = ext?.ratings;
       const s = career?.summary;
 
+      const platformSvg = {
+        premier: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M5 10l5-4h12l5 4-3 12-8 6-8-6-3-12z" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity=".14"/><path d="M11 16h10M16 11v10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+        faceit: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M26 7.5c0-.4-.5-.6-.8-.4l-8.1 5.1H6.6c-.5 0-.8.5-.6 1l2.3 5.5c.1.3.4.5.7.5h15.6c.4 0 .7-.3.8-.7L26 7.5z" fill="#ff5500"/></svg>`,
+        gc: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="12" stroke="#38bdf8" stroke-width="2.2" fill="#38bdf8" fill-opacity=".12"/><path d="M20.5 13.5A5.5 5.5 0 1 0 21 18h-5v-2.2h7.4" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+        leetify: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="4" y="4" width="24" height="24" rx="6" fill="#f84982" fill-opacity=".16" stroke="#f84982" stroke-width="2"/><path d="M12 10v12h9" stroke="#f84982" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+        csstats: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="5" y="17" width="4.5" height="9" rx="1.2" fill="#efb449"/><rect x="13.7" y="11" width="4.5" height="15" rx="1.2" fill="#efb449"/><rect x="22.5" y="6" width="4.5" height="20" rx="1.2" fill="#efb449"/></svg>`,
+        steam: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="12" stroke="#cbd5e1" stroke-width="2"/><circle cx="19.5" cy="12.5" r="3" stroke="#cbd5e1" stroke-width="2"/><circle cx="12.5" cy="20.5" r="2.2" stroke="#cbd5e1" stroke-width="2"/><path d="M17.4 14.7l-3.3 4.1M6 17.5l4.4 2.1" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/></svg>`
+      };
+
       const ranksHtml = `
         <div class="hltv-ext-ranks">
           <article class="hltv-rank-pill premier ${premierTierClass(ext?.premier)}">
-            <span>CS2 PREMIER</span>
-            <b>${ext?.premier ? Number(ext.premier).toLocaleString("pt-BR") : "Sem patente"}</b>
+            <div><span>CS2 PREMIER</span><b>${ext?.premier ? Number(ext.premier).toLocaleString("pt-BR") : "Sem patente"}</b></div>
+            <i class="hltv-platform-mark">${platformSvg.premier}</i>
           </article>
           <article class="hltv-rank-pill faceit">
-            <span>FACEIT</span>
-            <b>${ext?.faceitLevel ? `Nível ${ext.faceitLevel}` : "—"}</b>
-            ${ext?.faceitNickname ? `<small>${escapeHtml(ext.faceitNickname)}</small>` : ""}
+            <div><span>FACEIT</span><b>${ext?.faceitLevel ? `Nível ${ext.faceitLevel}` : "—"}</b>${ext?.faceitNickname ? `<small>${escapeHtml(ext.faceitNickname)}</small>` : ""}</div>
+            <i class="hltv-platform-mark">${platformSvg.faceit}</i>
           </article>
           <article class="hltv-rank-pill gc">
-            <span>GAMERS CLUB</span>
-            <b>${ext?.gcLevel ? `Nível ${ext.gcLevel}` : "—"}</b>
+            <div><span>GAMERS CLUB</span><b>${ext?.gcLevel ? `Nível ${ext.gcLevel}` : "—"}</b></div>
+            <i class="hltv-platform-mark">${platformSvg.gc}</i>
           </article>
         </div>`;
 
@@ -725,15 +733,15 @@
               <article><span>OPENINGS</span><b>${s.openingSuccess !== null ? `${s.openingSuccess.toFixed(1)}%` : "—"}</b><small>${s.openingKills} FK · ${s.openingDeaths} FD</small></article>
             </div>` : `<div class="empty compact"><b>Sem estatísticas de campeonato ainda</b></div>`}
           </section>
-        </div>` : `<div class="empty compact"><b>Perfil Leetify privado ou sem partidas recentes</b>Use os links externos abaixo para conferir CSStats, FACEIT e Steam diretamente.</div>`;
+        </div>` : `<div class="empty compact"><b>Perfil Leetify privado ou sem partidas recentes</b>Use os atalhos abaixo para conferir CSStats, FACEIT e Steam.</div>`;
 
       const linksHtml = `
         <div class="hltv-ext-links">
-          <a class="lt-btn lt-btn-ghost lt-btn-mini" href="${leetifyUrl}" target="_blank" rel="noopener noreferrer">Leetify ↗</a>
-          <a class="lt-btn lt-btn-ghost lt-btn-mini" href="${csstatsUrl}" target="_blank" rel="noopener noreferrer">CSStats.gg ↗</a>
-          ${faceitUrl ? `<a class="lt-btn lt-btn-ghost lt-btn-mini" href="${faceitUrl}" target="_blank" rel="noopener noreferrer">FACEIT (${escapeHtml(ext.faceitNickname)}) ↗</a>` : ""}
-          ${gcUrl ? `<a class="lt-btn lt-btn-ghost lt-btn-mini" href="${gcUrl}" target="_blank" rel="noopener noreferrer">Gamers Club ↗</a>` : ""}
-          <a class="lt-btn lt-btn-ghost lt-btn-mini" href="${steamUrl}" target="_blank" rel="noopener noreferrer">Steam ↗</a>
+          <a class="hltv-ext-icon-link" href="${leetifyUrl}" target="_blank" rel="noopener noreferrer" title="Abrir no Leetify" aria-label="Abrir no Leetify">${platformSvg.leetify}<em>↗</em></a>
+          <a class="hltv-ext-icon-link" href="${csstatsUrl}" target="_blank" rel="noopener noreferrer" title="Abrir no CSStats.gg" aria-label="Abrir no CSStats.gg">${platformSvg.csstats}<em>↗</em></a>
+          ${faceitUrl ? `<a class="hltv-ext-icon-link" href="${faceitUrl}" target="_blank" rel="noopener noreferrer" title="Abrir na FACEIT (${escapeHtml(ext.faceitNickname)})" aria-label="Abrir na FACEIT">${platformSvg.faceit}<em>↗</em></a>` : ""}
+          ${gcUrl ? `<a class="hltv-ext-icon-link" href="${gcUrl}" target="_blank" rel="noopener noreferrer" title="Abrir na Gamers Club" aria-label="Abrir na Gamers Club">${platformSvg.gc}<em>↗</em></a>` : ""}
+          <a class="hltv-ext-icon-link" href="${steamUrl}" target="_blank" rel="noopener noreferrer" title="Abrir na Steam" aria-label="Abrir na Steam">${platformSvg.steam}<em>↗</em></a>
         </div>`;
 
       container.innerHTML = `${ranksHtml}${compareHtml}${linksHtml}`;
@@ -969,25 +977,22 @@
       tabBody = `<section class="hltv-tab-section"><div class="section-heading"><div><span>DIA A DIA × CAMPEONATOS</span><h2>CS2, Leetify & FACEIT</h2></div></div><div id="playerExternalCs"></div></section>`;
     }
 
-    const currentLogo = current ? (teamMeta.get(current.team)?.logo || "") : "";
-    const aliasText = String(meta.alias || "").trim();
-
     document.querySelector("#playerProfile").innerHTML = `<a class="profile-back" href="#jogadores">← Voltar aos jogadores</a>
       <article class="hltv-player-hero">
-        <div class="hltv-hero-portrait" ${currentLogo ? `style="--team-watermark:url('${escapeHtml(currentLogo)}')"` : ""}>
+        <div class="hltv-hero-portrait">
           ${meta.photo ? `<img src="${escapeHtml(meta.photo)}" alt="${escapeHtml(player)}" />` : `<span>${escapeHtml(player.slice(0, 2).toUpperCase())}</span>`}
         </div>
         <div class="hltv-hero-info">
           <div class="hltv-hero-top">
-            <div>
+            <div class="hltv-hero-identity">
               <span class="hltv-hero-kicker">PERFIL DE ATLETA HLTPC</span>
               <h1>${escapeHtml(player)}</h1>
+              ${current ? `<a class="hltv-hero-team-pill" href="#time/${encodeURIComponent(current.team)}"><i>${teamBadge(current.team)}</i><b>${escapeHtml(current.team)}</b></a>` : ""}
               ${aliasText ? `<p class="hltv-hero-alias">Também jogou como: ${escapeHtml(aliasText)}</p>` : ""}
             </div>
             ${trophyIcons ? `<div class="hltv-hero-trophies" aria-label="Troféus e medalhas">${trophyIcons}</div>` : ""}
           </div>
           <div class="hltv-hero-meta-grid">
-            <div><small>ÚLTIMA EQUIPE</small>${current ? `<a class="hltv-hero-team-link" href="#time/${encodeURIComponent(current.team)}"><i>${teamBadge(current.team)}</i><b>${escapeHtml(current.team)}</b></a>` : `<b>Sem equipe</b>`}</div>
             <div><small>RATING CARREIRA</small><strong class="rating ${s.rating ? ratingTone(s.rating) : "mid"}">${s.rating ? s.rating.toFixed(2) : "—"}</strong></div>
             <div><small>TÍTULOS OFICIAIS</small><b>${officialTitles}</b></div>
             <div><small>MAJORS</small><b>${majorTitles}</b></div>
@@ -1787,15 +1792,21 @@
       card.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activate(); } });
     });
     const demoLinks = [];
+    const savedReplays = [];
     (match.maps || []).forEach((map, index) => {
-      if (map.status !== "not-played" && map.demoUrl) {
-        demoLinks.push({ label: map.name || mapLabel(map.mapName) || `Mapa ${index + 1}`, url: map.demoUrl });
-      }
+      if (map.status === "not-played") return;
+      const label = map.name || mapLabel(map.mapName) || `Mapa ${index + 1}`;
+      const rawMap = map.mapName || map.name || "";
+      if (map.demoUrl) demoLinks.push({ label, url: map.demoUrl });
+      if (map.replayKey) savedReplays.push({ id: map.replayKey, label, mapKey: mapAssetKey(rawMap), score: map.score || "", demoUrl: map.demoUrl || "" });
     });
     if (!demoLinks.length && match.demoUrl) {
       demoLinks.push({ label: mapLabel(match.demoInfo?.mapName) || "Demo da partida", url: match.demoUrl });
     }
-    window.HLTPCDemoAnalyzer?.mount(document.querySelector("#matchDemoAnalyzer"), { teamA, teamB, matchId: match.id, demoLinks });
+    if (!savedReplays.length && match.replayKey) {
+      savedReplays.push({ id: match.replayKey, label: mapLabel(match.demoInfo?.mapName) || "Mapa único", mapKey: mapAssetKey(match.demoInfo?.mapName || ""), score: match.score || "", demoUrl: match.demoUrl || "" });
+    }
+    window.HLTPCDemoAnalyzer?.mount(document.querySelector("#matchDemoAnalyzer"), { teamA, teamB, matchId: match.id, demoLinks, savedReplays });
   }
 
   let matchRenderToken = 0;
@@ -1813,10 +1824,16 @@
     }
   }
 
+  let lastNavigationPage = "";
+
   function navigate() {
     const requested = location.hash.slice(1) || "inicio";
     const [requestedRoute, parameter, detail] = requested.split("/");
     const route = document.querySelector(`[data-view="${CSS.escape(requestedRoute)}"]`) ? requestedRoute : "inicio";
+    const pageKey = `${route}:${decodeURIComponent(parameter || "")}`;
+    const sameEntityTabSwitch = Boolean(lastNavigationPage && lastNavigationPage === pageKey);
+    const prevScrollY = window.scrollY;
+
     if (route === "jogador" && parameter) {
       const player = decodeURIComponent(parameter);
       if (playerHistory.has(player)) renderPlayerProfile(player, detail); else location.hash = "jogadores";
@@ -1844,12 +1861,18 @@
     document.querySelectorAll(".view").forEach((view) => {
       const isCurrent = view.dataset.view === route;
       view.classList.toggle("active", isCurrent);
-      view.classList.toggle("lt-fade-in", isCurrent);
+      view.classList.toggle("lt-fade-in", isCurrent && !sameEntityTabSwitch);
     });
     const navRoute = ({ jogador: "jogadores", time: "times", campeonato: "campeonatos", partida: "campeonatos", noticia: "", noticias: "", topico: "forum" })[route] ?? route;
     document.querySelectorAll("[data-route]").forEach((link) => { const active = link.dataset.route === navRoute; link.classList.toggle("active", active); if (active) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); });
     window.dispatchEvent(new CustomEvent("hltpc:view", { detail: { route, parameter } }));
-    window.scrollTo({ top: 0, behavior: "instant" });
+
+    if (sameEntityTabSwitch) {
+      requestAnimationFrame(() => window.scrollTo({ top: prevScrollY, behavior: "instant" }));
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    lastNavigationPage = pageKey;
   }
 
   document.querySelector(".skip-link").addEventListener("click", (event) => {

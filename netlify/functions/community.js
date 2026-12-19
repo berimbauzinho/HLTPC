@@ -44,7 +44,62 @@ function sessionCookie(user) {
   const payload = Buffer.from(JSON.stringify({ username: user.username, version: user.version, exp: Date.now() + HOURS * 1000 })).toString('base64url');
   return cookie(`${payload}.${sign(payload)}`);
 }
-function publicUser(user) { return { username: user.username, active: user.active, createdAt: user.createdAt, bio: user.bio || '', favoriteTeam: user.favoriteTeam || '' }; }
+const ALLOWED_ACCENTS = new Set(['', '#38bdf8', '#818cf8', '#f59e0b', '#10b981', '#f43f5e', '#a855f7', '#fb923c', '#2dd4bf']);
+const FORUM_CATEGORIES = ['Geral', 'Campeonatos', 'CS2', 'Resenha', 'Highlights', 'Sugestões'];
+const ALLOWED_LINK_PREFIXES = ['https://steamcommunity.com/', 'https://www.faceit.com/', 'https://gamersclub.com.br/', 'https://leetify.com/'];
+
+function sanitizeExternalUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (raw.length > 220) fail(422, 'Link de perfil muito longo.');
+  let parsed;
+  try { parsed = new URL(raw); } catch { fail(422, 'Informe um link válido da Steam, FACEIT, Gamers Club ou Leetify.'); }
+  const normalized = parsed.toString();
+  if (!ALLOWED_LINK_PREFIXES.some(prefix => normalized.startsWith(prefix))) {
+    fail(422, 'Link permitido: Steam, FACEIT, Gamers Club ou Leetify.');
+  }
+  return normalized;
+}
+
+function publicUser(user) {
+  return {
+    username: user.username,
+    active: user.active,
+    createdAt: user.createdAt,
+    bio: user.bio || '',
+    favoriteTeam: user.favoriteTeam || '',
+    avatarUrl: user.avatarUrl || '',
+    title: user.title || '',
+    accentColor: ALLOWED_ACCENTS.has(user.accentColor || '') ? (user.accentColor || '') : '',
+    steamUrl: user.steamUrl || ''
+  };
+}
+
+function detectImageType(buffer) {
+  if (!buffer || buffer.length < 12) return null;
+  if (buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x46 &&
+      buffer[8] === 0x57 && buffer[9] === 0x45 && buffer[10] === 0x42 && buffer[11] === 0x50) {
+    return 'image/webp';
+  }
+  if (buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF) return 'image/jpeg';
+  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47) return 'image/png';
+  return null;
+}
+
+async function loadUsersMap(usernames) {
+  const unique = [...new Set((usernames || []).filter(Boolean).map(u => String(u).trim()))];
+  const map = new Map();
+  for (let i = 0; i < unique.length; i += 15) {
+    const chunk = unique.slice(i, i + 15);
+    await Promise.all(chunk.map(async name => {
+      try {
+        const record = await store().get(keyForUser(name), { type: 'json' });
+        if (record) map.set(name.normalize('NFKC').toLowerCase(), publicUser(record));
+      } catch {}
+    }));
+  }
+  return map;
+}
 async function currentUser(event, required = false) {
   const raw = String(event.headers?.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
   let user = null;
@@ -106,10 +161,42 @@ async function validDiscussion(kind, id) {
   if (kind === 'forum' && (!discussion || discussion.hidden)) fail(404, 'Tópico não encontrado.');
   return { key, discussion };
 }
-function visibleDiscussion(discussion, page = 1) {
+function visibleDiscussion(discussion, page = 1, userMap = new Map()) {
   const posts = (discussion?.posts || []).filter(p => !p.hidden);
-  return { id: discussion?.id, title: discussion?.title, category: discussion?.category, locked: Boolean(discussion?.locked), total: posts.length, page,
-    posts: posts.slice((page - 1) * 20, page * 20).map(({ id, username, body, createdAt }) => ({ id, username, body, createdAt })) };
+  const participants = [];
+  const seen = new Set();
+  for (const p of posts) {
+    const norm = String(p.username || '').normalize('NFKC').toLowerCase();
+    if (!norm || seen.has(norm)) continue;
+    seen.add(norm);
+    const info = userMap.get(norm);
+    participants.push({ username: p.username, avatarUrl: info?.avatarUrl || '', accentColor: info?.accentColor || '' });
+    if (participants.length >= 8) break;
+  }
+  return {
+    id: discussion?.id,
+    title: discussion?.title,
+    category: discussion?.category,
+    username: discussion?.username,
+    createdAt: discussion?.createdAt,
+    locked: Boolean(discussion?.locked),
+    total: posts.length,
+    page,
+    participants,
+    posts: posts.slice((page - 1) * 20, page * 20).map(({ id, username, body, createdAt }) => {
+      const info = userMap.get(String(username || '').normalize('NFKC').toLowerCase());
+      return {
+        id,
+        username,
+        body,
+        createdAt,
+        avatarUrl: info?.avatarUrl || '',
+        accentColor: info?.accentColor || '',
+        title: info?.title || '',
+        favoriteTeam: info?.favoriteTeam || ''
+      };
+    })
+  };
 }
 async function discussions(prefix) {
   const { blobs } = await store().list({ prefix });
@@ -169,11 +256,13 @@ async function handle(event) {
     storage.connectLambda(event);
     const method = event.httpMethod;
     if (!['GET','POST'].includes(method)) return json(405, { error: 'Método não permitido.' });
-    if (Buffer.byteLength(event.body || '') > 16000) fail(413, 'Solicitação muito grande.');
+    const rawBodyBytes = Buffer.byteLength(event.body || '');
+    if (rawBodyBytes > 340000) fail(413, 'Solicitação muito grande.');
     let body = {};
     if (method === 'POST') {
       requireSameOrigin(event);
       try { body = JSON.parse(event.body || '{}'); } catch { fail(400, 'Dados inválidos.'); }
+      if (body.action !== 'avatar' && rawBodyBytes > 16000) fail(413, 'Solicitação muito grande.');
     }
     const query = event.queryStringParameters || {};
     const action = method === 'GET' ? query.action : body.action;
@@ -183,16 +272,77 @@ async function handle(event) {
       if (action === 'profile') {
         const member = await store().get(keyForUser(query.username), {type:'json'});
         if (!member?.active) fail(404,'Perfil não encontrado.');
-        return json(200,{user:publicUser(member)});
+        const allForum = (await discussions('discussion/forum/')).filter(d => !d.hidden);
+        const norm = member.username.normalize('NFKC').toLowerCase();
+        let topicsCount = 0, repliesCount = 0;
+        const recentTopics = [];
+        for (const d of allForum) {
+          const visible = (d.posts || []).filter(p => !p.hidden);
+          if (String(d.username || '').normalize('NFKC').toLowerCase() === norm) {
+            topicsCount++;
+            recentTopics.push({ id: d.id, title: d.title, category: d.category, createdAt: d.createdAt, replies: Math.max(0, visible.length - 1) });
+          }
+          for (let idx = 0; idx < visible.length; idx++) {
+            const p = visible[idx];
+            if (String(p.username || '').normalize('NFKC').toLowerCase() === norm && !(idx === 0 && String(d.username || '').normalize('NFKC').toLowerCase() === norm)) {
+              repliesCount++;
+            }
+          }
+        }
+        recentTopics.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        return json(200,{ user: publicUser(member), stats: { topicsCount, repliesCount, recentTopics: recentTopics.slice(0, 5) } });
       }
       if (action === 'topics') {
-        const topics = (await discussions('discussion/forum/')).filter(d => !d.hidden).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
-        return json(200, { topics: topics.map(d => ({ id: d.id, title: d.title, category: d.category, username: d.username, createdAt: d.createdAt, locked: Boolean(d.locked), replies: Math.max(0,d.posts.filter(p => !p.hidden).length - 1) })) });
+        const topics = (await discussions('discussion/forum/')).filter(d => !d.hidden);
+        const allUsernames = [];
+        for (const d of topics) {
+          allUsernames.push(d.username);
+          for (const p of (d.posts || []).filter(p => !p.hidden)) allUsernames.push(p.username);
+        }
+        const userMap = await loadUsersMap(allUsernames);
+        const enriched = topics.map(d => {
+          const visible = (d.posts || []).filter(p => !p.hidden);
+          const first = visible[0];
+          const last = visible[visible.length - 1];
+          const authorInfo = userMap.get(String(d.username || '').normalize('NFKC').toLowerCase());
+          const participants = [];
+          const seen = new Set();
+          for (let idx = visible.length - 1; idx >= 0; idx--) {
+            const p = visible[idx];
+            const norm = String(p.username || '').normalize('NFKC').toLowerCase();
+            if (!norm || seen.has(norm)) continue;
+            seen.add(norm);
+            const info = userMap.get(norm);
+            participants.push({ username: p.username, avatarUrl: info?.avatarUrl || '', accentColor: info?.accentColor || '' });
+            if (participants.length >= 4) break;
+          }
+          const rawExcerpt = String(first?.body || '').replace(/\s+/g, ' ').trim();
+          const excerpt = rawExcerpt.length > 180 ? `${rawExcerpt.slice(0, 177)}…` : rawExcerpt;
+          const replies = Math.max(0, visible.length - 1);
+          return {
+            id: d.id,
+            title: d.title,
+            category: d.category,
+            username: d.username,
+            authorAvatar: authorInfo?.avatarUrl || '',
+            authorAccent: authorInfo?.accentColor || '',
+            excerpt,
+            createdAt: d.createdAt,
+            lastReplyAt: last?.createdAt || d.createdAt,
+            lastReplyBy: replies > 0 ? (last?.username || d.username) : null,
+            locked: Boolean(d.locked),
+            replies,
+            participants
+          };
+        }).sort((a, b) => (b.lastReplyAt || b.createdAt).localeCompare(a.lastReplyAt || a.createdAt));
+        return json(200, { topics: enriched });
       }
       if (action === 'discussion') {
         const { discussion } = await validDiscussion(query.kind, query.id);
         const page = Math.max(1,Math.min(100, Number.parseInt(query.page,10) || 1));
-        return json(200, visibleDiscussion(discussion, page));
+        const visible = (discussion?.posts || []).filter(p => !p.hidden);
+        const userMap = await loadUsersMap([discussion?.username, ...visible.map(p => p.username)]);
+        return json(200, visibleDiscussion(discussion, page, userMap));
       }
       fail(404, 'Recurso não encontrado.');
     }
@@ -228,7 +378,11 @@ async function handle(event) {
     if (action === 'profile') {
       const bio = typeof body.bio === 'string' ? body.bio.trim() : '';
       const favoriteTeam = typeof body.favoriteTeam === 'string' ? body.favoriteTeam.trim() : '';
-      if (bio.length > 500 || favoriteTeam.length > 120) fail(422,'Perfil: apresentação de até 500 caracteres e um time válido.');
+      const title = typeof body.title === 'string' ? body.title.trim() : (user.title || '');
+      const accentColor = typeof body.accentColor === 'string' ? body.accentColor.trim() : (user.accentColor || '');
+      const steamUrl = typeof body.steamUrl === 'string' ? sanitizeExternalUrl(body.steamUrl) : (user.steamUrl || '');
+      if (bio.length > 500 || favoriteTeam.length > 120 || title.length > 60) fail(422,'Perfil: apresentação de até 500 caracteres, subtítulo até 60 e um time válido.');
+      if (!ALLOWED_ACCENTS.has(accentColor)) fail(422, 'Escolha uma cor de destaque válida.');
       if (favoriteTeam) {
         const content = await require('./content-store').getContent(event);
         if (!content.teams.some(team => team.name === favoriteTeam && team.status !== 'draft')) fail(422,'Escolha um time disponível no HLTPC.');
@@ -236,9 +390,48 @@ async function handle(event) {
       await rate(event,'profile',user.username,10,3600);
       const saved = await mutate(keyForUser(user.username),null,record => {
         if (!record?.active || record.version !== user.version) fail(409,'A conta mudou. Entre novamente.');
-        record.bio=bio; record.favoriteTeam=favoriteTeam;
+        record.bio = bio;
+        record.favoriteTeam = favoriteTeam;
+        record.title = title;
+        record.accentColor = accentColor;
+        record.steamUrl = steamUrl;
       });
       return json(200,{user:publicUser(saved)});
+    }
+    if (action === 'avatar') {
+      await rate(event, 'avatar', user.username, 12, 3600);
+      if (body.remove === true) {
+        const saved = await mutate(keyForUser(user.username), null, record => {
+          if (!record?.active || record.version !== user.version) fail(409, 'A conta mudou. Entre novamente.');
+          record.avatarUrl = '';
+        });
+        return json(200, { user: publicUser(saved) });
+      }
+      const dataUrl = String(body.dataUrl || '');
+      const match = dataUrl.match(/^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z0-9+/=]+)$/);
+      if (!match) fail(422, 'Envie uma imagem WebP, JPG ou PNG válida.');
+      const buffer = Buffer.from(match[2], 'base64');
+      if (!buffer.length || buffer.length > 200000) fail(422, 'A imagem deve ter no máximo 200 KB.');
+      const detected = detectImageType(buffer);
+      if (!detected) fail(422, 'Arquivo de imagem inválido ou corrompido.');
+      const mediaId = crypto.randomUUID();
+      const mediaStore = storage.getStore({ name: 'hltpc-media-v2', consistency: 'strong' });
+      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      await mediaStore.set(mediaId, arrayBuffer, {
+        metadata: {
+          contentType: detected,
+          bytes: buffer.length,
+          kind: 'community-avatar',
+          uploadedBy: user.username,
+          uploadedAt: new Date().toISOString()
+        }
+      });
+      const avatarUrl = `/api/media/${mediaId}`;
+      const saved = await mutate(keyForUser(user.username), null, record => {
+        if (!record?.active || record.version !== user.version) fail(409, 'A conta mudou. Entre novamente.');
+        record.avatarUrl = avatarUrl;
+      });
+      return json(200, { user: publicUser(saved) });
     }
     if (action === 'password') {
       await rate(event, 'password', user.username, 5, 600);
@@ -254,7 +447,7 @@ async function handle(event) {
       await rate(event, 'topic', user.username, 3, 3600);
       const title = text(body.title,120,'Título');
       const content = text(body.body,2000,'Mensagem');
-      const category = ['Geral','Campeonatos','CS2'].includes(body.category) ? body.category : 'Geral';
+      const category = FORUM_CATEGORIES.includes(body.category) ? body.category : 'Geral';
       const id = `${Date.now()}-${crypto.randomUUID()}`;
       const createdAt = new Date().toISOString();
       const discussion = { id, kind:'forum', title, category, username:user.username, createdAt, locked:false, hidden:false, posts:[{ id:crypto.randomUUID(),username:user.username,body:content,createdAt,hidden:false }] };

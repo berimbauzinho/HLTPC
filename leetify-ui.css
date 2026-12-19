@@ -2098,15 +2098,53 @@
 }
 
 .public-site .hltv-hero-portrait::before {
-  content: "";
-  position: absolute;
-  inset: 14px;
-  background-image: var(--team-watermark);
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-  opacity: 0.12;
-  filter: blur(1px);
+  display: none;
+}
+
+.public-site .hltv-hero-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.public-site .hltv-hero-team-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 8px;
+  margin-top: 2px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  text-decoration: none;
+  transition: border-color .16s ease, background .16s ease;
+}
+
+.public-site .hltv-hero-team-pill:hover {
+  border-color: rgba(239, 180, 73, 0.5);
+  background: rgba(239, 180, 73, 0.08);
+}
+
+.public-site .hltv-hero-team-pill i {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  overflow: hidden;
+}
+
+.public-site .hltv-hero-team-pill i img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.public-site .hltv-hero-team-pill b {
+  font: 700 16px/1.2 "Chakra Petch", sans-serif;
+  color: var(--accent);
 }
 
 .public-site .hltv-hero-portrait img {
@@ -2167,14 +2205,14 @@
 }
 
 .public-site .hltv-trophy-chip {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   display: grid;
   place-items: center;
-  padding: 5px;
+  padding: 7px;
   text-decoration: none;
   transition: transform .16s ease, border-color .16s ease;
 }
@@ -2199,12 +2237,12 @@
 
 .public-site .hltv-trophy-chip i {
   font-style: normal;
-  font-size: 18px;
+  font-size: 24px;
 }
 
 .public-site .hltv-hero-meta-grid {
   display: grid;
-  grid-template-columns: minmax(180px, 1.8fr) repeat(4, minmax(84px, 1fr));
+  grid-template-columns: repeat(4, minmax(96px, 1fr));
   gap: 12px;
   padding-top: 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -2776,8 +2814,69 @@
   background: #171b24;
   border: 1px solid rgba(255, 255, 255, 0.1);
   display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.public-site .hltv-rank-pill > div {
+  display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+}
+
+.public-site .hltv-platform-mark {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 8px;
+  font-style: normal;
+  color: #e2e8f0;
+}
+
+.public-site .hltv-platform-mark svg {
+  width: 100%;
+  height: 100%;
+}
+
+.public-site .hltv-ext-icon-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #171b24;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #cbd5e1;
+  text-decoration: none;
+  transition: transform .16s ease, border-color .16s ease, background .16s ease;
+}
+
+.public-site .hltv-ext-icon-link:hover {
+  transform: translateY(-2px);
+  border-color: rgba(239, 180, 73, 0.55);
+  background: #1f2533;
+  color: #fff;
+}
+
+.public-site .hltv-ext-icon-link svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.public-site .hltv-ext-icon-link em {
+  font-style: normal;
+  font-size: 13px;
+  color: #8f9bb0;
 }
 
 .public-site .hltv-rank-pill span {
@@ -2931,4 +3030,148 @@
   .public-site .hltv-ach-row {
     grid-template-columns: 1fr auto;
   }
+}
+
+
+/* =========================================================
+   REPLAY 2D INSTANTÂNEO (1 CLIQUE PLAY NO PALCO DO MAPA)
+   ========================================================= */
+.public-site .demo-instant-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #10141d;
+  min-height: 290px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 18px;
+}
+
+.public-site .demo-instant-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--demo-radar);
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  opacity: 0.24;
+  filter: saturate(1.1);
+}
+
+.public-site .demo-instant-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(16, 20, 29, 0.25) 0%, rgba(12, 15, 22, 0.88) 78%);
+}
+
+.public-site .demo-instant-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.public-site .demo-saved-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.public-site .demo-saved-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px !important;
+  padding: 6px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(16, 20, 29, 0.78);
+  color: #cbd5e1;
+  font: 600 13px Barlow, sans-serif;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+
+.public-site .demo-saved-tabs button img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.public-site .demo-saved-tabs button small {
+  font: 700 12px "Chakra Petch", sans-serif;
+  color: inherit !important;
+  opacity: 0.85;
+}
+
+.public-site .demo-saved-tabs button.active {
+  background: rgba(239, 180, 73, 0.2);
+  border-color: rgba(239, 180, 73, 0.65);
+  color: #fde68a;
+}
+
+.public-site .demo-instant-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 28px 12px;
+}
+
+.public-site .demo-big-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px !important;
+  padding: 14px 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 232, 163, 0.55);
+  background: linear-gradient(135deg, #f3be5a 0%, #d99422 100%);
+  color: #101216;
+  font: 700 16px/1 "Chakra Petch", sans-serif;
+  box-shadow: 0 14px 36px rgba(239, 180, 73, 0.32);
+  cursor: pointer;
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), box-shadow .18s ease;
+}
+
+.public-site .demo-big-play:hover:not(:disabled) {
+  transform: scale(1.04);
+  box-shadow: 0 18px 44px rgba(239, 180, 73, 0.45);
+}
+
+.public-site .demo-big-play svg {
+  width: 22px;
+  height: 22px;
+}
+
+.public-site .demo-instant-secondary {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.public-site .demo-saved-inline {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.public-site .demo-saved-inline button {
+  min-height: 32px !important;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font: 600 12px Barlow, sans-serif;
+}
+
+.public-site .demo-saved-inline button.active {
+  background: rgba(239, 180, 73, 0.2);
+  border-color: var(--accent);
+  color: #fde68a;
 }

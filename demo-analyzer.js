@@ -768,25 +768,117 @@
     };
 
     const demoLinks = Array.isArray(matchContext?.demoLinks) ? matchContext.demoLinks.filter((d) => d && d.url) : [];
-    const linkedMarkup = demoLinks.length ? `
-          <div class="demo-linked-list">
-            <span>Demos desta partida</span>
-            <div class="demo-linked-buttons">
-              ${demoLinks.map((d) => `<a class="lt-btn lt-btn-ghost lt-btn-mini" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Baixar ${esc(d.label)}</span></a>`).join("")}
-            </div>
-          </div>` : "";
+    const savedReplays = Array.isArray(matchContext?.savedReplays) ? matchContext.savedReplays.filter((r) => r && r.id) : [];
+    let selectedSavedIdx = 0;
 
-    const renderDropzone = (statusText = "", progress = 0, errorText = "") => {
+    const loadSavedReplay = async (item) => {
+      if (!item?.id) return;
+      try {
+        renderStartView(`Carregando replay de ${item.label}…`, 35);
+        let payload = null;
+        const staticRes = await fetch(`./assets/replays/${encodeURIComponent(item.id)}.replay.gz`);
+        if (staticRes.ok) {
+          renderStartView(`Preparando mapa ${item.label}…`, 75);
+          const buf = await staticRes.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          const isGzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+          if (isGzip && typeof DecompressionStream !== "undefined") {
+            const ds = new DecompressionStream("gzip");
+            const decompressed = new Response(new Blob([bytes]).stream().pipeThrough(ds));
+            payload = await decompressed.json();
+          } else {
+            payload = JSON.parse(new TextDecoder().decode(bytes));
+          }
+        } else {
+          const fnRes = await fetch(`/.netlify/functions/replay?id=${encodeURIComponent(item.id)}`);
+          if (!fnRes.ok) throw new Error(`HTTP ${fnRes.status}`);
+          payload = await fnRes.json();
+        }
+        analysis = payload;
+        roundIdx = 0;
+        frameIdx = 0;
+        activeTab = "replay";
+        renderWorkspace(true);
+      } catch (err) {
+        renderStartView("", 0, `Não foi possível carregar o replay: ${err?.message || "erro de rede"}`);
+      }
+    };
+
+    const bindLocalFileInput = (scope) => {
+      const input = scope.querySelector("[data-demo-input]");
+      const handleFile = async (file) => {
+        if (!file) return;
+        try {
+          renderStartView(`Lendo ${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)…`, 12);
+          const [parser, buffer] = await Promise.all([loadDemoParser(), file.arrayBuffer()]);
+          const bytes = new Uint8Array(buffer);
+          analysis = buildDemoAnalysis(parser, bytes, file.name, (msg, pct) => renderStartView(msg, pct));
+          roundIdx = 0; frameIdx = 0; activeTab = "replay";
+          renderWorkspace(true);
+        } catch (err) {
+          renderStartView("", 0, `Erro ao ler demo: ${err?.message || "arquivo inválido"}`);
+        }
+      };
+      input?.addEventListener("change", () => handleFile(input.files?.[0]));
+      return handleFile;
+    };
+
+    const renderStartView = (statusText = "", progress = 0, errorText = "") => {
       stopLoop();
+      if (savedReplays.length) {
+        const currentItem = savedReplays[selectedSavedIdx] || savedReplays[0];
+        const radarUrl = currentItem.mapKey ? `./assets/radars/${currentItem.mapKey}.png` : "";
+        const mapTabs = savedReplays.length > 1
+          ? `<div class="demo-saved-tabs">${savedReplays.map((r, i) => `<button type="button" class="${i === selectedSavedIdx ? "active" : ""}" data-pick-saved="${i}">${r.mapKey ? `<img src="./assets/maps/icon-${r.mapKey}.png" alt="" />` : ""}<span>${esc(r.label)}</span>${r.score ? `<small>${esc(r.score.replace(" - ", " : "))}</small>` : ""}</button>`).join("")}</div>`
+          : "";
+        container.innerHTML = `
+          <div class="demo-instant-hero" ${radarUrl ? `style="--demo-radar:url('${esc(radarUrl)}')"` : ""}>
+            ${mapTabs}
+            <div class="demo-instant-center">
+              <button type="button" class="demo-big-play" data-play-saved ${statusText ? "disabled" : ""}>
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <span>${statusText ? "Carregando…" : `Assistir ${esc(currentItem.label)}`}</span>
+              </button>
+              <div class="demo-instant-secondary">
+                ${currentItem.demoUrl ? `<a class="lt-btn lt-btn-ghost lt-btn-mini" href="${esc(currentItem.demoUrl)}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Baixar .dem</span></a>` : ""}
+                <label class="lt-btn lt-btn-ghost lt-btn-mini">
+                  <span>Abrir outro .dem</span>
+                  <input type="file" accept=".dem" data-demo-input hidden />
+                </label>
+              </div>
+              ${statusText ? `<div class="demo-progress"><div><b style="width:${progress}%"></b></div><small>${esc(statusText)}</small></div>` : ""}
+              ${errorText ? `<p class="demo-error">${esc(errorText)}</p>` : ""}
+            </div>
+          </div>`;
+
+        container.querySelectorAll("[data-pick-saved]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectedSavedIdx = Number(btn.dataset.pickSaved);
+            renderStartView();
+          });
+        });
+        container.querySelector("[data-play-saved]")?.addEventListener("click", () => loadSavedReplay(currentItem));
+        bindLocalFileInput(container);
+        return;
+      }
+
+      const linkedMarkup = demoLinks.length ? `
+            <div class="demo-linked-list">
+              <span>Baixar demo desta partida</span>
+              <div class="demo-linked-buttons">
+                ${demoLinks.map((d) => `<a class="lt-btn lt-btn-ghost lt-btn-mini" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Baixar ${esc(d.label)}</span></a>`).join("")}
+              </div>
+            </div>` : "";
+
       container.innerHTML = `
         <div class="demo-dropzone" data-demo-drop>
           <div class="demo-dropzone-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/><circle cx="19" cy="19" r="3" opacity=".4"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
           </div>
           <div class="demo-dropzone-copy">
             <span class="lt-badge">REPLAY 2D</span>
-            <h3>Assistir demo da partida</h3>
-            <p>Arraste o arquivo <code>.dem</code> aqui ou selecione no computador para ver o replay e os lances.</p>
+            <h3>Replay ainda não processado para esta partida</h3>
+            <p>Você pode baixar a demo abaixo ou carregar um arquivo <code>.dem</code> local para assistir agora.</p>
           </div>
           <div class="demo-dropzone-actions">
             <label class="lt-btn lt-btn-primary">
@@ -794,10 +886,6 @@
               <span>Abrir arquivo .dem</span>
               <input type="file" accept=".dem" data-demo-input hidden />
             </label>
-            <button type="button" class="lt-btn lt-btn-ghost" data-demo-sample>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-              <span>Ver exemplo</span>
-            </button>
           </div>
           ${linkedMarkup}
           ${statusText ? `<div class="demo-progress"><div><b style="width:${progress}%"></b></div><small>${esc(statusText)}</small></div>` : ""}
@@ -805,29 +893,7 @@
         </div>`;
 
       const drop = container.querySelector("[data-demo-drop]");
-      const input = container.querySelector("[data-demo-input]");
-      const sampleBtn = container.querySelector("[data-demo-sample]");
-
-      const handleFile = async (file) => {
-        if (!file) return;
-        try {
-          renderDropzone(`Carregando ${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)…`, 8);
-          const [parser, buffer] = await Promise.all([loadDemoParser(), file.arrayBuffer()]);
-          const bytes = new Uint8Array(buffer);
-          analysis = buildDemoAnalysis(parser, bytes, file.name, (msg, pct) => renderDropzone(msg, pct));
-          roundIdx = 0; frameIdx = 0; activeTab = "replay";
-          renderWorkspace();
-        } catch (err) {
-          renderDropzone("", 0, `Erro ao ler demo: ${err?.message || "arquivo inválido"}`);
-        }
-      };
-
-      input?.addEventListener("change", () => handleFile(input.files?.[0]));
-      sampleBtn?.addEventListener("click", () => {
-        analysis = createSampleAnalysis(matchContext);
-        roundIdx = 0; frameIdx = 0; activeTab = "replay";
-        renderWorkspace();
-      });
+      const handleFile = bindLocalFileInput(container);
       drop?.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("dragging"); });
       drop?.addEventListener("dragleave", () => drop.classList.remove("dragging"));
       drop?.addEventListener("drop", (e) => {
@@ -838,30 +904,42 @@
     };
 
     const renderWorkspace = (autoPlay = false) => {
-      if (!analysis) { renderDropzone(); return; }
+      if (!analysis) { renderStartView(); return; }
       const round = analysis.rounds[roundIdx] || analysis.rounds[0];
       const frame = round.frames[frameIdx] || round.frames[0];
       const ctPct = frame ? Math.round(frame.ctProb * 100) : 50;
       const tPct = 100 - ctPct;
+      const currentSaved = savedReplays[selectedSavedIdx];
+      const savedMapSwitcher = savedReplays.length > 1
+        ? `<div class="demo-saved-inline">${savedReplays.map((r, i) => `<button type="button" class="${i === selectedSavedIdx ? "active" : ""}" data-switch-saved="${i}">${esc(r.label)}</button>`).join("")}</div>`
+        : "";
+      const dlBtn = currentSaved?.demoUrl ? `<a class="demo-reset-btn" href="${esc(currentSaved.demoUrl)}" target="_blank" rel="noopener noreferrer" title="Baixar arquivo .dem">Baixar .dem</a>` : "";
 
       container.innerHTML = `
         <div class="demo-workspace">
           <header class="demo-workspace-bar">
             <div class="demo-workspace-title">
               <span class="lt-badge">${esc(analysis.mapLabel)}</span>
-              <strong>${esc(analysis.fileName)}</strong>
-              <small>Placar final: CT ${analysis.ctScore} × ${analysis.tScore} TR · ${analysis.rounds.length} rounds</small>
+              ${savedMapSwitcher || `<strong>${esc(analysis.fileName)}</strong>`}
+              <small>CT ${analysis.ctScore} × ${analysis.tScore} TR · ${analysis.rounds.length} rounds</small>
             </div>
             <div class="demo-workspace-tabs" role="tablist">
               <button type="button" class="${activeTab === "replay" ? "active" : ""}" data-demo-tab="replay">Replay 2D</button>
-              <button type="button" class="${activeTab === "swings" ? "active" : ""}" data-demo-tab="swings">Swings & Eventos (${analysis.swings.length})</button>
+              <button type="button" class="${activeTab === "swings" ? "active" : ""}" data-demo-tab="swings">Lances (${analysis.swings.length})</button>
               <button type="button" class="${activeTab === "stats" ? "active" : ""}" data-demo-tab="stats">WPA & Stats</button>
-              <button type="button" class="demo-reset-btn" data-demo-reset title="Carregar outra demo">Trocar .dem</button>
+              ${dlBtn}
+              <button type="button" class="demo-reset-btn" data-demo-reset title="Voltar">Fechar</button>
             </div>
           </header>
           <div class="demo-workspace-body" data-demo-body></div>
         </div>`;
 
+      container.querySelectorAll("[data-switch-saved]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedSavedIdx = Number(btn.dataset.switchSaved);
+          loadSavedReplay(savedReplays[selectedSavedIdx]);
+        });
+      });
       container.querySelectorAll("[data-demo-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
           stopLoop();
@@ -869,7 +947,7 @@
           renderWorkspace();
         });
       });
-      container.querySelector("[data-demo-reset]")?.addEventListener("click", () => { analysis = null; renderDropzone(); });
+      container.querySelector("[data-demo-reset]")?.addEventListener("click", () => { analysis = null; renderStartView(); });
 
       const body = container.querySelector("[data-demo-body]");
 
@@ -1020,10 +1098,11 @@
         playing = true;
         if (playBtn) playBtn.textContent = "Pausar";
         lastTs = performance.now();
+        const stride = Number(analysis.sampleStride || SAMPLE_STRIDE);
         const stepLoop = (ts) => {
           if (!playing) return;
           const dt = (ts - lastTs) / 1000;
-          const fps = (TICK_RATE / SAMPLE_STRIDE) * speed;
+          const fps = (TICK_RATE / stride) * speed;
           if (dt >= 1 / fps) {
             lastTs = ts;
             frameIdx += 1;
@@ -1079,7 +1158,7 @@
       if (autoPlay) startPlayback();
     };
 
-    renderDropzone();
+    renderStartView();
   }
 
   window.HLTPCDemoAnalyzer = { mount: mountDemoAnalyzer };
