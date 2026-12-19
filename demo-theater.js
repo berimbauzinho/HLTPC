@@ -496,7 +496,8 @@
 
       roundsStripEl.innerHTML = analysis.rounds.map((r, i) => {
         const isCurrent = i === roundIdx;
-        const winCls = r.winner === "CT" ? "win-ct" : r.winner === "T" ? "win-t" : "win-none";
+        const winSide = r.winnerSide || r.winner || "";
+        const winCls = winSide === "CT" ? "win-ct" : winSide === "T" ? "win-t" : "win-none";
         const showNum = r.number === 1 || r.number % 4 === 1 || isCurrent;
         if (isCurrent) {
           const markers = events.map((ev) => {
