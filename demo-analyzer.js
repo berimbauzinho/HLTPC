@@ -770,11 +770,10 @@
     const demoLinks = Array.isArray(matchContext?.demoLinks) ? matchContext.demoLinks.filter((d) => d && d.url) : [];
     const linkedMarkup = demoLinks.length ? `
           <div class="demo-linked-list">
-            <span>Demos vinculadas a esta partida (Google Drive)</span>
+            <span>Demos desta partida</span>
             <div class="demo-linked-buttons">
-              ${demoLinks.map((d) => `<a class="lt-btn lt-btn-ghost lt-btn-mini" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>${esc(d.label)}</span></a>`).join("")}
+              ${demoLinks.map((d) => `<a class="lt-btn lt-btn-ghost lt-btn-mini" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Baixar ${esc(d.label)}</span></a>`).join("")}
             </div>
-            <p class="demo-linked-note">O Google Drive bloqueia leitura direta pelo navegador (CORS). Baixe a demo acima e solte o arquivo <code>.dem</code> aqui para abrir o replay 2D.</p>
           </div>` : "";
 
     const renderDropzone = (statusText = "", progress = 0, errorText = "") => {
@@ -785,19 +784,19 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/><circle cx="19" cy="19" r="3" opacity=".4"/></svg>
           </div>
           <div class="demo-dropzone-copy">
-            <span class="lt-badge">MOTOR WASM LOCAL · ESTILO AWPY.GG</span>
-            <h3>Assistir Replay 2D e Eventos da Demo (.dem)</h3>
-            <p>Arraste um arquivo <code>.dem</code> de CS2 aqui ou selecione no computador. Tudo é processado direto no seu navegador — nada é enviado ao servidor.</p>
+            <span class="lt-badge">REPLAY 2D</span>
+            <h3>Assistir demo da partida</h3>
+            <p>Arraste o arquivo <code>.dem</code> aqui ou selecione no computador para ver o replay e os lances.</p>
           </div>
           <div class="demo-dropzone-actions">
             <label class="lt-btn lt-btn-primary">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              <span>Selecionar arquivo .dem</span>
+              <span>Abrir arquivo .dem</span>
               <input type="file" accept=".dem" data-demo-input hidden />
             </label>
             <button type="button" class="lt-btn lt-btn-ghost" data-demo-sample>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-              <span>Testar com Replay Simulado</span>
+              <span>Ver exemplo</span>
             </button>
           </div>
           ${linkedMarkup}
