@@ -796,6 +796,7 @@
     const history = [...(playerHistory.get(player) || [])].sort(byNewest);
     const current = history[0];
     const meta = playerMeta.get(player) || {};
+    const aliasText = (Array.isArray(meta.aliases) ? meta.aliases : []).filter((a) => a && a !== player).join(", ");
     const wins = data.tournaments
       .filter((event) => event.champion && event.entries.some((entry) => entry.team === event.champion && entry.players.includes(player)))
       .sort(compareEventsNewest);

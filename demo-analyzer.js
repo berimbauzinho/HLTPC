@@ -795,7 +795,8 @@
           payload = await fnRes.json();
         }
         analysis = payload;
-        roundIdx = 0;
+        const firstRealIdx = (analysis.rounds || []).findIndex((r) => (r.durationSec || 0) >= 4 && (r.frames?.length || 0) > 2);
+        roundIdx = firstRealIdx >= 0 ? firstRealIdx : 0;
         frameIdx = 0;
         activeTab = "replay";
         renderWorkspace(true);
@@ -1107,6 +1108,13 @@
             lastTs = ts;
             frameIdx += 1;
             if (frameIdx >= analysis.rounds[roundIdx].frames.length) {
+              if (roundIdx + 1 < analysis.rounds.length) {
+                stopLoop();
+                roundIdx += 1;
+                frameIdx = 0;
+                renderWorkspace(true);
+                return;
+              }
               frameIdx = analysis.rounds[roundIdx].frames.length - 1;
               stopLoop();
               if (playBtn) playBtn.textContent = "Reproduzir";
