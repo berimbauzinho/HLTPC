@@ -470,6 +470,140 @@
   min-width: 0;
 }
 
+/* Cabeçalho de Estatísticas da Partida + Card MVP inline estilo Leetify */
+.public-site .match-stats-section > header.lt-match-stats-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.public-site .lt-match-mvp-inline {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  background: linear-gradient(135deg, rgba(239, 180, 73, 0.14) 0%, rgba(24, 29, 40, 0.96) 55%);
+  border: 1px solid rgba(239, 180, 73, 0.36);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  min-width: 280px;
+  max-width: 100%;
+  transition: transform .18s ease, border-color .18s ease;
+}
+
+.public-site .lt-match-mvp-inline:hover {
+  transform: translateY(-2px);
+  border-color: rgba(239, 180, 73, 0.6);
+}
+
+.public-site .lt-mvp-photo {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #232936;
+  border: 2px solid rgba(239, 180, 73, 0.65);
+  font: 700 15px "Chakra Petch", sans-serif;
+  color: #f8e3b0;
+}
+
+.public-site .lt-mvp-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.public-site .lt-mvp-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.public-site .lt-mvp-copy > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 700 10px/1.2 Barlow, sans-serif !important;
+  letter-spacing: .1em;
+  color: var(--accent) !important;
+}
+
+.public-site .lt-mvp-copy > span .lt-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.public-site .lt-mvp-copy h3 {
+  margin: 3px 0 2px;
+  font: 700 18px/1.15 "Chakra Petch", sans-serif;
+  color: #f8fafc;
+}
+
+.public-site .lt-mvp-copy h3 a {
+  text-decoration: none;
+}
+
+.public-site .lt-mvp-copy h3 a:hover {
+  color: var(--accent);
+}
+
+.public-site .lt-mvp-copy p {
+  margin: 0;
+  font-size: 12px;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.public-site .lt-mvp-rating {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: rgba(35, 77, 56, 0.72);
+  border: 1px solid rgba(146, 245, 176, 0.28);
+  color: #92f5b0;
+  font: 700 22px/1.05 "Chakra Petch", sans-serif;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.public-site .lt-mvp-rating.mid {
+  background: rgba(75, 83, 98, 0.55);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+}
+
+.public-site .lt-mvp-rating.low {
+  background: rgba(86, 44, 52, 0.72);
+  border-color: rgba(255, 170, 170, 0.25);
+  color: #ffaaaa;
+}
+
+.public-site .lt-mvp-rating small {
+  margin-top: 2px;
+  font: 600 10px/1 Barlow, sans-serif !important;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: inherit !important;
+  opacity: .85;
+}
+
+@media (max-width: 760px) {
+  .public-site .lt-match-mvp-inline {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
 /* Botões e badges utilitários */
 .public-site .lt-badge {
   display: inline-flex;
