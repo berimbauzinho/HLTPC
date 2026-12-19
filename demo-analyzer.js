@@ -795,6 +795,21 @@
           payload = await fnRes.json();
         }
         analysis = payload;
+        renderStartView();
+        if (window.HLTPCDemoTheater?.open) {
+          window.HLTPCDemoTheater.open({
+            analysis: payload,
+            matchContext,
+            savedReplays,
+            selectedSavedIdx,
+            autoPlay: true,
+            onSwitchSaved: (nextIdx) => {
+              selectedSavedIdx = nextIdx;
+              loadSavedReplay(savedReplays[nextIdx]);
+            }
+          });
+          return;
+        }
         const firstRealIdx = (analysis.rounds || []).findIndex((r) => (r.durationSec || 0) >= 4 && (r.frames?.length || 0) > 2);
         roundIdx = firstRealIdx >= 0 ? firstRealIdx : 0;
         frameIdx = 0;
@@ -814,6 +829,21 @@
           const [parser, buffer] = await Promise.all([loadDemoParser(), file.arrayBuffer()]);
           const bytes = new Uint8Array(buffer);
           analysis = buildDemoAnalysis(parser, bytes, file.name, (msg, pct) => renderStartView(msg, pct));
+          renderStartView();
+          if (window.HLTPCDemoTheater?.open) {
+            window.HLTPCDemoTheater.open({
+              analysis,
+              matchContext,
+              savedReplays,
+              selectedSavedIdx,
+              autoPlay: true,
+              onSwitchSaved: (nextIdx) => {
+                selectedSavedIdx = nextIdx;
+                loadSavedReplay(savedReplays[nextIdx]);
+              }
+            });
+            return;
+          }
           roundIdx = 0; frameIdx = 0; activeTab = "replay";
           renderWorkspace(true);
         } catch (err) {

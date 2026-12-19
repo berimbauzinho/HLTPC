@@ -2214,7 +2214,14 @@
     if (!savedReplays.length && match.replayKey) {
       savedReplays.push({ id: match.replayKey, label: mapLabel(match.demoInfo?.mapName) || "Mapa único", mapKey: mapAssetKey(match.demoInfo?.mapName || ""), score: match.score || "", demoUrl: match.demoUrl || "" });
     }
-    window.HLTPCDemoAnalyzer?.mount(document.querySelector("#matchDemoAnalyzer"), { teamA, teamB, matchId: match.id, demoLinks, savedReplays });
+    const teamALogo = teamMeta.get(teamA)?.logo || "";
+    const teamBLogo = teamMeta.get(teamB)?.logo || "";
+    const teamAPlayers = (event?.entries?.find((e) => e.team === teamA)?.players) || (match.statistics || []).filter((r) => r.team === teamA).map((r) => r.name);
+    const teamBPlayers = (event?.entries?.find((e) => e.team === teamB)?.players) || (match.statistics || []).filter((r) => r.team === teamB).map((r) => r.name);
+    const eventName = event ? `${event.name} ${event.year || ""}`.trim() : "HLTPC";
+    window.HLTPCDemoAnalyzer?.mount(document.querySelector("#matchDemoAnalyzer"), {
+      teamA, teamB, teamALogo, teamBLogo, teamAPlayers, teamBPlayers, eventName, matchId: match.id, demoLinks, savedReplays
+    });
   }
 
   let matchRenderToken = 0;
