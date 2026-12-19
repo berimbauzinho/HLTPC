@@ -655,6 +655,167 @@
     return { rank: 99, label: event.status === "ongoing" ? "Em andamento" : "Participante", cls: "place-other" };
   }
 
+  const STICKER_FINISHES = [
+    { key: "paper", label: "Paper", tier: "paper" },
+    { key: "glitter", label: "Glitter", tier: "glitter" },
+    { key: "holo", label: "Holo", tier: "holo" },
+    { key: "gold", label: "Gold", tier: "gold" }
+  ];
+
+  const PGL_ABADIA_STICKERS = {
+    eventId: "pgl-abadia-2026",
+    eventName: "PGL Major Abadia 2026",
+    basePath: "./assets/stickers/pgl-abadia-2026",
+    teams: {
+      "BOCA DE FUMO Gaming": { slug: "team-boca-de-fumo-gaming", champion: false, players: ["lanches", "hhh", "GJota", "MECTREFF", "PRIMO"] },
+      "Deftones": { slug: "team-deftones", champion: false, players: ["ROMAOCrazy", "Oblivion", "JohnWeed", "Cuazzi", "cerex"] },
+      "RED PILL Gaming": { slug: "team-red-pill-gaming", champion: true, players: ["LnW", "fancy", "Downey", "190", "PIRUVATO"] }
+    },
+    players: {
+      "lanches": { slug: "player-lanches", team: "BOCA DE FUMO Gaming", champion: false },
+      "hhh": { slug: "player-hhh", team: "BOCA DE FUMO Gaming", champion: false },
+      "GJota": { slug: "player-gjota", team: "BOCA DE FUMO Gaming", champion: false },
+      "MECTREFF": { slug: "player-mectreff", team: "BOCA DE FUMO Gaming", champion: false },
+      "PRIMO": { slug: "player-primo", team: "BOCA DE FUMO Gaming", champion: false },
+      "ROMAOCrazy": { slug: "player-romaocrazy", team: "Deftones", champion: false },
+      "Oblivion": { slug: "player-oblivion", team: "Deftones", champion: false },
+      "JohnWeed": { slug: "player-johnweed", team: "Deftones", champion: false },
+      "Cuazzi": { slug: "player-cuazzi", team: "Deftones", champion: false },
+      "cerex": { slug: "player-cerex", team: "Deftones", champion: false },
+      "LnW": { slug: "player-lnw", team: "RED PILL Gaming", champion: true },
+      "fancy": { slug: "player-fancy", team: "RED PILL Gaming", champion: true },
+      "Downey": { slug: "player-downey", team: "RED PILL Gaming", champion: true },
+      "190": { slug: "player-190", team: "RED PILL Gaming", champion: true },
+      "PIRUVATO": { slug: "player-piruvato", team: "RED PILL Gaming", champion: true }
+    }
+  };
+
+  function stickerSetsForPlayer(player) {
+    const entry = PGL_ABADIA_STICKERS.players[player];
+    if (!entry) return [];
+    return [{
+      eventId: PGL_ABADIA_STICKERS.eventId,
+      eventName: PGL_ABADIA_STICKERS.eventName,
+      team: entry.team,
+      champion: entry.champion,
+      items: STICKER_FINISHES.map((f) => ({
+        finish: f.key,
+        tier: f.tier,
+        title: `${f.label}${entry.champion ? " Campeão" : ""}`,
+        eventName: PGL_ABADIA_STICKERS.eventName,
+        src: `${PGL_ABADIA_STICKERS.basePath}/${entry.slug}-${f.key}.png`,
+        alt: `Sticker ${player} (${f.label}) · ${PGL_ABADIA_STICKERS.eventName}`
+      }))
+    }];
+  }
+
+  function stickerSetsForTeam(team) {
+    const entry = PGL_ABADIA_STICKERS.teams[team];
+    if (!entry) return [];
+    const sets = [{
+      eventId: PGL_ABADIA_STICKERS.eventId,
+      eventName: `${PGL_ABADIA_STICKERS.eventName} · Organização`,
+      team,
+      champion: entry.champion,
+      items: STICKER_FINISHES.map((f) => ({
+        finish: f.key,
+        tier: f.tier,
+        title: `${f.label}${entry.champion ? " Campeão" : ""}`,
+        eventName: PGL_ABADIA_STICKERS.eventName,
+        src: `${PGL_ABADIA_STICKERS.basePath}/${entry.slug}-${f.key}.png`,
+        alt: `Sticker ${team} (${f.label}) · ${PGL_ABADIA_STICKERS.eventName}`
+      }))
+    }];
+    return sets;
+  }
+
+  function stickerGalleryMarkup(sets, subjectName) {
+    if (!sets.length) {
+      return `<div class="empty compact"><b>Nenhum sticker registrado para ${escapeHtml(subjectName)}</b>Os stickers oficiais de Major aparecem aqui assim que o jogador participar de uma edição com coleção lançada.</div>`;
+    }
+    return sets.map((set) => `
+      <section class="hltv-sticker-collection">
+        <header class="hltv-sticker-head">
+          <div>
+            <h3>Stickers: ${escapeHtml(set.eventName)}</h3>
+            ${set.champion ? `<span class="hltv-sticker-champ-tag">♛ Coleção de Campeão</span>` : ""}
+          </div>
+          <a class="hltv-sticker-event-link" href="#campeonato/${encodeURIComponent(set.eventId)}/overview">Ver campeonato →</a>
+        </header>
+        <div class="hltv-sticker-grid">
+          ${set.items.map((st) => `
+            <button type="button" class="hltv-sticker-card tier-${st.tier}" data-sticker-zoom="${escapeHtml(st.src)}" data-sticker-title="${escapeHtml(subjectName)} · ${escapeHtml(st.title)}" data-sticker-sub="${escapeHtml(st.eventName)}">
+              <div class="hltv-sticker-art">
+                <img src="${escapeHtml(st.src)}" alt="${escapeHtml(st.alt)}" loading="lazy" />
+              </div>
+              <strong class="hltv-sticker-name">${escapeHtml(st.title)}</strong>
+              <small class="hltv-sticker-event">${escapeHtml(st.eventName)}</small>
+            </button>`).join("")}
+        </div>
+      </section>`).join("");
+  }
+
+  function bindStickerZoom(root) {
+    if (!root) return;
+    root.querySelectorAll("[data-sticker-zoom]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelector(".hltv-sticker-modal")?.remove();
+        const modal = document.createElement("div");
+        modal.className = "hltv-sticker-modal";
+        modal.setAttribute("role", "dialog");
+        modal.setAttribute("aria-modal", "true");
+        modal.innerHTML = `
+          <div class="hltv-sticker-modal-card">
+            <button type="button" class="hltv-sticker-modal-close" aria-label="Fechar">✕</button>
+            <img src="${escapeHtml(btn.dataset.stickerZoom)}" alt="${escapeHtml(btn.dataset.stickerTitle)}" />
+            <strong>${escapeHtml(btn.dataset.stickerTitle)}</strong>
+            <small>${escapeHtml(btn.dataset.stickerSub)}</small>
+          </div>`;
+        const close = () => { modal.remove(); document.removeEventListener("keydown", onKey); };
+        const onKey = (e) => { if (e.key === "Escape") close(); };
+        modal.addEventListener("click", (e) => { if (e.target === modal || e.target.closest(".hltv-sticker-modal-close")) close(); });
+        document.addEventListener("keydown", onKey);
+        document.body.appendChild(modal);
+      });
+    });
+  }
+
+  function awardMedalMarkup(details, event) {
+    if (details?.className === "mvp") {
+      const isMajor = event?.category === "major";
+      return `<img class="hltv-mvp-medal" src="./assets/brands/${isMajor ? "mvp-major-medal.svg" : "mvp-medal.svg"}" alt="${isMajor ? "Medalha MVP Major" : "Medalha MVP"}" />`;
+    }
+    return `<i>${details?.icon || "★"}</i>`;
+  }
+
+  function newsMentionsPlayer(item, player) {
+    const normalize = (str) => String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const genericTags = new Set(["kmkz", "def", "proc", "tw", "hltpc", "pgl", "esl"]);
+    const rawNames = publicPlayerNames(player);
+    const terms = new Set();
+    rawNames.forEach((raw) => {
+      const cleaned = normalize(raw)
+        .replace(/^\[[^\]]+\]\s*/, "")
+        .replace(/^[a-z0-9]{2,5}\s*\|\s*/, "")
+        .replace(/<3/g, "")
+        .trim();
+      if (cleaned.length >= 3 && !genericTags.has(cleaned)) terms.add(cleaned);
+      // Para nomes compostos como "Técnico Enamorada", também aceita partes distintivas (>= 5 letras)
+      if (cleaned.includes(" ")) {
+        cleaned.split(/\s+/).forEach((part) => {
+          if (part.length >= 6 && !genericTags.has(part)) terms.add(part);
+        });
+      }
+    });
+    const blob = normalize(`${item.title || ""} ${item.summary || ""} ${item.body || ""}`);
+    for (const term of terms) {
+      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i");
+      if (re.test(blob)) return true;
+    }
+    return false;
+  }
+
   const csProfileCache = new Map();
 
   function premierTierClass(rating) {
@@ -683,28 +844,28 @@
       const r = ext?.ratings;
       const s = career?.summary;
 
-      const platformSvg = {
-        premier: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M5 10l5-4h12l5 4-3 12-8 6-8-6-3-12z" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity=".14"/><path d="M11 16h10M16 11v10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-        faceit: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M26 7.5c0-.4-.5-.6-.8-.4l-8.1 5.1H6.6c-.5 0-.8.5-.6 1l2.3 5.5c.1.3.4.5.7.5h15.6c.4 0 .7-.3.8-.7L26 7.5z" fill="#ff5500"/></svg>`,
-        gc: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="12" stroke="#38bdf8" stroke-width="2.2" fill="#38bdf8" fill-opacity=".12"/><path d="M20.5 13.5A5.5 5.5 0 1 0 21 18h-5v-2.2h7.4" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-        leetify: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="4" y="4" width="24" height="24" rx="6" fill="#f84982" fill-opacity=".16" stroke="#f84982" stroke-width="2"/><path d="M12 10v12h9" stroke="#f84982" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-        csstats: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="5" y="17" width="4.5" height="9" rx="1.2" fill="#efb449"/><rect x="13.7" y="11" width="4.5" height="15" rx="1.2" fill="#efb449"/><rect x="22.5" y="6" width="4.5" height="20" rx="1.2" fill="#efb449"/></svg>`,
-        steam: `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="12" stroke="#cbd5e1" stroke-width="2"/><circle cx="19.5" cy="12.5" r="3" stroke="#cbd5e1" stroke-width="2"/><circle cx="12.5" cy="20.5" r="2.2" stroke="#cbd5e1" stroke-width="2"/><path d="M17.4 14.7l-3.3 4.1M6 17.5l4.4 2.1" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/></svg>`
+      const platformIcon = {
+        premier: `<img class="hltv-brand-img" src="./assets/brands/cs2.png" alt="CS2" />`,
+        faceit: `<img class="hltv-brand-img" src="./assets/brands/faceit.jpg" alt="FACEIT" />`,
+        gc: `<img class="hltv-brand-img" src="./assets/brands/gamersclub.png" alt="Gamers Club" />`,
+        leetify: `<img class="hltv-brand-img is-contain" src="./assets/brands/leetify.svg" alt="Leetify" />`,
+        csstats: `<span class="hltv-brand-light-pill"><img class="hltv-brand-img is-contain" src="./assets/brands/csstats.png" alt="CSStats.gg" /></span>`,
+        steam: `<img class="hltv-brand-img" src="./assets/brands/steam.png" alt="Steam" />`
       };
 
       const ranksHtml = `
         <div class="hltv-ext-ranks">
           <article class="hltv-rank-pill premier ${premierTierClass(ext?.premier)}">
             <div><span>CS2 PREMIER</span><b>${ext?.premier ? Number(ext.premier).toLocaleString("pt-BR") : "Sem patente"}</b></div>
-            <i class="hltv-platform-mark">${platformSvg.premier}</i>
+            <i class="hltv-platform-mark is-brand">${platformIcon.premier}</i>
           </article>
           <article class="hltv-rank-pill faceit">
             <div><span>FACEIT</span><b>${ext?.faceitLevel ? `Nível ${ext.faceitLevel}` : "—"}</b>${ext?.faceitNickname ? `<small>${escapeHtml(ext.faceitNickname)}</small>` : ""}</div>
-            <i class="hltv-platform-mark">${platformSvg.faceit}</i>
+            <i class="hltv-platform-mark is-brand">${platformIcon.faceit}</i>
           </article>
           <article class="hltv-rank-pill gc">
             <div><span>GAMERS CLUB</span><b>${ext?.gcLevel ? `Nível ${ext.gcLevel}` : "—"}</b></div>
-            <i class="hltv-platform-mark">${platformSvg.gc}</i>
+            <i class="hltv-platform-mark is-brand">${platformIcon.gc}</i>
           </article>
         </div>`;
 
@@ -737,11 +898,11 @@
 
       const linksHtml = `
         <div class="hltv-ext-links">
-          <a class="hltv-ext-icon-link" href="${leetifyUrl}" target="_blank" rel="noopener noreferrer" title="Abrir no Leetify" aria-label="Abrir no Leetify">${platformSvg.leetify}<em>↗</em></a>
-          <a class="hltv-ext-icon-link" href="${csstatsUrl}" target="_blank" rel="noopener noreferrer" title="Abrir no CSStats.gg" aria-label="Abrir no CSStats.gg">${platformSvg.csstats}<em>↗</em></a>
-          ${faceitUrl ? `<a class="hltv-ext-icon-link" href="${faceitUrl}" target="_blank" rel="noopener noreferrer" title="Abrir na FACEIT (${escapeHtml(ext.faceitNickname)})" aria-label="Abrir na FACEIT">${platformSvg.faceit}<em>↗</em></a>` : ""}
-          ${gcUrl ? `<a class="hltv-ext-icon-link" href="${gcUrl}" target="_blank" rel="noopener noreferrer" title="Abrir na Gamers Club" aria-label="Abrir na Gamers Club">${platformSvg.gc}<em>↗</em></a>` : ""}
-          <a class="hltv-ext-icon-link" href="${steamUrl}" target="_blank" rel="noopener noreferrer" title="Abrir na Steam" aria-label="Abrir na Steam">${platformSvg.steam}<em>↗</em></a>
+          <a class="hltv-ext-icon-link" href="${leetifyUrl}" target="_blank" rel="noopener noreferrer" title="Abrir no Leetify" aria-label="Abrir no Leetify">${platformIcon.leetify}<em>↗</em></a>
+          <a class="hltv-ext-icon-link" href="${csstatsUrl}" target="_blank" rel="noopener noreferrer" title="Abrir no CSStats.gg" aria-label="Abrir no CSStats.gg">${platformIcon.csstats}<em>↗</em></a>
+          ${faceitUrl ? `<a class="hltv-ext-icon-link" href="${faceitUrl}" target="_blank" rel="noopener noreferrer" title="Abrir na FACEIT (${escapeHtml(ext.faceitNickname)})" aria-label="Abrir na FACEIT">${platformIcon.faceit}<em>↗</em></a>` : ""}
+          ${gcUrl ? `<a class="hltv-ext-icon-link" href="${gcUrl}" target="_blank" rel="noopener noreferrer" title="Abrir na Gamers Club" aria-label="Abrir na Gamers Club">${platformIcon.gc}<em>↗</em></a>` : ""}
+          <a class="hltv-ext-icon-link" href="${steamUrl}" target="_blank" rel="noopener noreferrer" title="Abrir na Steam" aria-label="Abrir na Steam">${platformIcon.steam}<em>↗</em></a>
         </div>`;
 
       container.innerHTML = `${ranksHtml}${compareHtml}${linksHtml}`;
@@ -810,9 +971,11 @@
 
     // Compatibilidade com URLs antigas (#jogador/Nome/overview ou /statistics)
     const normalizedTab = tab === "overview" || tab === "statistics" ? "info" : tab;
-    const validTab = ["info", "teams", "matches", "achievements", "trophies", "news", "cs2"].includes(normalizedTab) ? normalizedTab : "info";
+    const validTab = ["info", "teams", "matches", "achievements", "trophies", "stickers", "news", "cs2"].includes(normalizedTab) ? normalizedTab : "info";
     const startExpanded = tab === "statistics";
     const base = `#jogador/${encodeURIComponent(player)}`;
+    const playerStickers = stickerSetsForPlayer(player);
+    const totalStickers = playerStickers.reduce((sum, set) => sum + set.items.length, 0);
 
     // Times agrupados com histórico, troféus e rating por time
     const teamGroupsMap = new Map();
@@ -832,14 +995,9 @@
     });
     const teamGroups = [...teamGroupsMap.values()];
 
-    // Notícias relacionadas ao jogador
-    const playerTerms = publicPlayerNames(player).map((n) => n.toLocaleLowerCase("pt-BR")).filter((n) => n.length >= 3);
-    const playerEventIds = new Set(history.map((h) => h.event.id));
+    // Notícias relacionadas exclusivamente ao jogador (menção direta no texto)
     const relatedNews = [...data.news]
-      .filter((item) => {
-        const blob = `${item.title} ${item.summary} ${item.body}`.toLocaleLowerCase("pt-BR");
-        return playerTerms.some((t) => blob.includes(t)) || (item.tournamentId && playerEventIds.has(item.tournamentId));
-      })
+      .filter((item) => newsMentionsPlayer(item, player))
       .sort((a, b) => b.date.localeCompare(a.date));
 
     // Faixa de troféus & medalhas no Hero (estilo HLTV)
@@ -848,7 +1006,7 @@
         const logo = tournamentMeta.get(ev.id)?.logo;
         return `<a class="hltv-trophy-chip ${ev.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(ev.id)}/overview" title="Campeão · ${escapeHtml(ev.name)} ${ev.year}">${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>${ev.category === "major" ? "♛" : "★"}</i>`}</a>`;
       }),
-      ...awards.map(({ event, details }) => `<a class="hltv-trophy-chip award-${details.className}" href="#campeonato/${encodeURIComponent(event.id)}/overview" title="${escapeHtml(details.label)} · ${escapeHtml(event.name)} ${event.year}"><i>${details.icon}</i></a>`)
+      ...awards.map(({ event, details }) => `<a class="hltv-trophy-chip award-${details.className} ${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview" title="${escapeHtml(details.label)}${details.className === "mvp" && event.category === "major" ? " Major" : ""} · ${escapeHtml(event.name)} ${event.year}">${awardMedalMarkup(details, event)}</a>`)
     ].join("");
 
     // Abas estilo HLTV
@@ -858,6 +1016,7 @@
       ["matches", `Partidas (${career.matches.length})`, "openings"],
       ["achievements", `Conquistas (${history.length})`, "timeline"],
       ["trophies", `Troféus (${wins.length + awards.length})`, "trophy"],
+      ["stickers", totalStickers ? `Stickers (${totalStickers})` : "Stickers", "stickers"],
       ["news", `Notícias (${relatedNews.length})`, "activity"],
       ["cs2", "CS2 / FACEIT", "aim"]
     ];
@@ -970,10 +1129,12 @@
           return `<a class="hltv-trophy-card ${ev.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(ev.id)}/overview"><div class="hltv-trophy-art">${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>${ev.category === "major" ? "♛" : "★"}</i>`}</div><div><span class="lt-badge">${ev.category === "major" ? "MAJOR" : "CAMPEÃO"}</span><b>${escapeHtml(ev.name)}</b><small>${ev.year} · ${escapeHtml(ev.champion)}</small></div></a>`;
         }).join("")}</div>` : `<div class="empty compact"><b>Nenhum troféu coletivo conquistado ainda</b></div>`}
         <div class="section-heading spaced"><div><span>RECONHECIMENTOS INDIVIDUAIS</span><h2>Prêmios & Medalhas (${awards.length})</h2></div></div>
-        ${awards.length ? `<div class="hltv-awards-gallery">${awards.map(({ event, details }) => `<a class="hltv-award-card ${details.className} ${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><i>${details.icon}</i><div><b>${escapeHtml(details.label)}${details.className === "mvp" && event.category === "major" ? " MAJOR" : ""}</b><small>${escapeHtml(event.name)} · ${event.year}</small></div></a>`).join("")}</div>` : `<div class="empty compact"><b>Nenhum prêmio individual registrado ainda</b></div>`}
+        ${awards.length ? `<div class="hltv-awards-gallery">${awards.map(({ event, details }) => `<a class="hltv-award-card ${details.className} ${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><span class="hltv-award-emblem">${awardMedalMarkup(details, event)}</span><div><b>${escapeHtml(details.label)}${details.className === "mvp" && event.category === "major" ? " MAJOR" : ""}</b><small>${escapeHtml(event.name)} · ${event.year}</small></div></a>`).join("")}</div>` : `<div class="empty compact"><b>Nenhum prêmio individual registrado ainda</b></div>`}
       </section>`;
+    } else if (validTab === "stickers") {
+      tabBody = `<section class="hltv-tab-section"><div class="section-heading"><div><span>COLEÇÃO OFICIAL DE MAJOR</span><h2>Stickers de ${escapeHtml(player)}</h2></div></div>${stickerGalleryMarkup(playerStickers, player)}</section>`;
     } else if (validTab === "news") {
-      tabBody = `<section class="hltv-tab-section"><div class="section-heading"><div><span>COBERTURA HLTPC</span><h2>Notícias relacionadas</h2></div></div>${relatedNews.length ? `<div class="news-list">${newsMarkup(relatedNews)}</div>` : `<div class="empty compact"><b>Nenhuma notícia relacionada a ${escapeHtml(player)}</b></div>`}</section>`;
+      tabBody = `<section class="hltv-tab-section"><div class="section-heading"><div><span>COBERTURA HLTPC</span><h2>Notícias relacionadas</h2></div></div>${relatedNews.length ? `<div class="news-list">${newsMarkup(relatedNews)}</div>` : `<div class="empty compact"><b>Nenhuma notícia cita ${escapeHtml(player)} diretamente ainda</b></div>`}</section>`;
     } else if (validTab === "cs2") {
       tabBody = `<section class="hltv-tab-section"><div class="section-heading"><div><span>DIA A DIA × CAMPEONATOS</span><h2>CS2, Leetify & FACEIT</h2></div></div><div id="playerExternalCs"></div></section>`;
     }
@@ -988,15 +1149,14 @@
             <div class="hltv-hero-identity">
               <span class="hltv-hero-kicker">PERFIL DE ATLETA HLTPC</span>
               <h1>${escapeHtml(player)}</h1>
-              ${current ? `<a class="hltv-hero-team-pill" href="#time/${encodeURIComponent(current.team)}"><i>${teamBadge(current.team)}</i><b>${escapeHtml(current.team)}</b></a>` : ""}
-              ${aliasText ? `<p class="hltv-hero-alias">Também jogou como: ${escapeHtml(aliasText)}</p>` : ""}
+              ${current ? `<div class="hltv-hero-last-team"><small>Último time jogado</small><a class="hltv-hero-team-pill" href="#time/${encodeURIComponent(current.team)}"><i>${teamBadge(current.team)}</i><b>${escapeHtml(current.team)}</b></a></div>` : ""}
             </div>
             ${trophyIcons ? `<div class="hltv-hero-trophies" aria-label="Troféus e medalhas">${trophyIcons}</div>` : ""}
           </div>
           <div class="hltv-hero-meta-grid">
             <div><small>RATING CARREIRA</small><strong class="rating ${s.rating ? ratingTone(s.rating) : "mid"}">${s.rating ? s.rating.toFixed(2) : "—"}</strong></div>
             <div><small>TÍTULOS OFICIAIS</small><b>${officialTitles}</b></div>
-            <div><small>MAJORS</small><b>${majorTitles}</b></div>
+            <div class="is-major-stat"><small>MAJORS</small><b>${majorTitles}</b></div>
             <div><small>PARTICIPAÇÕES</small><b>${history.length}</b></div>
           </div>
         </div>
@@ -1014,6 +1174,8 @@
         toggleBtn.setAttribute("aria-expanded", String(nextOpen));
         toggleBtn.textContent = nextOpen ? "Recolher estatísticas ▴" : "Expandir estatísticas ▾";
       });
+    } else if (validTab === "stickers") {
+      bindStickerZoom(document.querySelector("#playerProfile"));
     } else if (validTab === "cs2") {
       loadExternalCsProfile(document.querySelector("#playerExternalCs"), player, meta.steamId, career);
     }
@@ -1037,8 +1199,10 @@
     const latest = appearances[0];
     const titles = officialEvents.filter((event) => event.champion === team);
     const majors = titles.filter((event) => event.category === "major");
-    const validTab = ["overview", "matches", "events", "achievements"].includes(tab) ? tab : "overview";
+    const validTab = ["overview", "matches", "events", "achievements", "stickers"].includes(tab) ? tab : "overview";
     const base = `#time/${encodeURIComponent(team)}`;
+    const teamStickers = stickerSetsForTeam(team);
+    const totalTeamStickers = teamStickers.reduce((sum, set) => sum + set.items.length, 0);
     const teamMatches = data.matches.filter((match) => [match.teamA, match.teamB, ...(match.teams || [])].includes(team));
     const roster = latest?.players || [];
     const rosterCards = roster.length
@@ -1049,13 +1213,15 @@
         return `<a class="lt-roster-card" href="#jogador/${encodeURIComponent(player)}"><div class="lt-roster-photo">${playerData.photo ? `<img src="${escapeHtml(playerData.photo)}" alt="${escapeHtml(player)}" loading="lazy" />` : `<span>${escapeHtml(player.slice(0, 2).toUpperCase())}</span>`}</div><div class="lt-roster-info"><b>${escapeHtml(player)}</b><small>${pEvents} ediç${pEvents === 1 ? "ão" : "ões"} · ${pTitles} título${pTitles === 1 ? "" : "s"}</small></div></a>`;
       }).join("")}</div>`
       : `<div class="empty compact"><b>Elenco ainda não cadastrado</b>Nenhum jogador foi vinculado à última edição desta equipe.</div>`;
-    const tabs = `<nav class="team-tabs lt-nav-tabs"><a class="${validTab === "overview" ? "active" : ""}" href="${base}/overview">${ltIcon("general")}<span>Visão geral</span></a><a class="${validTab === "matches" ? "active" : ""}" href="${base}/matches">${ltIcon("openings")}<span>Partidas (${teamMatches.length})</span></a><a class="${validTab === "events" ? "active" : ""}" href="${base}/events">${ltIcon("timeline")}<span>Eventos</span></a><a class="${validTab === "achievements" ? "active" : ""}" href="${base}/achievements">${ltIcon("trophy")}<span>Conquistas (${titles.length})</span></a></nav>`;
+    const tabs = `<nav class="team-tabs lt-nav-tabs"><a class="${validTab === "overview" ? "active" : ""}" href="${base}/overview">${ltIcon("general")}<span>Visão geral</span></a><a class="${validTab === "matches" ? "active" : ""}" href="${base}/matches">${ltIcon("openings")}<span>Partidas (${teamMatches.length})</span></a><a class="${validTab === "events" ? "active" : ""}" href="${base}/events">${ltIcon("timeline")}<span>Eventos</span></a><a class="${validTab === "achievements" ? "active" : ""}" href="${base}/achievements">${ltIcon("trophy")}<span>Conquistas (${titles.length})</span></a>${totalTeamStickers ? `<a class="${validTab === "stickers" ? "active" : ""}" href="${base}/stickers">${ltIcon("stickers")}<span>Stickers (${totalTeamStickers})</span></a>` : ""}</nav>`;
     let body;
     if (validTab === "matches") body = `<section class="team-tab-body"><div class="section-heading"><div><span>CONFRONTOS</span><h2>Partidas da equipe</h2></div></div>${teamMatches.length ? `<div class="event-matches">${teamMatches.map(matchMarkup).join("")}</div>` : `<div class="empty"><b>Nenhuma partida cadastrada</b>Os resultados não serão deduzidos a partir do campeão dos eventos.</div>`}</section>`;
     else if (validTab === "events") body = `<section class="team-tab-body"><div class="section-heading"><div><span>HISTÓRICO</span><h2>Campeonatos disputados</h2></div></div><div class="career-list">${appearances.map(({ event, players }) => `<article><time>${event.year}</time><div><b><a class="entity-link" href="#campeonato/${encodeURIComponent(event.id)}/overview">${escapeHtml(event.name)}</a></b><span>${players.map((player) => `<a class="entity-link" href="#jogador/${encodeURIComponent(player)}">${escapeHtml(player)}</a>`).join(" · ")}</span></div><em>${event.champion === team ? "CAMPEÃO" : event.status === "ongoing" ? "EM ANDAMENTO" : "PARTICIPANTE"}</em></article>`).join("")}</div></section>`;
     else if (validTab === "achievements") body = `<section class="team-tab-body"><div class="section-heading"><div><span>GALERIA</span><h2>Conquistas da equipe</h2></div></div>${titles.length ? `<div class="team-achievements">${titles.map((event) => `<a class="${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><i>${event.category === "major" ? "♛" : "★"}</i><span><b>${escapeHtml(event.name)}</b><small>${event.year} · ${categoryLabel(event.category)}</small></span></a>`).join("")}</div>` : `<div class="empty"><b>Nenhum título registrado</b>A equipe ainda não possui conquistas confirmadas.</div>`}</section>`;
+    else if (validTab === "stickers") body = `<section class="team-tab-body"><div class="section-heading"><div><span>COLEÇÃO OFICIAL DE MAJOR</span><h2>Stickers de ${escapeHtml(team)}</h2></div></div>${stickerGalleryMarkup(teamStickers, team)}</section>`;
     else body = `<section class="team-tab-body"><div class="team-overview-grid"><article><small>PARTICIPAÇÕES</small><b>${appearances.length}</b><p>Edições com escalação registrada.</p></article><article><small>TÍTULOS OFICIAIS</small><b>${titles.length}</b><p>Inclui títulos Major e oficiais.</p></article><article class="major-stat"><small>MAJORS</small><b>${majors.length}</b><p>A conquista especial do HLTPC.</p></article></div><div class="section-heading spaced"><div><span>ELENCO · ÚLTIMA EDIÇÃO</span><h2>${escapeHtml(latest?.event.name || "Elenco")}</h2></div><a href="${base}/events">Ver histórico →</a></div>${rosterCards}</section>`;
     document.querySelector("#teamProfile").innerHTML = `<a class="profile-back" href="#times">← Voltar aos times</a><section class="team-page"><header class="team-identity lt-team-header"><div class="entity-mark">${teamBadge(team)}</div><div><span>ORGANIZAÇÃO HLTPC</span><h1>${escapeHtml(team)}</h1><p>${appearances.length} participação${appearances.length === 1 ? "" : "ões"} · ${titles.length} título${titles.length === 1 ? "" : "s"} oficia${titles.length === 1 ? "l" : "is"} · ${majors.length} Major${majors.length === 1 ? "" : "s"}</p></div></header>${tabs}${body}</section>`;
+    if (validTab === "stickers") bindStickerZoom(document.querySelector("#teamProfile"));
   }
 
   function matchMarkup(match) {
@@ -1241,7 +1407,8 @@
     openings: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
     multikills: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`,
     teams: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
-    trophy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3m10-5h3v2a3 3 0 0 1-3 3"/></svg>`
+    trophy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3m10-5h3v2a3 3 0 0 1-3 3"/></svg>`,
+    stickers: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/><path d="M10 13l1.2 2.4L14 15.8l-2 1.9.5 2.7-2.5-1.3-2.5 1.3.5-2.7-2-1.9 2.8-.4L10 13Z"/></svg>`
   };
 
   function ltIcon(name) {

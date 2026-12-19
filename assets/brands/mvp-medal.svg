@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 112" fill="none">
+  <defs>
+    <linearGradient id="ribbonL" x1="18" y1="0" x2="46" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e3a5f"/>
+      <stop offset="55%" stop-color="#2b558a"/>
+      <stop offset="100%" stop-color="#132540"/>
+    </linearGradient>
+    <linearGradient id="ribbonR" x1="78" y1="0" x2="50" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#264b7a"/>
+      <stop offset="60%" stop-color="#183254"/>
+      <stop offset="100%" stop-color="#0f1f36"/>
+    </linearGradient>
+    <linearGradient id="goldRim" x1="14" y1="28" x2="82" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fff4c2"/>
+      <stop offset="28%" stop-color="#f5c451"/>
+      <stop offset="58%" stop-color="#c9851e"/>
+      <stop offset="82%" stop-color="#f7ce68"/>
+      <stop offset="100%" stop-color="#8f540d"/>
+    </linearGradient>
+    <radialGradient id="goldFace" cx="42%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#ffe799"/>
+      <stop offset="38%" stop-color="#e8a735"/>
+      <stop offset="78%" stop-color="#a86513"/>
+      <stop offset="100%" stop-color="#6d3d07"/>
+    </radialGradient>
+    <linearGradient id="starGrad" x1="30" y1="42" x2="66" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fffbe6"/>
+      <stop offset="45%" stop-color="#ffd966"/>
+      <stop offset="100%" stop-color="#d48817"/>
+    </linearGradient>
+    <linearGradient id="bannerGrad" x1="16" y1="86" x2="80" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7c470b"/>
+      <stop offset="22%" stop-color="#f5c451"/>
+      <stop offset="50%" stop-color="#fff0ad"/>
+      <stop offset="78%" stop-color="#e59e28"/>
+      <stop offset="100%" stop-color="#7c470b"/>
+    </linearGradient>
+    <filter id="drop" x="-15%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Fita em V -->
+  <path d="M18 4H37L51 37H37L18 4Z" fill="url(#ribbonL)" stroke="#efb449" stroke-width="1.2"/>
+  <path d="M23 4H29L43 37H39L23 4Z" fill="#efb449" fill-opacity="0.45"/>
+  <path d="M78 4H59L45 37H59L78 4Z" fill="url(#ribbonR)" stroke="#efb449" stroke-width="1.2"/>
+  <path d="M73 4H67L53 37H57L73 4Z" fill="#efb449" fill-opacity="0.45"/>
+
+  <!-- Clipe de conexão -->
+  <rect x="40" y="31" width="16" height="8" rx="3" fill="url(#goldRim)" stroke="#5c3305" stroke-width="1"/>
+
+  <!-- Medalhão -->
+  <g filter="url(#drop)">
+    <circle cx="48" cy="68" r="33" fill="url(#goldRim)" stroke="#593106" stroke-width="1.4"/>
+    <circle cx="48" cy="68" r="28" fill="url(#goldFace)" stroke="#ffe8a3" stroke-width="1.2" stroke-opacity="0.7"/>
+    <circle cx="48" cy="68" r="24" fill="none" stroke="#fff3c4" stroke-width="0.9" stroke-dasharray="2.5 2.5" stroke-opacity="0.55"/>
+
+    <!-- Estrela MVP em relevo -->
+    <polygon points="48,46 53.5,58.5 67,59.8 56.6,68.8 59.8,82 48,74.8 36.2,82 39.4,68.8 29,59.8 42.5,58.5" fill="url(#starGrad)" stroke="#7a4609" stroke-width="1.2" stroke-linejoin="round"/>
+    <!-- Faceta de brilho da estrela -->
+    <polygon points="48,46 48,66 39.4,68.8 29,59.8 42.5,58.5" fill="#ffffff" fill-opacity="0.22"/>
+  </g>
+
+  <!-- Placa MVP -->
+  <g filter="url(#drop)">
+    <rect x="22" y="86" width="52" height="19" rx="5" fill="url(#bannerGrad)" stroke="#593106" stroke-width="1.2"/>
+    <rect x="24.5" y="88.2" width="47" height="14.6" rx="3.4" fill="#18120a" fill-opacity="0.88"/>
+    <text x="48" y="99.5" text-anchor="middle" font-family="'Chakra Petch', Arial, sans-serif" font-weight="800" font-size="11.5" letter-spacing="1.6" fill="#fde68a">MVP</text>
+  </g>
+</svg>

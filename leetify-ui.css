@@ -2108,12 +2108,26 @@
   gap: 6px;
 }
 
+.public-site .hltv-hero-last-team {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.public-site .hltv-hero-last-team small {
+  font: 700 10.5px Barlow, sans-serif !important;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #8f9bb0 !important;
+}
+
 .public-site .hltv-hero-team-pill {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   padding: 6px 14px 6px 8px;
-  margin-top: 2px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -2240,6 +2254,17 @@
   font-size: 24px;
 }
 
+.public-site .hltv-trophy-chip.award-mvp {
+  padding: 4px;
+}
+
+.public-site .hltv-trophy-chip img.hltv-mvp-medal {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 8px rgba(239, 180, 73, 0.35));
+}
+
 .public-site .hltv-hero-meta-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(96px, 1fr));
@@ -2266,6 +2291,15 @@
   font: 700 20px/1.2 "Chakra Petch", sans-serif;
   font-variant-numeric: tabular-nums;
   color: #f8fafc;
+}
+
+.public-site .hltv-hero-meta-grid .is-major-stat small {
+  color: #efb449 !important;
+}
+
+.public-site .hltv-hero-meta-grid .is-major-stat b {
+  color: #fde047 !important;
+  text-shadow: 0 0 18px rgba(239, 180, 73, 0.38);
 }
 
 .public-site .hltv-hero-meta-grid strong.high { color: #75ebbd; }
@@ -2397,7 +2431,7 @@
 .public-site .hltv-six-stats .bar em {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #38bdf8, #efb449);
+  background: linear-gradient(90deg, #a86414 0%, #efb449 58%, #fde68a 100%);
   border-radius: 99px;
 }
 
@@ -2787,17 +2821,254 @@
   color: #f8fafc;
 }
 
-.public-site .hltv-award-card > i {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background: rgba(239, 180, 73, 0.16);
+.public-site .hltv-award-card > i,
+.public-site .hltv-award-card .hltv-award-emblem {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: rgba(239, 180, 73, 0.12);
+  border: 1px solid rgba(239, 180, 73, 0.28);
   color: #efb449;
   display: grid;
   place-items: center;
+  padding: 5px;
   font-style: normal;
-  font-size: 20px;
+  font-size: 22px;
   flex: none;
+}
+
+.public-site .hltv-award-card .hltv-award-emblem img.hltv-mvp-medal {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(239, 180, 73, 0.35));
+}
+
+/* Aba Stickers (Estilo Major HLTV) */
+.public-site .hltv-sticker-collection {
+  background: #171b24;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+
+.public-site .hltv-sticker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.public-site .hltv-sticker-head > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.public-site .hltv-sticker-head h3 {
+  margin: 0;
+  font: 700 18px "Chakra Petch", sans-serif;
+  color: #f8fafc;
+}
+
+.public-site .hltv-sticker-champ-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(239, 180, 73, 0.16);
+  border: 1px solid rgba(239, 180, 73, 0.45);
+  color: #fde68a;
+  font: 700 11px Barlow, sans-serif;
+  letter-spacing: .04em;
+}
+
+.public-site .hltv-sticker-event-link {
+  font: 600 12.5px Barlow, sans-serif;
+  color: #cbd5e1;
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: border-color .15s ease, color .15s ease;
+}
+
+.public-site .hltv-sticker-event-link:hover {
+  border-color: rgba(239, 180, 73, 0.55);
+  color: #fde68a;
+}
+
+.public-site .hltv-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.public-site .hltv-sticker-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 24px 16px 20px;
+  border: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+
+.public-site .hltv-sticker-card:last-child {
+  border-right: 0;
+}
+
+.public-site .hltv-sticker-card.tier-paper {
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.03), rgba(15, 20, 29, 0.18));
+}
+
+.public-site .hltv-sticker-card.tier-glitter {
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.09), rgba(30, 41, 59, 0.28));
+}
+
+.public-site .hltv-sticker-card.tier-holo {
+  background: linear-gradient(155deg, rgba(168, 85, 247, 0.12) 0%, rgba(56, 189, 248, 0.11) 52%, rgba(236, 72, 153, 0.1) 100%);
+}
+
+.public-site .hltv-sticker-card.tier-gold {
+  background: linear-gradient(155deg, rgba(239, 180, 73, 0.18) 0%, rgba(161, 98, 7, 0.12) 60%, rgba(23, 27, 36, 0.4) 100%);
+}
+
+.public-site .hltv-sticker-card:hover {
+  filter: brightness(1.09);
+}
+
+.public-site .hltv-sticker-art {
+  width: 176px;
+  height: 176px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+}
+
+.public-site .hltv-sticker-art img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.48));
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+}
+
+.public-site .hltv-sticker-card:hover .hltv-sticker-art img {
+  transform: scale(1.07) translateY(-4px);
+}
+
+.public-site .hltv-sticker-name {
+  font: 700 16px/1.25 "Chakra Petch", sans-serif;
+  color: #f8fafc;
+}
+
+.public-site .hltv-sticker-card.tier-holo .hltv-sticker-name {
+  color: #e9d5ff;
+}
+
+.public-site .hltv-sticker-card.tier-gold .hltv-sticker-name {
+  color: #fde047;
+}
+
+.public-site .hltv-sticker-event {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+/* Modal Zoom do Sticker */
+.hltv-sticker-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(7, 10, 16, 0.84);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.hltv-sticker-modal-card {
+  position: relative;
+  width: min(100%, 420px);
+  padding: 32px 26px 26px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 35%, #242b3b, #121620 75%);
+  border: 1px solid rgba(239, 180, 73, 0.32);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.hltv-sticker-modal-card img {
+  width: 280px;
+  height: 280px;
+  object-fit: contain;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.55));
+}
+
+.hltv-sticker-modal-card strong {
+  font: 700 20px "Chakra Petch", sans-serif;
+  color: #f8fafc;
+  margin-top: 6px;
+}
+
+.hltv-sticker-modal-card small {
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.hltv-sticker-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.hltv-sticker-modal-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+@media (max-width: 960px) {
+  .public-site .hltv-sticker-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .public-site .hltv-sticker-card {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+}
+
+@media (max-width: 520px) {
+  .public-site .hltv-sticker-grid {
+    grid-template-columns: 1fr;
+  }
+  .public-site .hltv-sticker-card {
+    border-right: 0;
+  }
 }
 
 /* Aba CS2 / FACEIT (Stats Pessoais × HLTPC) */
@@ -2828,17 +3099,36 @@
 }
 
 .public-site .hltv-platform-mark {
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
   flex: none;
   display: grid;
   place-items: center;
   border-radius: 11px;
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 5px;
   font-style: normal;
   color: #e2e8f0;
+  overflow: hidden;
+}
+
+.public-site .hltv-platform-mark.is-brand {
+  padding: 0;
+  border-color: rgba(255, 255, 255, 0.16);
+  background: #0f131b;
+}
+
+.public-site .hltv-platform-mark .hltv-brand-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.public-site .hltv-platform-mark .hltv-brand-img.is-contain {
+  object-fit: contain;
+  padding: 6px;
 }
 
 .public-site .hltv-platform-mark svg {
@@ -2849,12 +3139,12 @@
 .public-site .hltv-ext-icon-link {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-height: 44px;
-  padding: 8px 14px;
+  padding: 7px 13px;
   border-radius: 10px;
   background: #171b24;
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   color: #cbd5e1;
   text-decoration: none;
   transition: transform .16s ease, border-color .16s ease, background .16s ease;
@@ -2867,10 +3157,34 @@
   color: #fff;
 }
 
-.public-site .hltv-ext-icon-link svg {
+.public-site .hltv-ext-icon-link .hltv-brand-img {
   width: 24px;
   height: 24px;
+  border-radius: 6px;
+  object-fit: cover;
+  display: block;
   flex: none;
+}
+
+.public-site .hltv-ext-icon-link .hltv-brand-img.is-contain {
+  object-fit: contain;
+  border-radius: 0;
+}
+
+.public-site .hltv-brand-light-pill {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  flex: none;
+}
+
+.public-site .hltv-brand-light-pill .hltv-brand-img {
+  width: 100%;
+  height: 100%;
 }
 
 .public-site .hltv-ext-icon-link em {
