@@ -458,7 +458,16 @@
 
   function renderTournaments(filter = "all") {
     const filtered = data.tournaments.filter((event) => filter === "all" || event.category === filter).sort((a, b) => b.year - a.year || b.id.localeCompare(a.id));
-    document.querySelector("#tournaments").innerHTML = filtered.map(tournamentMarkup).join("");
+    const host = document.querySelector("#tournaments");
+    if (!filtered.length) {
+      host.innerHTML = `<div class="empty lt-empty"><b>Nenhum campeonato nesta categoria ainda</b><p>Ainda não há edições cadastradas neste filtro. Volte para “Todos” para explorar o arquivo completo.</p><button type="button" class="lt-btn lt-btn-ghost" data-reset-tournament-filter>Ver todos os campeonatos</button></div>`;
+      host.querySelector("[data-reset-tournament-filter]")?.addEventListener("click", () => {
+        document.querySelectorAll("#tournamentFilters button").forEach((b) => b.classList.toggle("active", b.dataset.filter === "all"));
+        renderTournaments("all");
+      });
+      return;
+    }
+    host.innerHTML = filtered.map(tournamentMarkup).join("");
   }
 
   function renderPlayers(search = "") {
@@ -788,22 +797,47 @@
     return [...rows.values()].map((row) => ({ ...row, roundDiff: row.roundsFor - row.roundsAgainst, kdDiff: row.kills - row.deaths, adr: row.playerRounds ? row.damage / row.playerRounds : 0, rating: row.ratingRounds ? row.ratingTotal / row.ratingRounds : 0 })).sort((a, b) => b.wins - a.wins || b.roundDiff - a.roundDiff || b.mapsWon - a.mapsWon || a.team.localeCompare(b.team, "pt-BR"));
   }
 
+  const LT_ICONS = {
+    general: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>`,
+    timeline: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>`,
+    aim: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>`,
+    activity: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>`,
+    utility: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c2.5 3.5 6 6.5 6 11a6 6 0 1 1-12 0c0-4.5 3.5-7.5 6-11z"/></svg>`,
+    openings: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+    multikills: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`,
+    teams: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+    trophy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3m10-5h3v2a3 3 0 0 1-3 3"/></svg>`
+  };
+
+  function ltIcon(name) {
+    return `<span class="lt-icon" aria-hidden="true">${LT_ICONS[name] || LT_ICONS.general}</span>`;
+  }
+
   function playerComparisonMarkup(rows) {
     if (rows.length < 2) return `<div class="empty compact"><b>Comparação indisponível</b>São necessários dados de pelo menos dois jogadores neste recorte.</div>`;
     const options = rows.map((row, index) => `<option value="${index}">${escapeHtml(row.name)} · ${escapeHtml(row.team)}</option>`).join("");
-    return `<section class="player-comparison"><header><div><span>DASHBOARD HLTPC</span><h3>Jogador contra jogador</h3></div><small>Cada cartão coloca os dois jogadores lado a lado, na mesma escala daquela métrica.</small></header><div class="comparison-selectors"><label>Jogador A<select id="comparisonPlayerA">${options}</select></label><b>×</b><label>Jogador B<select id="comparisonPlayerB">${options}</select></label></div><div class="comparison-identities" id="comparisonIdentities"></div><div class="comparison-chart" id="playerComparisonChart"></div></section>`;
+    return `<section class="player-comparison lt-panel"><header><div><span>COMPARATIVO H2H</span><h3>Jogador contra jogador</h3></div><small>Barras espelhadas com destaque automático para quem lidera cada estatística.</small></header><div class="comparison-selectors"><label>Jogador A<select id="comparisonPlayerA">${options}</select></label><b>VS</b><label>Jogador B<select id="comparisonPlayerB">${options}</select></label></div><div class="comparison-identities" id="comparisonIdentities"></div><div class="lt-h2h-bars" id="playerComparisonChart"></div></section>`;
   }
 
   function playerHighlightsMarkup(rows) {
     if (!rows.length) return "";
     const byAdr = [...rows].sort((a, b) => b.adr - a.adr)[0];
     const byDiff = [...rows].sort((a, b) => (b.kills - b.deaths) - (a.kills - a.deaths))[0];
+    const byHs = [...rows].filter((r) => r.kills > 0).sort((a, b) => b.hs - a.hs)[0];
+    const byKast = [...rows].filter((r) => r.kast !== null).sort((a, b) => b.kast - a.kast)[0];
     const cards = [
-      { label: "MAIOR RATING", row: rows[0], value: rows[0].rating ? rows[0].rating.toFixed(2) : "—" },
-      { label: "MAIOR ADR", row: byAdr, value: byAdr.adr ? byAdr.adr.toFixed(1) : "—" },
-      { label: "MELHOR SALDO", row: byDiff, value: `${byDiff.kills - byDiff.deaths > 0 ? "+" : ""}${byDiff.kills - byDiff.deaths}` }
+      { label: "MAIOR RATING", icon: "trophy", tone: "gold", row: rows[0], value: rows[0].rating ? rows[0].rating.toFixed(2) : "—", pct: Math.min(100, (numberOrZero(rows[0].rating) / 1.8) * 100) },
+      { label: "MAIOR ADR", icon: "activity", tone: "cyan", row: byAdr, value: byAdr.adr ? byAdr.adr.toFixed(1) : "—", pct: Math.min(100, (numberOrZero(byAdr.adr) / 130) * 100) },
+      { label: "MELHOR SALDO", icon: "openings", tone: "emerald", row: byDiff, value: `${byDiff.kills - byDiff.deaths > 0 ? "+" : ""}${byDiff.kills - byDiff.deaths}`, pct: Math.min(100, Math.max(20, 50 + (byDiff.kills - byDiff.deaths) * 1.4)) },
+      ...(byHs ? [{ label: "MAIOR HS%", icon: "aim", tone: "amber", row: byHs, value: `${byHs.hs.toFixed(1)}%`, pct: Math.min(100, byHs.hs) }] : []),
+      ...(byKast ? [{ label: "MAIOR KAST", icon: "teams", tone: "violet", row: byKast, value: `${byKast.kast.toFixed(1)}%`, pct: Math.min(100, byKast.kast) }] : [])
     ];
-    return `<div class="statistics-highlights">${cards.map(({ label, row, value }) => `<article><span>${label}</span><b>${escapeHtml(value)}</b><a href="#jogador/${encodeURIComponent(row.name)}">${escapeHtml(row.name)}</a><small>${escapeHtml(row.team)}</small></article>`).join("")}</div>`;
+    return `<div class="statistics-highlights lt-leaders-grid">${cards.map(({ label, icon, tone, row, value, pct }) => {
+      const meta = playerMeta.get(row.name) || {};
+      const dash = 113.1;
+      const offset = dash - (dash * Math.max(6, Math.min(100, pct))) / 100;
+      return `<article class="lt-leader-card tone-${tone}"><header>${ltIcon(icon)}<span>${label}</span></header><div class="lt-leader-main"><div class="lt-leader-ring"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" class="track"/><circle cx="22" cy="22" r="18" class="fill" style="stroke-dasharray:${dash};stroke-dashoffset:${offset.toFixed(1)}"/></svg><div class="lt-leader-avatar">${mediaImage(meta.photo, row.name, entityInitials(row.name))}</div></div><div class="lt-leader-copy"><b>${escapeHtml(value)}</b><a href="#jogador/${encodeURIComponent(row.name)}/statistics">${escapeHtml(row.name)}</a><small>${escapeHtml(row.team)}</small></div></div></article>`;
+    }).join("")}</div>`;
   }
 
   function bindPlayerComparison(rows) {
@@ -815,17 +849,17 @@
     chart.dataset.bound = "true";
     if (selectA.value === selectB.value) selectB.value = "1";
     const metrics = [
-      { label: "Rating", key: "rating", max: 2, digits: 2 },
-      { label: "ADR", key: "adr", max: 140, digits: 1 },
-      { label: "K/D", key: "kd", max: 2.5, digits: 2 },
-      { label: "Kills / round", key: "kpr", max: 1.2, digits: 2 },
-      { label: "Assist. / round", key: "apr", max: .6, digits: 2 },
-      { label: "Mortes / round ↓", key: "dpr", max: 1.1, digits: 2 },
-      { label: "KAST", key: "kast", max: 100, digits: 1, suffix: "%" },
-      { label: "Headshots", key: "hs", max: 100, digits: 1, suffix: "%" }
+      { label: "Rating", key: "rating", floorMax: 1.5, digits: 2 },
+      { label: "ADR", key: "adr", floorMax: 110, digits: 1 },
+      { label: "K/D", key: "kd", floorMax: 1.8, digits: 2 },
+      { label: "Kills / round", key: "kpr", floorMax: 1.0, digits: 2 },
+      { label: "Assist. / round", key: "apr", floorMax: 0.4, digits: 2 },
+      { label: "Mortes / round", key: "dpr", floorMax: 0.9, digits: 2, lowerIsBetter: true },
+      { label: "KAST", key: "kast", floorMax: 100, digits: 1, suffix: "%", nullable: true },
+      { label: "Headshots", key: "hs", floorMax: 100, digits: 1, suffix: "%" }
     ];
-    if (rows.some((row) => row.headAccuracy !== null)) metrics.push({ label: "Precisão na cabeça", key: "headAccuracy", max: 100, digits: 1, suffix: "%", nullable: true });
-    if (rows.some((row) => row.openingSuccess !== null)) metrics.push({ label: "Opening duels", key: "openingSuccess", max: 100, digits: 1, suffix: "%", nullable: true });
+    if (rows.some((row) => row.headAccuracy !== null)) metrics.push({ label: "Precisão na cabeça", key: "headAccuracy", floorMax: 100, digits: 1, suffix: "%", nullable: true });
+    if (rows.some((row) => row.openingSuccess !== null)) metrics.push({ label: "Opening duels", key: "openingSuccess", floorMax: 100, digits: 1, suffix: "%", nullable: true });
     const render = () => {
       if (selectA.value === selectB.value) selectB.value = selectA.value === "0" ? "1" : "0";
       const first = rows[Number(selectA.value)] || rows[0];
@@ -836,12 +870,15 @@
         { row: second, side: "b", label: "JOGADOR B" }
       ].map(({ row, side, label }) => { const meta = playerMeta.get(row.name) || {}; return `<article class="comparison-identity player-${side}"><span>${mediaImage(meta.photo, row.name, entityInitials(row.name))}</span><div><small>${label}</small><b>${escapeHtml(row.name)}</b><em>${escapeHtml(row.team)}</em></div></article>`; }).join("");
       chart.innerHTML = metrics.map((metric) => {
-        const valueA = (metric.key === "kast" && first.kast === null) || (metric.nullable && first[metric.key] === null) ? null : numberOrZero(first[metric.key]);
-        const valueB = (metric.key === "kast" && second.kast === null) || (metric.nullable && second[metric.key] === null) ? null : numberOrZero(second[metric.key]);
-        const heightA = valueA === null ? 0 : Math.max(3, Math.min(100, (valueA / metric.max) * 100));
-        const heightB = valueB === null ? 0 : Math.max(3, Math.min(100, (valueB / metric.max) * 100));
+        const valueA = metric.nullable && first[metric.key] === null ? null : numberOrZero(first[metric.key]);
+        const valueB = metric.nullable && second[metric.key] === null ? null : numberOrZero(second[metric.key]);
+        const scaleMax = Math.max(metric.floorMax, valueA ?? 0, valueB ?? 0, 0.01);
+        const pctA = valueA === null ? 0 : Math.max(4, Math.min(100, (valueA / scaleMax) * 100));
+        const pctB = valueB === null ? 0 : Math.max(4, Math.min(100, (valueB / scaleMax) * 100));
+        const aWins = valueA !== null && valueB !== null && (metric.lowerIsBetter ? valueA < valueB : valueA > valueB);
+        const bWins = valueA !== null && valueB !== null && (metric.lowerIsBetter ? valueB < valueA : valueB > valueA);
         const formatted = (value) => value === null ? "—" : `${value.toFixed(metric.digits)}${metric.suffix || ""}`;
-        return `<article class="comparison-metric"><b>${metric.label}</b><div class="comparison-columns"><div class="comparison-column player-a"><strong>${formatted(valueA)}</strong><i style="height:${heightA}%"></i><small>A</small></div><div class="comparison-column player-b"><strong>${formatted(valueB)}</strong><i style="height:${heightB}%"></i><small>B</small></div></div></article>`;
+        return `<div class="lt-h2h-row"><strong class="val-a ${aWins ? "winner" : ""}">${formatted(valueA)}</strong><div class="bar-a"><i style="width:${pctA.toFixed(1)}%" class="${aWins ? "winner" : ""}"></i></div><span class="lt-h2h-label">${metric.label}${metric.lowerIsBetter ? " <small>(menor é melhor)</small>" : ""}</span><div class="bar-b"><i style="width:${pctB.toFixed(1)}%" class="${bWins ? "winner" : ""}"></i></div><strong class="val-b ${bWins ? "winner" : ""}">${formatted(valueB)}</strong></div>`;
       }).join("");
     };
     selectA.addEventListener("change", render);
@@ -935,14 +972,45 @@
 
   function activityScatterMarkup(rows) {
     if (!rows.length) return "";
-    const maxAdr = Math.max(...rows.map((row) => row.adr), 100);
-    const maxRating = Math.max(...rows.map((row) => row.rating), 1.25);
-    const points = rows.map((row, index) => {
-      const x = 70 + (row.adr / maxAdr) * 760;
-      const y = 270 - (row.rating / maxRating) * 220;
-      return `<a href="#jogador/${encodeURIComponent(row.name)}/statistics"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${index < 3 ? 10 : 8}" class="${index < 3 ? "top" : ""}"><title>${escapeHtml(row.name)} · ${row.adr.toFixed(1)} ADR · ${row.rating.toFixed(2)} rating</title></circle><text x="${(x + 13).toFixed(1)}" y="${(y + 4).toFixed(1)}">${escapeHtml(row.name)}</text></a>`;
+    const valid = rows.filter((r) => r.adr > 0 || r.rating > 0);
+    if (!valid.length) return "";
+    const minAdr = Math.max(0, Math.floor((Math.min(...valid.map((r) => r.adr)) - 10) / 10) * 10);
+    const maxAdr = Math.ceil((Math.max(...valid.map((r) => r.adr)) + 10) / 10) * 10;
+    const minRating = Math.max(0, Math.floor((Math.min(...valid.map((r) => r.rating)) - 0.12) * 10) / 10);
+    const maxRating = Math.ceil((Math.max(...valid.map((r) => r.rating)) + 0.12) * 10) / 10;
+    const avgAdr = valid.reduce((s, r) => s + r.adr, 0) / valid.length;
+    const avgRating = valid.reduce((s, r) => s + r.rating, 0) / valid.length;
+    const padL = 74, padR = 46, padT = 36, padB = 48;
+    const plotW = 900 - padL - padR;
+    const plotH = 340 - padT - padB;
+    const mapX = (v) => padL + ((v - minAdr) / Math.max(1, maxAdr - minAdr)) * plotW;
+    const mapY = (v) => padT + plotH - ((v - minRating) / Math.max(0.1, maxRating - minRating)) * plotH;
+    const avgX = mapX(avgAdr);
+    const avgY = mapY(avgRating);
+
+    const placed = [];
+    const points = valid.map((row, index) => {
+      const cx = mapX(row.adr);
+      const cy = mapY(row.rating);
+      const alignRight = cx > 760;
+      let ly = cy + 4;
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const clash = placed.find((p) => Math.abs(p.x - cx) < 92 && Math.abs(p.y - ly) < 16);
+        if (!clash) break;
+        ly += attempt % 2 === 0 ? -15 : 15;
+      }
+      ly = Math.max(padT + 12, Math.min(padT + plotH - 6, ly));
+      placed.push({ x: cx, y: ly });
+      const lx = alignRight ? cx - 13 : cx + 13;
+      const anchor = alignRight ? "end" : "start";
+      const cls = row.rating >= avgRating && row.adr >= avgAdr ? "top" : "";
+      return `<a href="#jogador/${encodeURIComponent(row.name)}/statistics"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${index < 3 ? 9 : 7}" class="${cls}"><title>${escapeHtml(row.name)} (${escapeHtml(row.team)}) · ${row.adr.toFixed(1)} ADR · ${row.rating.toFixed(2)} rating</title></circle><text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}">${escapeHtml(row.name)}</text></a>`;
     }).join("");
-    return `<section class="scatter-panel"><header><div><span>MAPA DE IMPACTO</span><h3>ADR × Rating</h3></div><small>Passe o mouse sobre os pontos · clique para abrir o jogador</small></header><svg viewBox="0 0 900 320" role="img" aria-label="Comparação entre ADR e rating"><g class="scatter-grid"><line x1="70" y1="50" x2="70" y2="270"></line><line x1="70" y1="270" x2="850" y2="270"></line><line x1="70" y1="160" x2="850" y2="160"></line></g><text class="axis-y" x="18" y="42">RATING</text><text class="axis-x" x="815" y="305">ADR</text>${points}</svg></section>`;
+
+    const yTicks = [minRating, (minRating + maxRating) / 2, maxRating].map((v) => `<text class="scatter-tick" x="${padL - 10}" y="${(mapY(v) + 4).toFixed(1)}" text-anchor="end">${v.toFixed(2)}</text>`).join("");
+    const xTicks = [minAdr, Math.round((minAdr + maxAdr) / 2), maxAdr].map((v) => `<text class="scatter-tick" x="${mapX(v).toFixed(1)}" y="${padT + plotH + 20}" text-anchor="middle">${v}</text>`).join("");
+
+    return `<section class="scatter-panel lt-panel"><header><div><span>MAPA DE IMPACTO</span><h3>ADR × Rating</h3></div><small>Média do recorte: ${avgAdr.toFixed(1)} ADR · ${avgRating.toFixed(2)} Rating · clique no ponto para abrir o perfil</small></header><svg viewBox="0 0 900 340" role="img" aria-label="Comparação entre ADR e rating"><g class="scatter-grid"><line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}"></line><line x1="${padL}" y1="${padT + plotH}" x2="${padL + plotW}" y2="${padT + plotH}"></line><line class="scatter-avg" x1="${avgX.toFixed(1)}" y1="${padT}" x2="${avgX.toFixed(1)}" y2="${padT + plotH}"></line><line class="scatter-avg" x1="${padL}" y1="${avgY.toFixed(1)}" x2="${padL + plotW}" y2="${avgY.toFixed(1)}"></line></g><text class="scatter-quadrant" x="${padL + plotW - 8}" y="${padT + 16}" text-anchor="end">ELITE (ALTO ADR + RATING)</text><text class="scatter-quadrant" x="${padL + 8}" y="${padT + plotH - 8}" text-anchor="start">ABAIXO DA MÉDIA</text><text class="axis-y" x="16" y="24">RATING</text><text class="axis-x" x="${padL + plotW}" y="330" text-anchor="end">ADR</text>${yTicks}${xTicks}${points}</svg></section>`;
   }
 
   function timelineDashboardMarkup(rows) {
@@ -971,7 +1039,9 @@
       const spread = maximum - minimum || 1;
       const coords = points.map((point, index) => ({ ...point, x: points.length === 1 ? 450 : 70 + (index / (points.length - 1)) * 760, y: 260 - ((point.value - minimum) / spread) * 190 }));
       const polyline = coords.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
-      target.innerHTML = `<div class="timeline-summary"><b>${escapeHtml(selected.name)}</b><span>${metric.label} · ${points.length} partida${points.length === 1 ? "" : "s"}</span></div><svg viewBox="0 0 900 330" role="img" aria-label="Evolução de ${escapeHtml(selected.name)}"><g class="timeline-grid"><line x1="70" y1="70" x2="830" y2="70"></line><line x1="70" y1="165" x2="830" y2="165"></line><line x1="70" y1="260" x2="830" y2="260"></line></g><polyline points="${polyline}"></polyline>${coords.map((point, index) => `<g><circle cx="${point.x}" cy="${point.y}" r="8"><title>${escapeHtml(point.match.name || `Partida ${index + 1}`)} · ${formattedMetric(point.value, metric)}</title></circle><text class="point-value" x="${point.x}" y="${point.y - 15}">${formattedMetric(point.value, metric)}</text><text class="point-label" x="${point.x}" y="294">${escapeHtml((point.match.name || `J${index + 1}`).replace(/Fase de grupos · /i, ""))}</text></g>`).join("")}</svg>`;
+      const avgVal = points.reduce((s, p) => s + p.value, 0) / points.length;
+      const area = `${coords[0].x.toFixed(1)},260 ${polyline} ${coords[coords.length - 1].x.toFixed(1)},260`;
+      target.innerHTML = `<div class="timeline-summary"><b>${escapeHtml(selected.name)}</b><span>${metric.label} · ${points.length} partida${points.length === 1 ? "" : "s"} · Média ${formattedMetric(avgVal, metric)} · Pico ${formattedMetric(maximum, metric)}</span></div><svg viewBox="0 0 900 330" role="img" aria-label="Evolução de ${escapeHtml(selected.name)}"><defs><linearGradient id="ltTimelineGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#efb449" stop-opacity="0.32"/><stop offset="100%" stop-color="#efb449" stop-opacity="0.01"/></linearGradient></defs><g class="timeline-grid"><line x1="70" y1="70" x2="830" y2="70"></line><line x1="70" y1="165" x2="830" y2="165"></line><line x1="70" y1="260" x2="830" y2="260"></line></g><text class="scatter-tick" x="60" y="74" text-anchor="end">${formattedMetric(maximum, metric)}</text><text class="scatter-tick" x="60" y="169" text-anchor="end">${formattedMetric((maximum + minimum) / 2, metric)}</text><text class="scatter-tick" x="60" y="264" text-anchor="end">${formattedMetric(minimum, metric)}</text>${coords.length > 1 ? `<polygon points="${area}" fill="url(#ltTimelineGrad)"></polygon>` : ""}<polyline points="${polyline}"></polyline>${coords.map((point, index) => `<g><circle cx="${point.x}" cy="${point.y}" r="7"><title>${escapeHtml(point.match.name || `Partida ${index + 1}`)} · ${formattedMetric(point.value, metric)}</title></circle><text class="point-value" x="${point.x}" y="${point.y - 14}">${formattedMetric(point.value, metric)}</text><text class="point-label" x="${point.x}" y="294">${escapeHtml((point.match.name || `J${index + 1}`).replace(/Fase de grupos · /i, "").slice(0, 18))}</text></g>`).join("")}</svg>`;
     };
     playerSelect.addEventListener("change", render);
     metricSelect.addEventListener("change", render);
@@ -979,8 +1049,85 @@
   }
 
   function playerStatsTableMarkup(playerRows) {
-    const signed = (value) => `${value > 0 ? "+" : ""}${value}`;
-    return playerRows.length ? `<div class="section-heading compact-heading"><div><span>DETALHAMENTO</span><h3>Todos os jogadores</h3></div></div><div class="tournament-stats-scroll"><div class="tournament-stats-table player-stats-table"><header><span>Jogador</span><span>J</span><span>R</span><span>K–D</span><span>A</span><span>+/−</span><span>K/D</span><span>K/R</span><span>D/R</span><span>Dano</span><span>ADR</span><span>HS%</span><span>KAST</span><span>Rating</span></header>${playerRows.map((row, index) => `<div><span class="stats-player"><i>${String(index + 1).padStart(2, "0")}</i><b>${playerHistory.has(row.name) ? `<a href="#jogador/${encodeURIComponent(row.name)}/statistics">${escapeHtml(row.name)}</a>` : escapeHtml(row.name)}<small>${teams.has(row.team) ? `<a href="#time/${encodeURIComponent(row.team)}">${escapeHtml(row.team)}</a>` : escapeHtml(row.team)}</small></b></span><span>${row.matches}</span><span>${row.rounds || "—"}</span><strong>${row.kills}–${row.deaths}</strong><span>${row.assists}</span><span class="${row.kills - row.deaths > 0 ? "positive" : row.kills - row.deaths < 0 ? "negative" : ""}">${signed(row.kills - row.deaths)}</span><span>${row.kd.toFixed(2)}</span><span>${row.rounds ? row.kpr.toFixed(2) : "—"}</span><span>${row.rounds ? row.dpr.toFixed(2) : "—"}</span><span>${row.damage ? Math.round(row.damage).toLocaleString("pt-BR") : "—"}</span><span>${row.rounds ? row.adr.toFixed(1) : "—"}</span><span>${row.kills ? `${row.hs.toFixed(1)}%` : "—"}</span><span>${row.kast === null ? "—" : `${row.kast.toFixed(1)}%`}</span><strong class="rating ${ratingTone(row.rating)}">${row.rating ? row.rating.toFixed(2) : "—"}</strong></div>`).join("")}</div></div>` : `<div class="empty compact"><b>Sem estatísticas individuais neste recorte</b>O placar continua válido, mas nenhuma fonte anexada retornou dados de jogadores.</div>`;
+    if (!playerRows.length) return `<div class="empty compact"><b>Sem estatísticas individuais neste recorte</b>O placar continua válido, mas nenhuma fonte anexada retornou dados de jogadores.</div>`;
+    return `<div class="lt-table-block" data-sortable-player-table><div class="lt-table-headbar"><div><span>DETALHAMENTO COMPLETO</span><h3>Todos os jogadores</h3></div><label class="lt-inline-search"><span class="sr-only">Filtrar jogadores</span><input type="search" placeholder="Filtrar jogador ou time…" data-stats-table-search /></label></div><div class="tournament-stats-scroll"><div class="tournament-stats-table player-stats-table lt-sortable-table" data-stats-table-body></div></div></div>`;
+  }
+
+  function bindSortablePlayerStats(scope, rows) {
+    const host = scope?.querySelector("[data-sortable-player-table]");
+    if (!host) return;
+    const body = host.querySelector("[data-stats-table-body]");
+    const searchInput = host.querySelector("[data-stats-table-search]");
+    const signed = (v) => `${v > 0 ? "+" : ""}${v}`;
+    let sortKey = "rating";
+    let sortDir = "desc";
+    let query = "";
+
+    const cols = [
+      { key: "name", label: "Jogador", text: true },
+      { key: "matches", label: "J" },
+      { key: "rounds", label: "R" },
+      { key: "kills", label: "K–D" },
+      { key: "assists", label: "A" },
+      { key: "diff", label: "+/−" },
+      { key: "kd", label: "K/D" },
+      { key: "kpr", label: "K/R" },
+      { key: "dpr", label: "D/R" },
+      { key: "damage", label: "Dano" },
+      { key: "adr", label: "ADR" },
+      { key: "hs", label: "HS%" },
+      { key: "kast", label: "KAST" },
+      { key: "rating", label: "Rating" }
+    ];
+
+    const valueOf = (row, key) => {
+      if (key === "diff") return row.kills - row.deaths;
+      if (key === "name") return row.name;
+      return row[key] ?? -Infinity;
+    };
+
+    const render = () => {
+      const q = query.trim().toLocaleLowerCase("pt-BR");
+      const filtered = rows
+        .filter((r) => !q || r.name.toLocaleLowerCase("pt-BR").includes(q) || r.team.toLocaleLowerCase("pt-BR").includes(q))
+        .sort((a, b) => {
+          const av = valueOf(a, sortKey);
+          const bv = valueOf(b, sortKey);
+          const cmp = typeof av === "string" ? av.localeCompare(bv, "pt-BR") : Number(av) - Number(bv);
+          return sortDir === "asc" ? cmp : -cmp;
+        });
+
+      const header = `<header>${cols.map((c) => `<button type="button" class="lt-sort-col ${sortKey === c.key ? "active" : ""}" data-sort-col="${c.key}">${c.label}${sortKey === c.key ? ` <i>${sortDir === "asc" ? "↑" : "↓"}</i>` : ""}</button>`).join("")}</header>`;
+      const list = filtered.length ? filtered.map((row, index) => {
+        const meta = playerMeta.get(row.name) || {};
+        const diff = row.kills - row.deaths;
+        return `<div class="lt-player-row"><span class="stats-player"><i>${String(index + 1).padStart(2, "0")}</i><em class="lt-mini-avatar">${mediaImage(meta.photo, row.name, entityInitials(row.name))}</em><b>${playerHistory.has(row.name) ? `<a href="#jogador/${encodeURIComponent(row.name)}/statistics">${escapeHtml(row.name)}</a>` : escapeHtml(row.name)}<small>${teams.has(row.team) ? `<a href="#time/${encodeURIComponent(row.team)}">${escapeHtml(row.team)}</a>` : escapeHtml(row.team)}</small></b></span><span>${row.matches}</span><span>${row.rounds || "—"}</span><strong>${row.kills}–${row.deaths}</strong><span>${row.assists}</span><span class="${diff > 0 ? "positive" : diff < 0 ? "negative" : ""}">${signed(diff)}</span><span>${row.kd.toFixed(2)}</span><span>${row.rounds ? row.kpr.toFixed(2) : "—"}</span><span>${row.rounds ? row.dpr.toFixed(2) : "—"}</span><span>${row.damage ? Math.round(row.damage).toLocaleString("pt-BR") : "—"}</span><span>${row.rounds ? row.adr.toFixed(1) : "—"}</span><span>${row.kills ? `${row.hs.toFixed(1)}%` : "—"}</span><span>${row.kast === null ? "—" : `${row.kast.toFixed(1)}%`}</span><strong class="rating ${ratingTone(row.rating)}">${row.rating ? row.rating.toFixed(2) : "—"}</strong></div>`;
+      }).join("") : `<div class="empty compact"><b>Nenhum jogador encontrado para “${escapeHtml(query)}”</b></div>`;
+      body.innerHTML = header + list;
+      body.querySelectorAll("[data-sort-col]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = btn.dataset.sortCol;
+          if (sortKey === next) sortDir = sortDir === "desc" ? "asc" : "desc";
+          else { sortKey = next; sortDir = next === "name" || next === "dpr" ? "asc" : "desc"; }
+          render();
+        });
+      });
+    };
+
+    searchInput?.addEventListener("input", () => { query = searchInput.value; render(); });
+    render();
+  }
+
+  function multikillsBreakdownMarkup(rows) {
+    const withData = rows.filter((r) => r.multiKillRounds > 0).sort((a, b) => b.multiKillRounds - a.multiKillRounds || b.multiKill5 - a.multiKill5 || b.multiKill4 - a.multiKill4);
+    if (!withData.length) return "";
+    return `<div class="tournament-stats-scroll lt-breakdown-wrap"><div class="tournament-stats-table lt-breakdown-table"><header><span>Jogador</span><span>Total</span><span>2K</span><span>3K</span><span>4K</span><span>Ace (5K)</span></header>${withData.map((r, i) => `<div><span class="stats-player"><i>${String(i + 1).padStart(2, "0")}</i><b><a href="#jogador/${encodeURIComponent(r.name)}/statistics">${escapeHtml(r.name)}</a><small>${escapeHtml(r.team)}</small></b></span><strong>${r.multiKillRounds}</strong><span>${r.multiKill2}</span><span>${r.multiKill3}</span><span>${r.multiKill4}</span><strong class="${r.multiKill5 ? "positive" : ""}">${r.multiKill5}</strong></div>`).join("")}</div></div>`;
+  }
+
+  function openingsBreakdownMarkup(rows) {
+    const withData = rows.filter((r) => r.openingKills + r.openingDeaths > 0).sort((a, b) => b.openingDiff - a.openingDiff || b.openingKills - a.openingKills);
+    if (!withData.length) return "";
+    return `<div class="tournament-stats-scroll lt-breakdown-wrap"><div class="tournament-stats-table lt-breakdown-table"><header><span>Jogador</span><span>FK</span><span>FD</span><span>Saldo</span><span>Sucesso</span><span>Rounds</span></header>${withData.map((r, i) => `<div><span class="stats-player"><i>${String(i + 1).padStart(2, "0")}</i><b><a href="#jogador/${encodeURIComponent(r.name)}/statistics">${escapeHtml(r.name)}</a><small>${escapeHtml(r.team)}</small></b></span><strong>${r.openingKills}</strong><span>${r.openingDeaths}</span><span class="${r.openingDiff > 0 ? "positive" : r.openingDiff < 0 ? "negative" : ""}">${r.openingDiff > 0 ? "+" : ""}${r.openingDiff}</span><strong>${r.openingSuccess !== null ? `${r.openingSuccess.toFixed(1)}%` : "—"}</strong><span>${r.rounds || "—"}</span></div>`).join("")}</div></div>`;
   }
 
   function teamStatsTableMarkup(teamRows) {
@@ -996,8 +1143,8 @@
     if (section === "aim") return metricDashboardMarkup(enriched, "Aim", "Precisão e conversão dos tiros registrados nas demos.", dashboardMetricGroups.aim, "Esta edição ainda não possui tiros e impactos reprocessados.");
     if (section === "activity") return `${activityScatterMarkup(enriched)}${metricDashboardMarkup(enriched, "Atividade", "Impacto, sobrevivência e participação por round.", dashboardMetricGroups.activity, "Nenhum dado individual foi encontrado neste recorte.")}`;
     if (section === "utility") return metricDashboardMarkup(enriched, "Utilitários", "Dano causado por HE, molotov e incendiária.", dashboardMetricGroups.utility, "As demos salvas antes deste dashboard precisam ser reprocessadas para identificar dano utilitário.");
-    if (section === "openings") return metricDashboardMarkup(enriched, "Opening Duels", "Primeiro duelo válido de cada round: vitórias, derrotas e aproveitamento.", dashboardMetricGroups.openings, "As demos salvas antes deste dashboard precisam ser reprocessadas para identificar openings.");
-    if (section === "multikills") return metricDashboardMarkup(enriched, "Multi-kills", "Rounds com 2K, 3K, 4K e ace registrados na demo.", dashboardMetricGroups.multikills, "As demos salvas antes deste dashboard precisam ser reprocessadas para identificar multi-kills.");
+    if (section === "openings") return `${metricDashboardMarkup(enriched, "Opening Duels", "Primeiro duelo válido de cada round: vitórias, derrotas e aproveitamento.", dashboardMetricGroups.openings, "As demos salvas antes deste dashboard precisam ser reprocessadas para identificar openings.")}${openingsBreakdownMarkup(enriched)}`;
+    if (section === "multikills") return `${metricDashboardMarkup(enriched, "Multi-kills", "Rounds com 2K, 3K, 4K e ace registrados na demo.", dashboardMetricGroups.multikills, "As demos salvas antes deste dashboard precisam ser reprocessadas para identificar multi-kills.")}${multikillsBreakdownMarkup(enriched)}`;
     if (section === "teams") return `${metricDashboardMarkup(teamRows, "Comparativo de equipes", "Campanha, rounds e produção agregada no campeonato.", dashboardMetricGroups.teams, "Ainda não há partidas suficientes para comparar as equipes.")}${teamStatsTableMarkup(teamRows)}`;
     return `${playerHighlightsMarkup(enriched)}${playerComparisonMarkup(enriched)}${playerStatsTableMarkup(enriched)}`;
   }
@@ -1007,7 +1154,7 @@
     const partialCount = completed.filter(match => match.statisticsStatus === "partial" || match.demoInfo?.extractionStatus === "partial" || (match.maps || []).some(map => map.statisticsStatus === "partial")).length;
     const options = completed.map((match) => `<option value="${escapeHtml(match.id)}">${escapeHtml(match.name || "Partida")} · ${escapeHtml(match.teamA)} × ${escapeHtml(match.teamB)}</option>`).join("");
     const sections = [["general", "Geral"], ["timeline", "Evolução"], ["aim", "Aim"], ["activity", "Atividade"], ["utility", "Utilitários"], ["openings", "Opening Duels"], ["multikills", "Multi-kills"], ["teams", "Times"]];
-    return `<section class="event-tab-body tournament-statistics"><div class="section-heading"><div><span>DADOS CONFIRMADOS</span><h2>Dashboard do campeonato</h2></div></div><div class="tournament-stats-toolbar"><label>Recorte<select id="tournamentStatsMatch"><option value="">Campeonato completo</option>${options}</select></label><small>Filtre o campeonato inteiro ou uma partida específica.</small></div><nav class="statistics-section-tabs" aria-label="Áreas de estatísticas">${sections.map(([key, label], index) => `<button class="${index === 0 ? "active" : ""}" type="button" data-statistics-section="${key}">${label}</button>`).join("")}</nav><p class="tournament-stats-note">Somente números disponíveis nas fontes anexadas. “—” indica dado não retornado; nenhum valor é estimado.</p>${partialCount ? `<p class="partial-notice">${partialCount} partida(s) têm estatísticas parciais. Os placares oficiais estão preservados; os números consideram apenas os rounds disponíveis nas gravações.</p>` : ""}<div id="tournamentStatsContent">${tournamentStatisticsContent(event, completed)}</div></section>`;
+    return `<section class="event-tab-body tournament-statistics"><div class="section-heading"><div><span>ESTATÍSTICAS HLTPC</span><h2>Central de desempenho</h2></div></div><div class="tournament-stats-toolbar"><label>Recorte<select id="tournamentStatsMatch"><option value="">Campeonato completo</option>${options}</select></label><small>Filtre o campeonato inteiro ou uma partida específica.</small></div><nav class="statistics-section-tabs lt-section-tabs" aria-label="Áreas de estatísticas">${sections.map(([key, label], index) => `<button class="${index === 0 ? "active" : ""}" type="button" data-statistics-section="${key}">${ltIcon(key)}<span>${label}</span></button>`).join("")}</nav><p class="tournament-stats-note">Somente números disponíveis nas fontes anexadas. “—” indica dado não retornado; nenhum valor é estimado.</p>${partialCount ? `<p class="partial-notice">${partialCount} partida(s) têm estatísticas parciais. Os placares oficiais estão preservados; os números consideram apenas os rounds disponíveis nas gravações.</p>` : ""}<div id="tournamentStatsContent" class="lt-tab-stage">${tournamentStatisticsContent(event, completed)}</div></section>`;
   }
 
   function bindTournamentStatistics(event, matches) {
@@ -1018,14 +1165,19 @@
     const bindSection = (selected) => {
       const scope = document.querySelector("#tournamentStatsContent");
       const rows = enrichedPlayerRows(selected);
-      if (section === "general") bindPlayerComparison(rows);
+      if (section === "general") { bindPlayerComparison(rows); bindSortablePlayerStats(scope, rows); }
       else if (section === "timeline") bindTimelineDashboard(scope, selected, rows);
       else if (["aim", "activity", "utility", "openings", "multikills"].includes(section)) bindMetricDashboard(scope, rows, dashboardMetricGroups[section]);
       else if (section === "teams") bindMetricDashboard(scope, tournamentTeamStatistics(event, selected), dashboardMetricGroups.teams, "team");
     };
     const refresh = () => {
       const selected = selectedMatches();
-      if (target) target.innerHTML = tournamentStatisticsContent(event, selected, section);
+      if (target) {
+        target.classList.remove("lt-fade-in");
+        target.innerHTML = tournamentStatisticsContent(event, selected, section);
+        void target.offsetWidth;
+        target.classList.add("lt-fade-in");
+      }
       document.querySelectorAll("[data-statistics-section]").forEach((button) => button.classList.toggle("active", button.dataset.statisticsSection === section));
       bindSection(selected);
     };
@@ -1080,10 +1232,12 @@
   function matchStatsTable(team, stats, side) {
     const rows = stats.filter((player) => player.team === team);
     if (!rows.length) return "";
-    return `<section class="match-stat-team team-${side}"><header>${teamLogoMarkup(team)}<a href="#time/${encodeURIComponent(team)}">${escapeHtml(team)}</a><span>${rows.length} jogadores</span></header><div class="match-stat-head"><span>Jogador</span><span>K-D</span><span>+/-</span><span>ADR</span><span>KAST</span><span>Rating</span></div>${rows.map((player) => {
+    return `<section class="match-stat-team team-${side} lt-match-table"><header>${teamLogoMarkup(team)}<a href="#time/${encodeURIComponent(team)}">${escapeHtml(team)}</a><span>${rows.length} jogadores</span></header><div class="match-stat-head lt-match-cols"><span>Jogador</span><span>K-D</span><span>A</span><span>+/-</span><span>ADR</span><span>HS%</span><span>KAST</span><span>Rating</span></div>${rows.map((player) => {
       const difference = Number(player.kills || 0) - Number(player.deaths || 0);
       const known = playerHistory.has(player.name);
-      return `<div class="match-stat-row"><span>${known ? `<a href="#jogador/${encodeURIComponent(player.name)}">${escapeHtml(player.name)}</a>` : `<b>${escapeHtml(player.demoName || player.name)}</b>`}${player.demoName && player.demoName !== player.name ? `<small>jogou como ${escapeHtml(player.demoName)}</small>` : ""}</span><span>${player.kills}-${player.deaths}</span><span class="${difference > 0 ? "positive" : difference < 0 ? "negative" : ""}">${difference > 0 ? "+" : ""}${difference}</span><span>${player.adr ?? "—"}</span><span>${player.kast != null ? `${player.kast}%` : "—"}</span><strong><span class="rating-value ${ratingTone(player.rating)}">${player.rating || "—"}</span></strong></div>`;
+      const meta = playerMeta.get(player.name) || {};
+      const hsPct = player.kills ? `${((Number(player.headshots || 0) / Number(player.kills)) * 100).toFixed(0)}%` : "—";
+      return `<div class="match-stat-row lt-match-cols"><span class="lt-match-player"><em class="lt-mini-avatar">${mediaImage(meta.photo, player.name, entityInitials(player.name))}</em><span>${known ? `<a href="#jogador/${encodeURIComponent(player.name)}">${escapeHtml(player.name)}</a>` : `<b>${escapeHtml(player.demoName || player.name)}</b>`}${player.demoName && player.demoName !== player.name ? `<small>jogou como ${escapeHtml(player.demoName)}</small>` : ""}</span></span><span>${player.kills}-${player.deaths}</span><span>${player.assists ?? "—"}</span><span class="${difference > 0 ? "positive" : difference < 0 ? "negative" : ""}">${difference > 0 ? "+" : ""}${difference}</span><span>${player.adr ?? "—"}</span><span>${hsPct}</span><span>${player.kast != null ? `${player.kast}%` : "—"}</span><strong><span class="rating-value ${ratingTone(player.rating)}">${player.rating || "—"}</span></strong></div>`;
     }).join("")}</section>`;
   }
 
@@ -1127,11 +1281,17 @@
     const statsBody = matchStatsViewsMarkup(match, teamA, teamB, options);
     const mapPanel = matchMapPanelMarkup(match, teamA, teamB, scores);
     const eventLogo = tournamentMeta.get(event?.id)?.logo || "";
-    document.querySelector("#matchPage").innerHTML = `<a class="profile-back" href="${back}">← Voltar ao campeonato</a><article class="match-detail-page"><header class="match-detail-hero"><a class="match-event-link" href="#campeonato/${encodeURIComponent(event?.id || "")}/overview">${eventLogo ? `<img src="${escapeHtml(eventLogo)}" alt="" />` : ""}<span><b>${escapeHtml(event?.name || "Campeonato HLTPC")}</b><small>${event?.year || ""}</small></span></a><div class="match-detail-team team-a"><div class="match-team-art">${teamLogoMarkup(teamA)}</div><a href="#time/${encodeURIComponent(teamA)}">${escapeHtml(teamA)}</a></div><div class="match-detail-score"><time>${escapeHtml(match.subtitle || "Data a definir")}</time><strong>${scores.length ? `${scores[0]} <i>:</i> ${scores[1]}` : "VS"}</strong><span>${escapeHtml(matchDescriptor)}</span></div><div class="match-detail-team team-b"><div class="match-team-art">${teamLogoMarkup(teamB)}</div><a href="#time/${encodeURIComponent(teamB)}">${escapeHtml(teamB)}</a></div></header><div class="match-detail-grid">${mapPanel}</div><section class="match-stats-section"><header><div><span>DESEMPENHO</span><h2>Estatísticas da partida</h2></div></header>${statsBody}</section>${stats.length ? `<section class="match-lineups-section"><header><span>ESCALAÇÕES</span><h2>Lineups</h2></header><div>${matchLineup(teamA, event, stats)}${matchLineup(teamB, event, stats)}</div></section>` : ""}${mvp ? `<section class="match-mvp"><div class="match-mvp-photo">${mvpMeta.photo ? `<img src="${escapeHtml(mvpMeta.photo)}" alt="" />` : escapeHtml((mvp.name || "MVP").slice(0, 2).toUpperCase())}</div><div><span>DESTAQUE DA PARTIDA</span><h2>${playerHistory.has(mvp.name) ? `<a href="#jogador/${encodeURIComponent(mvp.name)}">${escapeHtml(mvp.name)}</a>` : escapeHtml(mvp.demoName || mvp.name)}</h2><p>${mvp.kills}-${mvp.deaths} · ${mvp.adr} ADR · ${mvp.kast}% KAST</p></div><strong>${mvp.rating}<small>Rating</small></strong></section>` : ""}</article>`;
+    const mvpLine = mvp ? [
+      `${mvp.kills}-${mvp.deaths}`,
+      mvp.adr != null ? `${mvp.adr} ADR` : "",
+      mvp.kast != null ? `${mvp.kast}% KAST` : ""
+    ].filter(Boolean).join(" · ") : "";
+    document.querySelector("#matchPage").innerHTML = `<a class="profile-back" href="${back}">← Voltar ao campeonato</a><article class="match-detail-page"><header class="match-detail-hero"><a class="match-event-link" href="#campeonato/${encodeURIComponent(event?.id || "")}/overview">${eventLogo ? `<img src="${escapeHtml(eventLogo)}" alt="" />` : ""}<span><b>${escapeHtml(event?.name || "Campeonato HLTPC")}</b><small>${event?.year || ""}</small></span></a><div class="match-detail-team team-a"><div class="match-team-art">${teamLogoMarkup(teamA)}</div><a href="#time/${encodeURIComponent(teamA)}">${escapeHtml(teamA)}</a></div><div class="match-detail-score"><time>${escapeHtml(match.subtitle || "Data a definir")}</time><strong>${scores.length ? `${scores[0]} <i>:</i> ${scores[1]}` : "VS"}</strong><span>${escapeHtml(matchDescriptor)}</span></div><div class="match-detail-team team-b"><div class="match-team-art">${teamLogoMarkup(teamB)}</div><a href="#time/${encodeURIComponent(teamB)}">${escapeHtml(teamB)}</a></div></header><div class="match-detail-grid">${mapPanel}</div><section class="match-stats-section"><header><div><span>DESEMPENHO</span><h2>Estatísticas da partida</h2></div></header>${statsBody}</section><section class="match-demo-section"><header><div><span>REPLAY 2D & EVENTOS</span><h2>Analisador de Demo (.dem)</h2></div><small>Assista rounds, cones de visão, granadas e viradas de Win Probability direto no navegador.</small></header><div id="matchDemoAnalyzer"></div></section>${stats.length ? `<section class="match-lineups-section"><header><span>ESCALAÇÕES</span><h2>Lineups</h2></header><div>${matchLineup(teamA, event, stats)}${matchLineup(teamB, event, stats)}</div></section>` : ""}${mvp ? `<section class="match-mvp"><div class="match-mvp-photo">${mvpMeta.photo ? `<img src="${escapeHtml(mvpMeta.photo)}" alt="" />` : escapeHtml((mvp.name || "MVP").slice(0, 2).toUpperCase())}</div><div><span>DESTAQUE DA PARTIDA</span><h2>${playerHistory.has(mvp.name) ? `<a href="#jogador/${encodeURIComponent(mvp.name)}">${escapeHtml(mvp.name)}</a>` : escapeHtml(mvp.demoName || mvp.name)}</h2><p>${escapeHtml(mvpLine)}</p></div><strong>${mvp.rating}<small>Rating</small></strong></section>` : ""}</article>`;
     document.querySelectorAll("[data-match-stats-tab]").forEach((button) => button.addEventListener("click", () => {
       document.querySelectorAll("[data-match-stats-tab]").forEach((tab) => tab.classList.toggle("active", tab === button));
       document.querySelectorAll("[data-match-stats-panel]").forEach((panel) => { panel.hidden = panel.dataset.matchStatsPanel !== button.dataset.matchStatsTab; });
     }));
+    window.HLTPCDemoAnalyzer?.mount(document.querySelector("#matchDemoAnalyzer"), { teamA, teamB, matchId: match.id });
   }
 
   let matchRenderToken = 0;

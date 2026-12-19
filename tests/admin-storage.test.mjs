@@ -62,6 +62,8 @@ test('image bytes round-trip, unsupported format and unauthenticated upload are 
   const { url } = await uploaded.json();
   const read = await mediaRead(new Request(`https://hltpc.test/media?id=${url.split('/').at(-1)}`));
   assert.equal(read.status, 200);
+  assert.equal(read.headers.get('Netlify-CDN-Cache-Control'), 'public, max-age=31536000, durable');
+  assert.equal(read.headers.get('Netlify-Vary'), 'query=id');
   assert.deepEqual(Buffer.from(await read.arrayBuffer()), png);
   const rewrittenRead = await mediaRead(new Request(`https://hltpc.test${url}`));
   assert.equal(rewrittenRead.status, 200);

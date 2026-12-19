@@ -7,6 +7,8 @@ function imageResponse(request, data, contentType, bytes) {
       "Content-Type": contentType || "image/webp",
       "Content-Length": String(bytes || data?.byteLength || 0),
       "Cache-Control": "public, max-age=31536000, immutable",
+      "Netlify-CDN-Cache-Control": "public, max-age=31536000, durable",
+      "Netlify-Vary": "query=id",
       "X-Content-Type-Options": "nosniff"
     }
   });
