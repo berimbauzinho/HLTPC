@@ -1259,3 +1259,435 @@
     transform: none !important;
   }
 }
+
+
+/* =========================================================
+   VARREDURA GLOBAL DE UI/UX — TIMES, MAPAS, NOTÍCIAS & MOBILE
+   ========================================================= */
+
+/* Abas de navegação internas com ícones SVG */
+.public-site .lt-nav-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: color .16s ease, border-color .16s ease, transform .16s ease;
+}
+
+.public-site .lt-nav-tabs a:hover {
+  color: #f8fafc;
+}
+
+/* Uniformiza altura e borda dos cards de líderes (remove destaque torto herdado) */
+.public-site .statistics-highlights.lt-leaders-grid {
+  align-items: stretch;
+}
+
+.public-site .statistics-highlights.lt-leaders-grid > article.lt-leader-card {
+  height: 100%;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+}
+
+.public-site .statistics-highlights.lt-leaders-grid > article.lt-leader-card:hover {
+  border-color: rgba(239, 180, 73, 0.42) !important;
+}
+
+/* Cards de Mapas da Série na página de Partida (fundo real + gradiente + pick + logos) */
+.public-site .lt-series-maps-wrap {
+  padding: 0 22px;
+}
+
+.public-site .lt-map-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.public-site .lt-map-cards.single {
+  grid-template-columns: minmax(0, 460px);
+}
+
+.public-site .lt-map-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 132px;
+  padding: 16px 18px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #171c26;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .18s ease;
+}
+
+.public-site .lt-map-card.has-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--map-bg);
+  background-size: cover;
+  background-position: center;
+  opacity: 0.34;
+  transform: scale(1.03);
+  transition: transform .35s ease, opacity .25s ease;
+}
+
+.public-site .lt-map-card.has-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(13, 17, 24, 0.68) 0%, rgba(13, 17, 24, 0.88) 100%);
+}
+
+.public-site .lt-map-card:hover:not(.unplayed) {
+  transform: translateY(-2px);
+  border-color: rgba(239, 180, 73, 0.48);
+}
+
+.public-site .lt-map-card.has-bg:hover:not(.unplayed)::before {
+  opacity: 0.44;
+  transform: scale(1.07);
+}
+
+.public-site .lt-map-card.unplayed {
+  cursor: default;
+  opacity: 0.62;
+  background: #141820;
+}
+
+.public-site .lt-map-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.public-site .lt-map-card-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.public-site .lt-map-icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+}
+
+.public-site .lt-map-card-top strong {
+  font: 700 17px/1.15 "Chakra Petch", sans-serif;
+  color: #f8fafc;
+}
+
+.public-site .lt-map-pick {
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: #bae6fd;
+  font: 600 11px/1.2 Barlow, sans-serif;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.public-site .lt-map-pick.decider {
+  background: rgba(239, 180, 73, 0.18);
+  border-color: rgba(239, 180, 73, 0.42);
+  color: #fde68a;
+}
+
+.public-site .lt-map-pick.muted {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #a6b0c3;
+}
+
+.public-site .lt-map-card-scores {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.public-site .lt-map-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.public-site .lt-map-side.right {
+  justify-content: flex-end;
+}
+
+.public-site .lt-map-team-logo {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.public-site .lt-map-team-logo img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.public-site .lt-map-side b {
+  font: 700 26px/1 "Chakra Petch", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #9ba5b8;
+}
+
+.public-site .lt-map-side.winner b {
+  color: #efb449;
+}
+
+.public-site .lt-map-colon {
+  font: 700 18px/1 "Chakra Petch", sans-serif;
+  font-style: normal;
+  color: #64748b;
+}
+
+.public-site .lt-map-unplayed-note {
+  font-size: 13px;
+  color: #8f9bb0;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Abas de mapa nas Estatísticas da Partida com ícones oficiais */
+.public-site .lt-map-stat-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.public-site .lt-map-stat-tabs button .lt-map-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* Redesign limpo do elenco na página de Time (zero cabeçote cortado, zero redundância) */
+.public-site .lt-team-header {
+  border-radius: 12px 12px 0 0;
+}
+
+.public-site .lt-team-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.public-site .lt-roster-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #171b24;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  text-decoration: none;
+  transition: transform .2s cubic-bezier(.22, 1, .36, 1), border-color .2s ease;
+}
+
+.public-site .lt-roster-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(239, 180, 73, 0.45);
+}
+
+.public-site .lt-roster-photo {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 25%, #262e3f, #131720);
+  display: grid;
+  place-items: center;
+}
+
+.public-site .lt-roster-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  transition: transform .3s ease;
+}
+
+.public-site .lt-roster-card:hover .lt-roster-photo img {
+  transform: scale(1.04);
+}
+
+.public-site .lt-roster-photo span {
+  font: 700 28px "Chakra Petch", sans-serif;
+  color: #64748b;
+}
+
+.public-site .lt-roster-info {
+  padding: 12px 14px;
+  background: #141821;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.public-site .lt-roster-info b {
+  font: 700 15px/1.25 "Chakra Petch", sans-serif;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.public-site .lt-roster-info small {
+  font-size: 12px;
+  color: #8f9bb0;
+}
+
+@media (max-width: 960px) {
+  .public-site .lt-team-roster-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .public-site .lt-team-roster-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .public-site .lt-series-maps-wrap {
+    padding: 0 12px;
+  }
+}
+
+/* Correção de miniaturas de notícias (elimina altura duplicada do PIRUVATO) */
+.public-site .news-list .news-thumb {
+  width: 144px !important;
+  height: 96px !important;
+  min-width: 144px;
+  overflow: hidden !important;
+  flex: none;
+}
+
+.public-site .news-list .news-thumb img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center 20% !important;
+}
+
+/* Correção do Hero Slide 3/3 (sem faixas pretas laterais) */
+.public-site .featured-image {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  min-height: 320px;
+}
+
+.public-site .featured-image img {
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  object-fit: cover !important;
+  object-position: center 22% !important;
+}
+
+/* Correção dos avatares e clicabilidade do Ranking de Títulos na sidebar */
+.public-site .rank-row {
+  text-decoration: none;
+  transition: background .15s ease, transform .15s ease;
+}
+
+.public-site a.rank-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.public-site .rank-row .rank-avatar {
+  width: 42px !important;
+  height: 42px !important;
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #232936;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.public-site .rank-row .rank-avatar img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center 18% !important;
+}
+
+/* Correção da grade de Jogadores (#jogadores): altura uniforme + contraste perfeito */
+.public-site .player-directory-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.public-site .player-directory-portrait {
+  height: 224px !important;
+  overflow: hidden !important;
+}
+
+.public-site .player-directory-portrait img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center 18% !important;
+}
+
+.public-site .player-directory-card > i {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(16, 18, 22, 0.72), rgba(16, 18, 22, 0.96));
+  color: #f8e3b0 !important;
+  padding: 10px 14px;
+  margin: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Correções mobile (374px): navegação principal sem corte e nomes sem quebra no meio */
+@media (max-width: 760px) {
+  .public-site .navigation {
+    gap: 14px !important;
+    padding-right: 12px !important;
+  }
+  .public-site .navigation a {
+    font-size: 13px !important;
+  }
+  .public-site .result-team > span:last-child {
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+  }
+  .public-site .news-list .news-thumb {
+    width: 80px !important;
+    height: 80px !important;
+    min-width: 80px !important;
+  }
+}
+
+@media (max-width: 390px) {
+  .public-site .news-list .news-thumb {
+    width: 64px !important;
+    height: 64px !important;
+    min-width: 64px !important;
+  }
+}

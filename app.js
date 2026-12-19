@@ -84,7 +84,13 @@
     if (saved.eventStatus) event.status = saved.eventStatus;
     if (saved.banner) event.banner = saved.banner;
     if (saved.logo) event.logo = saved.logo;
-    if (Array.isArray(saved.teams) && saved.teams.length) {
+    if (saved.completedAt) event.completedAt = saved.completedAt;
+    if (Array.isArray(saved.entries) && saved.entries.length) {
+      event.entries = saved.entries.map((entry, index) => {
+        const teamId = entry.teamId || saved.teamIds?.[index] || sharedTeamIdByName.get(normalizedTeam(entry.team)) || "";
+        return { ...entry, teamId, team: canonicalTeamName(entry.team, teamId), players: Array.isArray(entry.players) ? entry.players : [] };
+      });
+    } else if (Array.isArray(saved.teams) && saved.teams.length) {
       const historicEntries = new Map(event.entries.map((entry) => [entry.teamId || entry.team, entry]));
       event.entries = saved.teams.map((team, index) => {
         const teamId = saved.teamIds?.[index] || sharedTeamIdByName.get(normalizedTeam(team)) || "";
@@ -94,17 +100,27 @@
     }
   });
   (shared.tournaments || []).filter((saved) => saved.status === "published" && !data.tournaments.some((event) => event.id === saved.id)).forEach((saved) => {
+    const entries = Array.isArray(saved.entries) && saved.entries.length
+      ? saved.entries.map((entry, index) => {
+        const teamId = entry.teamId || saved.teamIds?.[index] || sharedTeamIdByName.get(normalizedTeam(entry.team)) || "";
+        return { teamId, team: canonicalTeamName(entry.team, teamId), players: Array.isArray(entry.players) ? entry.players : [] };
+      })
+      : (saved.teams || []).map((team, index) => {
+        const teamId = saved.teamIds?.[index] || sharedTeamIdByName.get(normalizedTeam(team)) || "";
+        return { teamId, team: canonicalTeamName(team, teamId), players: [] };
+      });
     data.tournaments.push({
       id: saved.id,
       name: saved.name,
       year: Number(saved.subtitle) || new Date().getFullYear(),
+      completedAt: saved.completedAt || "",
       category: saved.category || "official",
       status: saved.eventStatus || "ongoing",
-      champion: saved.champion || null,
+      champion: saved.champion ? canonicalTeamName(saved.champion, saved.championId) : null,
       format: saved.format || "Formato a definir",
       demos: "future",
       note: "Estrutura e confrontos publicados pelo painel administrativo.",
-      entries: (saved.teams || []).map((team, index) => ({ teamId: saved.teamIds?.[index] || "", team: canonicalTeamName(team, saved.teamIds?.[index]), players: [] }))
+      entries
     });
   });
   if (Array.isArray(shared.matches)) data.matches = shared.matches.filter((item) => ["published", "scheduled", "live", "finished"].includes(item.status)).map((match) => ({ ...match, teamA: canonicalTeamName(match.teamA, match.teamAId), teamB: canonicalTeamName(match.teamB, match.teamBId), winner: canonicalTeamName(match.winner, match.winnerId) }));
@@ -127,7 +143,16 @@
   });
   (shared.teams || []).forEach((item) => { if (item.name && !teams.has(item.name)) teams.set(item.name, []); });
 
-  const byNewest = (a, b) => b.event.year - a.event.year || b.event.id.localeCompare(a.event.id);
+  const eventChronoValue = (event) => {
+    if (!event) return 0;
+    const saved = tournamentMeta.get(event.id);
+    const completed = Date.parse(event.completedAt || saved?.completedAt || "");
+    if (Number.isFinite(completed)) return completed;
+    const year = Number(event.year || 0);
+    return year ? Date.UTC(year, 5, 1) : 0;
+  };
+  const compareEventsNewest = (a, b) => eventChronoValue(b) - eventChronoValue(a) || Number(b.year || 0) - Number(a.year || 0) || b.id.localeCompare(a.id);
+  const byNewest = (a, b) => compareEventsNewest(a.event, b.event);
   const escapeHtml = (value) => String(value).replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[character]));
   const entityInitials = (value, fallback = "HLT") => String(value || fallback).replace(/gaming|e-sports/ig, "").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 3).toUpperCase();
   const mediaImage = (src, alt, fallback, className = "") => src ? `<img ${className ? `class="${className}"` : ""} data-media-image src="${escapeHtml(src)}" alt="${escapeHtml(alt || "")}" /><b class="media-image-fallback" hidden>${escapeHtml(fallback)}</b>` : `<b class="media-image-fallback">${escapeHtml(fallback)}</b>`;
@@ -348,7 +373,7 @@
     const next = current && nextMatchForEvent(current);
     document.querySelector("#tickerText").textContent = current
       ? next ? `${current.name} ${current.year}: próxima partida — ${next.teamA} × ${next.teamB}` : `${current.name} ${current.year}: aguardando definição da próxima fase`
-      : (() => { const latest = [...data.tournaments].filter(event => event.champion).sort((a, b) => b.year - a.year)[0]; return latest ? `${latest.name} ${latest.year} · ${latest.champion} campeão` : "A história do TAMPICOUNTERS, partida por partida"; })();
+      : (() => { const latest = [...data.tournaments].filter(event => event.champion).sort(compareEventsNewest)[0]; return latest ? `${latest.name} ${latest.year} · ${latest.champion} campeão` : "A história do TAMPICOUNTERS, partida por partida"; })();
   }
 
   function newsMarkup(items) {
@@ -374,7 +399,7 @@
       .slice(0, 8);
     document.querySelector("#titleRanking").innerHTML = ranking.map((row, index) => {
       const meta = playerMeta.get(row.player) || {};
-      return `<div class="rank-row"><span>${String(index + 1).padStart(2, "0")}</span><i class="rank-avatar">${meta.photo ? `<img src="${escapeHtml(meta.photo)}" alt="${escapeHtml(row.player)}" />` : `<b>${escapeHtml(row.player.slice(0, 2).toUpperCase())}</b>`}</i><b>${escapeHtml(row.player)}<small>${row.majors} Major${row.majors === 1 ? "" : "s"}</small></b><em>${row.official} título${row.official === 1 ? "" : "s"}</em></div>`;
+      return `<a class="rank-row" href="#jogador/${encodeURIComponent(row.player)}"><span>${String(index + 1).padStart(2, "0")}</span><i class="rank-avatar">${meta.photo ? `<img src="${escapeHtml(meta.photo)}" alt="${escapeHtml(row.player)}" />` : `<b>${escapeHtml(row.player.slice(0, 2).toUpperCase())}</b>`}</i><b>${escapeHtml(row.player)}<small>${row.majors} Major${row.majors === 1 ? "" : "s"}</small></b><em>${row.official} título${row.official === 1 ? "" : "s"}</em></a>`;
     }).join("");
   }
 
@@ -386,7 +411,7 @@
   }
 
   function renderTeamPowerRanking() {
-    const candidates = [...data.tournaments].sort((a, b) => (b.status === "ongoing") - (a.status === "ongoing") || b.year - a.year || b.id.localeCompare(a.id));
+    const candidates = [...data.tournaments].sort((a, b) => (b.status === "ongoing") - (a.status === "ongoing") || compareEventsNewest(a, b));
     const event = candidates.find((candidate) => orderedEventMatches(candidate).some((match) => match.score)) || candidates[0];
     const target = document.querySelector("#teamPowerRanking");
     const context = document.querySelector("#teamPowerContext");
@@ -457,7 +482,7 @@
   }
 
   function renderTournaments(filter = "all") {
-    const filtered = data.tournaments.filter((event) => filter === "all" || event.category === filter).sort((a, b) => b.year - a.year || b.id.localeCompare(a.id));
+    const filtered = data.tournaments.filter((event) => filter === "all" || event.category === filter).sort(compareEventsNewest);
     const host = document.querySelector("#tournaments");
     if (!filtered.length) {
       host.innerHTML = `<div class="empty lt-empty"><b>Nenhum campeonato nesta categoria ainda</b><p>Ainda não há edições cadastradas neste filtro. Volte para “Todos” para explorar o arquivo completo.</p><button type="button" class="lt-btn lt-btn-ghost" data-reset-tournament-filter>Ver todos os campeonatos</button></div>`;
@@ -558,7 +583,13 @@
       const minimum = Math.min(...available.map((row) => Number(row[select.value])), 0);
       const spread = maximum - minimum || 1;
       const points = available.map((row, index) => ({ row, x: available.length === 1 ? 450 : 80 + (index / (available.length - 1)) * 740, y: 245 - ((Number(row[select.value]) - minimum) / spread) * 165 }));
-      target.innerHTML = `<svg viewBox="0 0 900 320" role="img" aria-label="Evolução de ${metric.label}"><g class="timeline-grid"><line x1="80" y1="80" x2="820" y2="80"></line><line x1="80" y1="162" x2="820" y2="162"></line><line x1="80" y1="245" x2="820" y2="245"></line></g><polyline points="${points.map((point) => `${point.x},${point.y}`).join(" ")}"></polyline>${points.map((point) => `<g><circle cx="${point.x}" cy="${point.y}" r="8"><title>${escapeHtml(point.row.event.name)} · ${formattedMetric(point.row[select.value], metric)}</title></circle><text class="point-value" x="${point.x}" y="${point.y - 15}">${formattedMetric(point.row[select.value], metric)}</text><text class="point-label" x="${point.x}" y="282">${point.row.event.year}</text></g>`).join("")}</svg>`;
+      const shortEvent = (ev) => {
+        const name = String(ev.name || "").replace(/\b(Major|Series|Playground|Resenha)\b/ig, "").replace(/\s+/g, " ").trim();
+        return `${name.slice(0, 14)} ${ev.year}`;
+      };
+      const polyline = points.map((point) => `${point.x},${point.y}`).join(" ");
+      const area = points.length > 1 ? `${points[0].x},245 ${polyline} ${points[points.length - 1].x},245` : "";
+      target.innerHTML = `<svg viewBox="0 0 900 320" role="img" aria-label="Evolução de ${metric.label}"><defs><linearGradient id="ltCareerGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#efb449" stop-opacity="0.3"/><stop offset="100%" stop-color="#efb449" stop-opacity="0.01"/></linearGradient></defs><g class="timeline-grid"><line x1="80" y1="80" x2="820" y2="80"></line><line x1="80" y1="162" x2="820" y2="162"></line><line x1="80" y1="245" x2="820" y2="245"></line></g><text class="scatter-tick" x="70" y="84" text-anchor="end">${formattedMetric(maximum, metric)}</text><text class="scatter-tick" x="70" y="166" text-anchor="end">${formattedMetric((maximum + minimum) / 2, metric)}</text><text class="scatter-tick" x="70" y="249" text-anchor="end">${formattedMetric(minimum, metric)}</text>${area ? `<polygon points="${area}" fill="url(#ltCareerGrad)"></polygon>` : ""}<polyline points="${polyline}"></polyline>${points.map((point) => `<g><circle cx="${point.x}" cy="${point.y}" r="8"><title>${escapeHtml(point.row.event.name)} · ${formattedMetric(point.row[select.value], metric)}</title></circle><text class="point-value" x="${point.x}" y="${point.y - 15}">${formattedMetric(point.row[select.value], metric)}</text><text class="point-label" x="${point.x}" y="282">${escapeHtml(shortEvent(point.row.event))}</text></g>`).join("")}</svg>`;
     };
     select.addEventListener("change", render);
     render();
@@ -573,17 +604,19 @@
     const uniqueTeams = [...new Set([...history.map((item) => item.team), ...(meta.teams || [])])];
     const validTab = ["overview", "statistics"].includes(tab) ? tab : "overview";
     const base = `#jogador/${encodeURIComponent(player)}`;
-    const profileTabs = `<nav class="player-profile-tabs"><a class="${validTab === "overview" ? "active" : ""}" href="${base}/overview">Visão geral</a><a class="${validTab === "statistics" ? "active" : ""}" href="${base}/statistics">Estatísticas</a></nav>`;
+    const profileTabs = `<nav class="player-profile-tabs lt-nav-tabs"><a class="${validTab === "overview" ? "active" : ""}" href="${base}/overview">${ltIcon("general")}<span>Visão geral</span></a><a class="${validTab === "statistics" ? "active" : ""}" href="${base}/statistics">${ltIcon("activity")}<span>Estatísticas</span></a></nav>`;
     const career = validTab === "statistics" ? playerCareerStatistics(player) : null;
     const statsBody = career && career.events.length ? `<section class="player-statistics-page"><div class="player-stat-kpis"><article><span>RATING</span><b>${career.summary.rating ? career.summary.rating.toFixed(2) : "—"}</b><small>${career.summary.matches} partidas</small></article><article><span>ADR</span><b>${career.summary.adr ? career.summary.adr.toFixed(1) : "—"}</b><small>${career.summary.rounds} rounds</small></article><article><span>K/D</span><b>${career.summary.kd.toFixed(2)}</b><small>${career.summary.kills}–${career.summary.deaths}</small></article><article><span>KAST</span><b>${career.summary.kast === null ? "—" : `${career.summary.kast.toFixed(1)}%`}</b><small>${career.summary.assists} assistências</small></article></div>${playerCareerChartMarkup(career.events)}<div class="section-heading spaced"><div><span>CAMPEONATOS HLTPC</span><h2>Retrospecto estatístico</h2></div></div><div class="player-event-stat-table"><header><span>Campeonato</span><span>Equipe</span><span>J</span><span>K–D</span><span>ADR</span><span>KAST</span><span>Rating</span></header>${career.events.map((row) => `<div><a href="#campeonato/${encodeURIComponent(row.event.id)}/statistics">${escapeHtml(row.event.name)}<small>${row.event.year}</small></a><span>${escapeHtml(row.team)}</span><span>${row.matches}</span><strong>${row.kills}–${row.deaths}</strong><span>${row.adr.toFixed(1)}</span><span>${row.kast === null ? "—" : `${row.kast.toFixed(1)}%`}</span><strong class="rating ${ratingTone(row.rating)}">${row.rating ? row.rating.toFixed(2) : "—"}</strong></div>`).join("")}</div><div class="section-heading spaced"><div><span>PARTIDAS</span><h2>Desempenhos recentes</h2></div></div><div class="player-recent-matches">${career.matches.slice(-6).reverse().map((match) => { const row = tournamentPlayerStatistics([match]).find((candidate) => candidate.name === player); const event = data.tournaments.find((candidate) => candidate.id === match.tournamentId); return row ? `<a href="#partida/${encodeURIComponent(match.id)}/overview"><span>${escapeHtml(event?.name || "Campeonato HLTPC")}</span><b>${escapeHtml(match.name || "Partida")}</b><div><strong>${row.rating ? row.rating.toFixed(2) : "—"}<small>Rating</small></strong><strong>${row.adr ? row.adr.toFixed(1) : "—"}<small>ADR</small></strong><strong>${row.kills}–${row.deaths}<small>K–D</small></strong></div></a>` : ""; }).join("")}</div></section>` : `<div class="advanced-empty player-empty-stats"><span>ESTATÍSTICAS HLTPC</span><h3>Ainda não há partidas processadas para ${escapeHtml(player)}</h3><p>Quando uma demo ou uma fonte com estatísticas for vinculada, o histórico aparecerá aqui automaticamente.</p></div>`;
-    const overviewBody = `${awards.length ? `<section class="achievement-strip individual-awards"><header><span>PRÊMIOS INDIVIDUAIS</span><b>${awards.length} reconhecimento${awards.length === 1 ? "" : "s"}</b></header><div>${awards.map(({ event, details }) => `<a class="individual-award ${details.className} ${event.category === "major" ? "major-award" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><i>${details.icon}</i><span><b>${escapeHtml(details.label)}${details.className === "mvp" && event.category === "major" ? " MAJOR" : ""}</b><small>${escapeHtml(event.name)} · ${event.year}</small></span></a>`).join("")}</div></section>` : ""}<section class="achievement-strip"><header><span>CONQUISTAS</span><b>${officialTitleCount(player)} título${officialTitleCount(player) === 1 ? "" : "s"} oficial${officialTitleCount(player) === 1 ? "" : "is"} · ${titleCount(player, "major")} Major${titleCount(player, "major") === 1 ? "" : "s"}</b></header><div>${wins.length ? wins.map((event) => `<article class="${event.category === "major" ? "major-win" : ""}"><i>${event.category === "major" ? "♛" : "★"}</i><span><b>${escapeHtml(event.name)}</b><small>${event.year} · ${categoryLabel(event.category)}</small></span></article>`).join("") : `<p>Nenhum título registrado até o momento.</p>`}</div></section><div class="player-detail-grid"><section><div class="section-heading"><div><span>CARREIRA</span><h2>Histórico por campeonato</h2></div></div><div class="career-list">${history.map(({ event, team }) => `<article><time>${event.year}</time><div><b><a class="entity-link" href="#time/${encodeURIComponent(team)}">${escapeHtml(team)}</a></b><span><a class="entity-link" href="#campeonato/${encodeURIComponent(event.id)}/overview">${escapeHtml(event.name)}</a></span></div><em>${event.champion === team ? "CAMPEÃO" : event.status === "ongoing" ? "EM ANDAMENTO" : "PARTICIPANTE"}</em></article>`).join("")}</div></section><aside><div class="section-heading"><div><span>ORGANIZAÇÕES</span><h2>Equipes</h2></div></div><div class="profile-teams">${uniqueTeams.map((team) => `<a href="#time/${encodeURIComponent(team)}">${escapeHtml(team)}</a>`).join("")}</div></aside></div>`;
+    const officialTitles = officialTitleCount(player);
+    const majorTitles = titleCount(player, "major");
+    const overviewBody = `${awards.length ? `<section class="achievement-strip individual-awards"><header><span>PRÊMIOS INDIVIDUAIS</span><b>${awards.length} reconhecimento${awards.length === 1 ? "" : "s"}</b></header><div>${awards.map(({ event, details }) => `<a class="individual-award ${details.className} ${event.category === "major" ? "major-award" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><i>${details.icon}</i><span><b>${escapeHtml(details.label)}${details.className === "mvp" && event.category === "major" ? " MAJOR" : ""}</b><small>${escapeHtml(event.name)} · ${event.year}</small></span></a>`).join("")}</div></section>` : ""}<section class="achievement-strip"><header><span>CONQUISTAS</span><b>${officialTitles} título${officialTitles === 1 ? "" : "s"} oficia${officialTitles === 1 ? "l" : "is"} · ${majorTitles} Major${majorTitles === 1 ? "" : "s"}</b></header><div>${wins.length ? wins.map((event) => `<article class="${event.category === "major" ? "major-win" : ""}"><i>${event.category === "major" ? "♛" : "★"}</i><span><b>${escapeHtml(event.name)}</b><small>${event.year} · ${categoryLabel(event.category)}</small></span></article>`).join("") : `<p>Nenhum título registrado até o momento.</p>`}</div></section><div class="player-detail-grid"><section><div class="section-heading"><div><span>CARREIRA</span><h2>Histórico por campeonato</h2></div></div><div class="career-list">${history.map(({ event, team }) => `<article><time>${event.year}</time><div><b><a class="entity-link" href="#time/${encodeURIComponent(team)}">${escapeHtml(team)}</a></b><span><a class="entity-link" href="#campeonato/${encodeURIComponent(event.id)}/overview">${escapeHtml(event.name)}</a></span></div><em>${event.champion === team ? "CAMPEÃO" : event.status === "ongoing" ? "EM ANDAMENTO" : "PARTICIPANTE"}</em></article>`).join("")}</div></section><aside><div class="section-heading"><div><span>ORGANIZAÇÕES</span><h2>Equipes</h2></div></div><div class="profile-teams">${uniqueTeams.map((team) => `<a href="#time/${encodeURIComponent(team)}">${escapeHtml(team)}</a>`).join("")}</div></aside></div>`;
     document.querySelector("#playerProfile").innerHTML = `<a class="profile-back" href="#jogadores">← Voltar aos jogadores</a>
       <article class="player-hero">
         <div class="player-portrait">${meta.photo ? `<img src="${escapeHtml(meta.photo)}" alt="${escapeHtml(player)}" />` : `<span>${escapeHtml(player.slice(0, 2).toUpperCase())}</span>`}<small>PLAYER</small></div>
         <div class="player-summary"><span>PERFIL HLTPC</span><h1>${escapeHtml(player)}</h1><p>Competidor do histórico oficial da turma</p>
-          <dl><div><dt>Equipe mais recente</dt><dd>${current ? `<a class="entity-link" href="#time/${encodeURIComponent(current.team)}">${escapeHtml(current.team)}</a>` : "Sem equipe"}</dd></div><div><dt>Participações</dt><dd>${history.length}</dd></div><div><dt>Títulos oficiais</dt><dd>${officialTitleCount(player)}</dd></div><div><dt>Majors conquistados</dt><dd>${titleCount(player, "major")}</dd></div></dl>
+          <dl><div><dt>Equipe mais recente</dt><dd>${current ? `<a class="entity-link" href="#time/${encodeURIComponent(current.team)}">${escapeHtml(current.team)}</a>` : "Sem equipe"}</dd></div><div><dt>Participações</dt><dd>${history.length}</dd></div><div><dt>Títulos oficiais</dt><dd>${officialTitles}</dd></div><div><dt>Majors conquistados</dt><dd>${majorTitles}</dd></div></dl>
         </div>
-        <div class="player-rating major-rating"><small>MAJORS</small><b>${titleCount(player, "major")}</b><span>conquistados</span></div>
+        <div class="player-rating major-rating"><small>MAJORS</small><b>${majorTitles}</b><span>${majorTitles === 1 ? "conquistado" : "conquistados"}</span></div>
       </article>
       ${profileTabs}${validTab === "statistics" ? statsBody : overviewBody}`;
     if (validTab === "statistics" && career?.events.length) bindPlayerCareerChart(document.querySelector("#playerProfile"), career.events);
@@ -607,20 +640,25 @@
     const latest = appearances[0];
     const titles = officialEvents.filter((event) => event.champion === team);
     const majors = titles.filter((event) => event.category === "major");
-    const meta = teamMeta.get(team) || {};
-    const validTab = ["overview", "roster", "matches", "events", "achievements"].includes(tab) ? tab : "overview";
+    const validTab = ["overview", "matches", "events", "achievements"].includes(tab) ? tab : "overview";
     const base = `#time/${encodeURIComponent(team)}`;
     const teamMatches = data.matches.filter((match) => [match.teamA, match.teamB, ...(match.teams || [])].includes(team));
     const roster = latest?.players || [];
-    const rosterStrip = roster.length ? roster.map((player) => { const playerData = playerMeta.get(player) || {}; return `<a href="#jogador/${encodeURIComponent(player)}"><span>${playerData.photo ? `<img src="${escapeHtml(playerData.photo)}" alt="${escapeHtml(player)}" />` : escapeHtml(player.slice(0, 2).toUpperCase())}</span><b>${escapeHtml(player)}</b></a>`; }).join("") : `<p>Elenco ainda não cadastrado.</p>`;
-    const tabs = `<nav class="team-tabs"><a class="${validTab === "overview" ? "active" : ""}" href="${base}/overview">Visão geral</a><a class="${validTab === "roster" ? "active" : ""}" href="${base}/roster">Elenco</a><a class="${validTab === "matches" ? "active" : ""}" href="${base}/matches">Partidas</a><a class="${validTab === "events" ? "active" : ""}" href="${base}/events">Eventos</a><a class="${validTab === "achievements" ? "active" : ""}" href="${base}/achievements">Conquistas</a></nav>`;
+    const rosterCards = roster.length
+      ? `<div class="lt-team-roster-grid">${roster.map((player) => {
+        const playerData = playerMeta.get(player) || {};
+        const pTitles = officialTitleCount(player);
+        const pEvents = (playerHistory.get(player) || []).length;
+        return `<a class="lt-roster-card" href="#jogador/${encodeURIComponent(player)}"><div class="lt-roster-photo">${playerData.photo ? `<img src="${escapeHtml(playerData.photo)}" alt="${escapeHtml(player)}" loading="lazy" />` : `<span>${escapeHtml(player.slice(0, 2).toUpperCase())}</span>`}</div><div class="lt-roster-info"><b>${escapeHtml(player)}</b><small>${pEvents} ediç${pEvents === 1 ? "ão" : "ões"} · ${pTitles} título${pTitles === 1 ? "" : "s"}</small></div></a>`;
+      }).join("")}</div>`
+      : `<div class="empty compact"><b>Elenco ainda não cadastrado</b>Nenhum jogador foi vinculado à última edição desta equipe.</div>`;
+    const tabs = `<nav class="team-tabs lt-nav-tabs"><a class="${validTab === "overview" ? "active" : ""}" href="${base}/overview">${ltIcon("general")}<span>Visão geral</span></a><a class="${validTab === "matches" ? "active" : ""}" href="${base}/matches">${ltIcon("openings")}<span>Partidas (${teamMatches.length})</span></a><a class="${validTab === "events" ? "active" : ""}" href="${base}/events">${ltIcon("timeline")}<span>Eventos</span></a><a class="${validTab === "achievements" ? "active" : ""}" href="${base}/achievements">${ltIcon("trophy")}<span>Conquistas (${titles.length})</span></a></nav>`;
     let body;
-    if (validTab === "roster") body = `<section class="team-tab-body"><div class="section-heading"><div><span>FORMAÇÃO MAIS RECENTE</span><h2>${escapeHtml(latest?.event.name || "Elenco")}</h2></div></div><div class="team-roster-list">${rosterStrip}</div></section>`;
-    else if (validTab === "matches") body = `<section class="team-tab-body"><div class="section-heading"><div><span>CONFRONTOS</span><h2>Partidas da equipe</h2></div></div>${teamMatches.length ? `<div class="event-matches">${teamMatches.map(matchMarkup).join("")}</div>` : `<div class="empty"><b>Nenhuma partida cadastrada</b>Os resultados não serão deduzidos a partir do campeão dos eventos.</div>`}</section>`;
+    if (validTab === "matches") body = `<section class="team-tab-body"><div class="section-heading"><div><span>CONFRONTOS</span><h2>Partidas da equipe</h2></div></div>${teamMatches.length ? `<div class="event-matches">${teamMatches.map(matchMarkup).join("")}</div>` : `<div class="empty"><b>Nenhuma partida cadastrada</b>Os resultados não serão deduzidos a partir do campeão dos eventos.</div>`}</section>`;
     else if (validTab === "events") body = `<section class="team-tab-body"><div class="section-heading"><div><span>HISTÓRICO</span><h2>Campeonatos disputados</h2></div></div><div class="career-list">${appearances.map(({ event, players }) => `<article><time>${event.year}</time><div><b><a class="entity-link" href="#campeonato/${encodeURIComponent(event.id)}/overview">${escapeHtml(event.name)}</a></b><span>${players.map((player) => `<a class="entity-link" href="#jogador/${encodeURIComponent(player)}">${escapeHtml(player)}</a>`).join(" · ")}</span></div><em>${event.champion === team ? "CAMPEÃO" : event.status === "ongoing" ? "EM ANDAMENTO" : "PARTICIPANTE"}</em></article>`).join("")}</div></section>`;
     else if (validTab === "achievements") body = `<section class="team-tab-body"><div class="section-heading"><div><span>GALERIA</span><h2>Conquistas da equipe</h2></div></div>${titles.length ? `<div class="team-achievements">${titles.map((event) => `<a class="${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><i>${event.category === "major" ? "♛" : "★"}</i><span><b>${escapeHtml(event.name)}</b><small>${event.year} · ${categoryLabel(event.category)}</small></span></a>`).join("")}</div>` : `<div class="empty"><b>Nenhum título registrado</b>A equipe ainda não possui conquistas confirmadas.</div>`}</section>`;
-    else body = `<section class="team-tab-body"><div class="team-overview-grid"><article><small>PARTICIPAÇÕES</small><b>${appearances.length}</b><p>Edições com escalação registrada.</p></article><article><small>TÍTULOS OFICIAIS</small><b>${titles.length}</b><p>Inclui títulos Major e oficiais.</p></article><article class="major-stat"><small>MAJORS</small><b>${majors.length}</b><p>A conquista especial do HLTPC.</p></article></div><div class="section-heading spaced"><div><span>ÚLTIMA EDIÇÃO</span><h2>${escapeHtml(latest?.event.name || "Sem participação")}</h2></div><a href="${base}/events">Ver histórico →</a></div><div class="team-roster-list compact">${rosterStrip}</div></section>`;
-    document.querySelector("#teamProfile").innerHTML = `<a class="profile-back" href="#times">← Voltar aos times</a><section class="team-page"><div class="team-roster-strip">${rosterStrip}</div><header class="team-identity"><div class="entity-mark">${teamBadge(team)}</div><div><span>ORGANIZAÇÃO HLTPC</span><h1>${escapeHtml(team)}</h1><p>${appearances.length} participação${appearances.length === 1 ? "" : "ões"} · ${titles.length} título${titles.length === 1 ? "" : "s"} oficial${titles.length === 1 ? "" : "is"} · ${majors.length} Major${majors.length === 1 ? "" : "s"}</p></div></header>${tabs}${body}</section>`;
+    else body = `<section class="team-tab-body"><div class="team-overview-grid"><article><small>PARTICIPAÇÕES</small><b>${appearances.length}</b><p>Edições com escalação registrada.</p></article><article><small>TÍTULOS OFICIAIS</small><b>${titles.length}</b><p>Inclui títulos Major e oficiais.</p></article><article class="major-stat"><small>MAJORS</small><b>${majors.length}</b><p>A conquista especial do HLTPC.</p></article></div><div class="section-heading spaced"><div><span>ELENCO · ÚLTIMA EDIÇÃO</span><h2>${escapeHtml(latest?.event.name || "Elenco")}</h2></div><a href="${base}/events">Ver histórico →</a></div>${rosterCards}</section>`;
+    document.querySelector("#teamProfile").innerHTML = `<a class="profile-back" href="#times">← Voltar aos times</a><section class="team-page"><header class="team-identity lt-team-header"><div class="entity-mark">${teamBadge(team)}</div><div><span>ORGANIZAÇÃO HLTPC</span><h1>${escapeHtml(team)}</h1><p>${appearances.length} participação${appearances.length === 1 ? "" : "ões"} · ${titles.length} título${titles.length === 1 ? "" : "s"} oficia${titles.length === 1 ? "l" : "is"} · ${majors.length} Major${majors.length === 1 ? "" : "s"}</p></div></header>${tabs}${body}</section>`;
   }
 
   function matchMarkup(match) {
@@ -1191,7 +1229,7 @@
     const eventMatches = orderedEventMatches(event);
     const savedEvent = tournamentMeta.get(event.id) || {};
     const base = `#campeonato/${encodeURIComponent(event.id)}`;
-    const tabs = `<nav class="event-tabs"><a class="${validTab === "overview" ? "active" : ""}" href="${base}/overview">Visão geral</a><a class="${validTab === "matches" ? "active" : ""}" href="${base}/matches">Partidas</a><a class="${validTab === "statistics" ? "active" : ""}" href="${base}/statistics">Estatísticas</a></nav>`;
+    const tabs = `<nav class="event-tabs lt-nav-tabs"><a class="${validTab === "overview" ? "active" : ""}" href="${base}/overview">${ltIcon("general")}<span>Visão geral</span></a><a class="${validTab === "matches" ? "active" : ""}" href="${base}/matches">${ltIcon("openings")}<span>Partidas</span></a><a class="${validTab === "statistics" ? "active" : ""}" href="${base}/statistics">${ltIcon("activity")}<span>Estatísticas</span></a></nav>`;
     let body;
     if (validTab === "matches") body = `<section class="event-tab-body"><div class="section-heading"><div><span>ESTRUTURA OFICIAL</span><h2>Formato e confrontos</h2></div></div>${eventMatches.length ? eventBracketMarkup(eventMatches, event) : `<div class="empty"><b>Calendário ainda não divulgado</b>Nenhum confronto foi cadastrado para esta edição.</div>`}</section>`;
     else if (validTab === "statistics") body = tournamentStatisticsMarkup(event, eventMatches);
@@ -1215,18 +1253,74 @@
   }
 
   const mapLabel = (value) => ({ de_inferno: "Inferno", de_mirage: "Mirage", de_nuke: "Nuke", de_anubis: "Anubis", de_ancient: "Ancient", de_dust2: "Dust II", de_vertigo: "Vertigo", de_overpass: "Overpass", de_train: "Train", de_cache: "Cache" }[String(value || "").toLowerCase()] || String(value || "Mapa a definir").replace(/^de_/, ""));
+  const KNOWN_MAPS = ["de_mirage", "de_inferno", "de_dust2", "de_nuke", "de_ancient", "de_anubis", "de_overpass", "de_vertigo", "de_train", "de_cache"];
+  function mapAssetKey(raw) {
+    const clean = String(raw || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!clean) return "";
+    if (clean.includes("dust")) return "de_dust2";
+    if (clean.includes("mirage")) return "de_mirage";
+    if (clean.includes("inferno")) return "de_inferno";
+    if (clean.includes("nuke")) return "de_nuke";
+    if (clean.includes("ancient")) return "de_ancient";
+    if (clean.includes("anubis")) return "de_anubis";
+    if (clean.includes("overpass")) return "de_overpass";
+    if (clean.includes("vertigo")) return "de_vertigo";
+    if (clean.includes("train")) return "de_train";
+    if (clean.includes("cache")) return "de_cache";
+    return KNOWN_MAPS.includes(clean) ? clean : "";
+  }
+  const mapIconImg = (raw) => {
+    const key = mapAssetKey(raw);
+    return key ? `<img class="lt-map-icon" src="./assets/maps/icon-${key}.png" alt="" loading="lazy" />` : "";
+  };
   const teamLogoMarkup = (team) => `<span class="match-team-logo">${teamBadge(team)}</span>`;
   const ratingTone = (rating) => Number(rating) >= 1.1 ? "high" : Number(rating) < .9 ? "low" : "mid";
 
   function matchMapPanelMarkup(match, teamA, teamB, scores) {
-    if (!Array.isArray(match.maps) || !match.maps.length) return `<section class="match-map-panel"><header><span>MAPA</span><b>${escapeHtml(mapLabel(match.leetifyInfo?.mapName || match.demoInfo?.mapName))}</b></header><div><a href="#time/${encodeURIComponent(teamA)}">${escapeHtml(teamA)}</a><strong>${scores[0] ?? "—"}</strong></div><div><a href="#time/${encodeURIComponent(teamB)}">${escapeHtml(teamB)}</a><strong>${scores[1] ?? "—"}</strong></div><small>${match.leetifyInfo?.rounds || match.demoInfo?.rounds || 0} rounds registrados</small></section>`;
-    return `<section class="match-map-panel match-series-panel"><header><span>MAPAS DA SÉRIE</span><b>${match.maps.filter((map) => map.score).length} mapas disputados</b></header><div class="match-series-team"><a href="#time/${encodeURIComponent(teamA)}">${escapeHtml(teamA)}</a><strong>${scores[0] ?? "—"}</strong></div><div class="match-series-team"><a href="#time/${encodeURIComponent(teamB)}">${escapeHtml(teamB)}</a><strong>${scores[1] ?? "—"}</strong></div><ol>${match.maps.map((map, index) => {
-      if (map.status === "not-played") return `<li class="unplayed"><span><b>Mapa ${index + 1}</b><small>A série já foi decidida</small></span><strong>Não disputado</strong></li>`;
+    const buildMapCard = (title, rawMap, mapScores, options = {}) => {
+      const key = mapAssetKey(rawMap || title);
+      const bgStyle = key ? `style="--map-bg:url('./assets/maps/bg-${key}.jpg')"` : "";
+      const sA = mapScores[0] != null ? Number(mapScores[0]) : null;
+      const sB = mapScores[1] != null ? Number(mapScores[1]) : null;
+      const aWon = sA !== null && sB !== null && sA > sB;
+      const bWon = sA !== null && sB !== null && sB > sA;
+      const pickBadge = options.unplayed
+        ? `<span class="lt-map-pick muted">Não disputado</span>`
+        : options.pickedBy === "decider"
+          ? `<span class="lt-map-pick decider">Decider</span>`
+          : options.pickedBy
+            ? `<span class="lt-map-pick">Pick · ${escapeHtml(options.pickedBy)}</span>`
+            : options.indexLabel ? `<span class="lt-map-pick muted">${escapeHtml(options.indexLabel)}</span>` : "";
+      const tabAttr = !options.unplayed && options.tabKey ? `data-jump-map-tab="${escapeHtml(options.tabKey)}" role="button" tabindex="0"` : "";
+      return `<article class="lt-map-card ${key ? "has-bg" : ""} ${options.unplayed ? "unplayed" : ""}" ${bgStyle} ${tabAttr}>
+        <div class="lt-map-card-top">${mapIconImg(rawMap || title)}<strong>${escapeHtml(title)}</strong>${pickBadge}</div>
+        ${options.unplayed
+          ? `<div class="lt-map-unplayed-note">A série já foi decidida</div>`
+          : `<div class="lt-map-card-scores">
+              <div class="lt-map-side ${aWon ? "winner" : ""}"><span class="lt-map-team-logo">${teamBadge(teamA)}</span><b>${sA ?? "—"}</b></div>
+              <i class="lt-map-colon">:</i>
+              <div class="lt-map-side right ${bWon ? "winner" : ""}"><b>${sB ?? "—"}</b><span class="lt-map-team-logo">${teamBadge(teamB)}</span></div>
+            </div>`}
+      </article>`;
+    };
+
+    if (!Array.isArray(match.maps) || !match.maps.length) {
+      const rawMap = match.leetifyInfo?.mapName || match.demoInfo?.mapName || "";
+      const title = mapLabel(rawMap);
+      return `<section class="lt-series-maps-wrap"><div class="lt-map-cards single">${buildMapCard(title, rawMap, scores, { indexLabel: `${match.leetifyInfo?.rounds || match.demoInfo?.rounds || 0} rounds` })}</div></section>`;
+    }
+
+    const cards = match.maps.map((map, index) => {
+      const title = map.name || mapLabel(map.mapName) || `Mapa ${index + 1}`;
+      if (map.status === "not-played") {
+        return buildMapCard(title, map.mapName || title, [], { unplayed: true });
+      }
       const mapScores = String(map.score || "").match(/\d+/g) || [];
-      const statisticsSource = map.leetifyUrl && map.demoUrl ? "Demo + Leetify" : map.leetifyUrl ? "Leetify" : map.demoUrl ? "Demo" : "sem estatísticas";
-      const source = map.scoreSource === "manual" || map.resultSource === "manual" ? `Placar oficial manual · ${statisticsSource}` : map.statisticsSource === "missing" ? "Fonte pendente" : statisticsSource;
-      return `<li class="${map.statisticsSource === "missing" ? "missing" : ""}"><span><b>${escapeHtml(map.name || mapLabel(map.mapName) || `Mapa ${index + 1}`)}</b>${map.statisticsSource === "missing" ? "<small>Estatísticas pendentes</small>" : ""}</span><strong>${mapScores.length ? `${mapScores[0]} : ${mapScores[1]}` : "A confirmar"}</strong></li>`;
-    }).join("")}</ol></section>`;
+      const pick = map.pickedBy === "teamA" ? teamA : map.pickedBy === "teamB" ? teamB : map.pickedBy || "";
+      return buildMapCard(title, map.mapName || title, mapScores, { pickedBy: pick, indexLabel: `Mapa ${index + 1}`, tabKey: `map-${index}` });
+    }).join("");
+
+    return `<section class="lt-series-maps-wrap"><div class="lt-map-cards">${cards}</div></section>`;
   }
 
   function matchStatsTable(team, stats, side) {
@@ -1250,9 +1344,9 @@
   }
 
   function matchStatsViewsMarkup(match, teamA, teamB, options = {}) {
-    const views = [{ key: "overall", label: "Geral", statistics: Array.isArray(match.statistics) ? match.statistics : [], source: statisticsSourceLabel(match) }];
-    (match.maps || []).forEach((map, index) => { if (map.status === "not-played") return; views.push({ key: `map-${index}`, label: map.name || mapLabel(map.mapName) || `Mapa ${index + 1}`, statistics: Array.isArray(map.statistics) ? map.statistics : [], source: statisticsSourceLabel(map), score: map.score || "" }); });
-    const tabs = views.length > 1 ? `<nav class="match-stat-tabs" aria-label="Estatísticas por mapa">${views.map((view, index) => `<button type="button" class="${index === 0 ? "active" : ""}" data-match-stats-tab="${view.key}"><span>${escapeHtml(view.label)}</span>${view.score ? `<small>${escapeHtml(view.score.replace(" - ", " : "))}</small>` : ""}</button>`).join("")}</nav>` : "";
+    const views = [{ key: "overall", label: "Geral", mapRaw: "", statistics: Array.isArray(match.statistics) ? match.statistics : [], source: statisticsSourceLabel(match) }];
+    (match.maps || []).forEach((map, index) => { if (map.status === "not-played") return; views.push({ key: `map-${index}`, label: map.name || mapLabel(map.mapName) || `Mapa ${index + 1}`, mapRaw: map.mapName || map.name || "", statistics: Array.isArray(map.statistics) ? map.statistics : [], source: statisticsSourceLabel(map), score: map.score || "" }); });
+    const tabs = views.length > 1 ? `<nav class="match-stat-tabs lt-map-stat-tabs" aria-label="Estatísticas por mapa">${views.map((view, index) => `<button type="button" class="${index === 0 ? "active" : ""}" data-match-stats-tab="${view.key}">${view.mapRaw ? mapIconImg(view.mapRaw) : ltIcon("general")}<span>${escapeHtml(view.label)}</span>${view.score ? `<small>${escapeHtml(view.score.replace(" - ", " : "))}</small>` : ""}</button>`).join("")}</nav>` : "";
     const panels = views.map((view, index) => {
       const body = view.statistics.length ? `${matchStatsTable(teamA, view.statistics, "a")}${matchStatsTable(teamB, view.statistics, "b")}` : `<div class="match-loading"><b>${options.loading && index === 0 ? "Buscando os números no Leetify…" : "Estatísticas não disponíveis neste recorte"}</b><span>${options.error && index === 0 ? escapeHtml(options.error) : "O placar oficial continua disponível."}</span></div>`;
       return `<div class="match-stat-panel" data-match-stats-panel="${view.key}" ${index === 0 ? "" : "hidden"}><div class="match-stat-context"><b>${index === 0 ? "Série completa" : escapeHtml(view.label)}</b></div>${body}</div>`;
@@ -1288,10 +1382,19 @@
     ].filter(Boolean).join(" · ") : "";
     const mvpCard = mvp ? `<aside class="lt-match-mvp-inline"><div class="lt-mvp-photo">${mvpMeta.photo ? `<img src="${escapeHtml(mvpMeta.photo)}" alt="${escapeHtml(mvp.name || "MVP")}" />` : `<b>${escapeHtml((mvp.name || "MVP").slice(0, 2).toUpperCase())}</b>`}</div><div class="lt-mvp-copy"><span>${ltIcon("trophy")} DESTAQUE DA PARTIDA</span><h3>${playerHistory.has(mvp.name) ? `<a href="#jogador/${encodeURIComponent(mvp.name)}">${escapeHtml(mvp.name)}</a>` : escapeHtml(mvp.demoName || mvp.name)}</h3><p>${escapeHtml(mvpLine)}</p></div><strong class="lt-mvp-rating ${ratingTone(mvp.rating)}">${mvp.rating}<small>Rating</small></strong></aside>` : "";
     document.querySelector("#matchPage").innerHTML = `<a class="profile-back" href="${back}">← Voltar ao campeonato</a><article class="match-detail-page"><header class="match-detail-hero"><a class="match-event-link" href="#campeonato/${encodeURIComponent(event?.id || "")}/overview">${eventLogo ? `<img src="${escapeHtml(eventLogo)}" alt="" />` : ""}<span><b>${escapeHtml(event?.name || "Campeonato HLTPC")}</b><small>${event?.year || ""}</small></span></a><div class="match-detail-team team-a"><div class="match-team-art">${teamLogoMarkup(teamA)}</div><a href="#time/${encodeURIComponent(teamA)}">${escapeHtml(teamA)}</a></div><div class="match-detail-score"><time>${escapeHtml(match.subtitle || "Data a definir")}</time><strong>${scores.length ? `${scores[0]} <i>:</i> ${scores[1]}` : "VS"}</strong><span>${escapeHtml(matchDescriptor)}</span></div><div class="match-detail-team team-b"><div class="match-team-art">${teamLogoMarkup(teamB)}</div><a href="#time/${encodeURIComponent(teamB)}">${escapeHtml(teamB)}</a></div></header><div class="match-detail-grid">${mapPanel}</div><section class="match-stats-section"><header class="lt-match-stats-header"><div><span>DESEMPENHO</span><h2>Estatísticas da partida</h2></div>${mvpCard}</header>${statsBody}</section><section class="match-demo-section"><header><div><span>REPLAY 2D</span><h2>Demo da partida</h2></div></header><div id="matchDemoAnalyzer"></div></section></article>`;
-    document.querySelectorAll("[data-match-stats-tab]").forEach((button) => button.addEventListener("click", () => {
-      document.querySelectorAll("[data-match-stats-tab]").forEach((tab) => tab.classList.toggle("active", tab === button));
-      document.querySelectorAll("[data-match-stats-panel]").forEach((panel) => { panel.hidden = panel.dataset.matchStatsPanel !== button.dataset.matchStatsTab; });
-    }));
+    const switchMatchTab = (key) => {
+      document.querySelectorAll("[data-match-stats-tab]").forEach((tab) => tab.classList.toggle("active", tab.dataset.matchStatsTab === key));
+      document.querySelectorAll("[data-match-stats-panel]").forEach((panel) => { panel.hidden = panel.dataset.matchStatsPanel !== key; });
+    };
+    document.querySelectorAll("[data-match-stats-tab]").forEach((button) => button.addEventListener("click", () => switchMatchTab(button.dataset.matchStatsTab)));
+    document.querySelectorAll("[data-jump-map-tab]").forEach((card) => {
+      const activate = () => {
+        switchMatchTab(card.dataset.jumpMapTab);
+        document.querySelector(".match-stats-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+      card.addEventListener("click", activate);
+      card.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activate(); } });
+    });
     const demoLinks = [];
     (match.maps || []).forEach((map, index) => {
       if (map.status !== "not-played" && map.demoUrl) {
@@ -1347,8 +1450,12 @@
       const item = data.news.find((candidate) => candidate.id === decodeURIComponent(parameter));
       if (item) renderNewsPage(item); else location.hash = "noticias";
     }
-    document.querySelectorAll(".view").forEach((view) => view.classList.toggle("active", view.dataset.view === route));
-    const navRoute = ({ jogador: "jogadores", time: "times", campeonato: "campeonatos", partida: "campeonatos", noticia: "inicio", noticias: "inicio", topico: "forum" })[route] || route;
+    document.querySelectorAll(".view").forEach((view) => {
+      const isCurrent = view.dataset.view === route;
+      view.classList.toggle("active", isCurrent);
+      view.classList.toggle("lt-fade-in", isCurrent);
+    });
+    const navRoute = ({ jogador: "jogadores", time: "times", campeonato: "campeonatos", partida: "campeonatos", noticia: "", noticias: "", topico: "forum" })[route] ?? route;
     document.querySelectorAll("[data-route]").forEach((link) => { const active = link.dataset.route === navRoute; link.classList.toggle("active", active); if (active) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); });
     window.dispatchEvent(new CustomEvent("hltpc:view", { detail: { route, parameter } }));
     window.scrollTo({ top: 0, behavior: "instant" });

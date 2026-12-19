@@ -513,11 +513,15 @@
     }).join("")}</section>`;
   }
 
-  function seriesMapDemosMarkup(maps) {
+  function seriesMapDemosMarkup(maps, item = {}) {
     if (!maps.length) return "";
-    return `<fieldset class="series-map-demos"><legend>Demos por mapa</legend><p>Uma MD3 pode ter até ${maps.length} mapas. Cole o link do Drive em cada mapa jogado; cada demo será processada separadamente e depois somada nas estatísticas da série.</p>${maps.map((map, index) => {
+    const teamA = item.teamA || "Time A";
+    const teamB = item.teamB || "Time B";
+    return `<fieldset class="series-map-demos"><legend>Demos e picks por mapa</legend><p>Uma série pode ter até ${maps.length} mapas. Informe quem escolheu cada mapa e cole o link da demo no Drive.</p>${maps.map((map, index) => {
       const status = map.demoProcessing?.status === "processing" ? "Processando…" : map.demoProcessing?.status === "error" ? `Falha: ${map.demoProcessing.error || "verifique o link"}` : map.statisticsSource === "demo" ? `✓ Demo processada · ${map.demoInfo?.mapName || map.name}` : map.demoUrl ? "Demo vinculada · aguardando processamento" : "Sem demo neste mapa";
-      return `<article class="series-map-demo" data-series-map-demo="${index}"><label>Mapa ${index + 1}<input name="seriesMapName_${index}" value="${escapeHtml(map.name || map.mapName || `Mapa ${index + 1}`)}" placeholder="Ex.: Dust II" /></label><label>Link da demo no Google Drive<input name="mapDemoUrl_${index}" type="url" inputmode="url" value="${escapeHtml(map.demoUrl || "")}" placeholder="https://drive.google.com/file/d/..." /></label>${fileField(`mapDemo_${index}`, "Ou selecionar .dem", ".dem")}<div><small>${escapeHtml(status)}</small>${map.demoUrl ? `<button class="secondary-add" type="button" data-process-map-demo="${index}">Processar este mapa</button>` : ""}</div></article>`;
+      const pickVal = String(map.pickedBy || "");
+      const pickSelect = `<label>Pick do mapa<select name="seriesMapPick_${index}"><option value="" ${!pickVal ? "selected" : ""}>Não informado</option><option value="teamA" ${pickVal === "teamA" || pickVal === teamA ? "selected" : ""}>Pick: ${escapeHtml(teamA)}</option><option value="teamB" ${pickVal === "teamB" || pickVal === teamB ? "selected" : ""}>Pick: ${escapeHtml(teamB)}</option><option value="decider" ${pickVal === "decider" ? "selected" : ""}>Decider</option></select></label>`;
+      return `<article class="series-map-demo" data-series-map-demo="${index}"><label>Mapa ${index + 1}<input name="seriesMapName_${index}" value="${escapeHtml(map.name || map.mapName || `Mapa ${index + 1}`)}" placeholder="Ex.: Dust II" /></label>${pickSelect}<label>Link da demo no Google Drive<input name="mapDemoUrl_${index}" type="url" inputmode="url" value="${escapeHtml(map.demoUrl || "")}" placeholder="https://drive.google.com/file/d/..." /></label>${fileField(`mapDemo_${index}`, "Ou selecionar .dem", ".dem")}<div><small>${escapeHtml(status)}</small>${map.demoUrl ? `<button class="secondary-add" type="button" data-process-map-demo="${index}">Processar este mapa</button>` : ""}</div></article>`;
     }).join("")}</fieldset>`;
   }
 
@@ -567,7 +571,7 @@
       const maps = editableSeriesMaps(item);
       const manualResult = item.manualResult === true || item.manualResult === "true" || ["manual", "manual-maps"].includes(item.resultSource) || maps.some((map) => map.scoreSource === "manual" || map.resultSource === "manual");
       const seriesMaps = seriesMapsMarkup(item, maps);
-      const seriesMapDemos = seriesMapDemosMarkup(maps);
+      const seriesMapDemos = seriesMapDemosMarkup(maps, item);
       const sourceSummary = item.demoInfo || item.leetifyUrl || item.scoreboardImage || manualResult ? `<div class="match-source-summary"><span class="${demoHasStats ? "verified" : item.demoInfo ? "partial" : "muted"}"><b>${demoHasStats ? "1 · Demo confirmada" : item.demoInfo?.extractionStatus === "skipped-large" ? "1 · Demo grande" : item.demoInfo ? "1 · Demo anexada" : "1 · Sem demo"}</b><small>${item.demoInfo ? `${escapeHtml(item.demoInfo.fileName)}${demoHasStats ? ` · ${(item.statistics || []).length} jogadores` : item.demoInfo.extractionStatus === "skipped-large" ? " · leitura local ignorada" : " · extração pendente"}` : "Fonte primária opcional"}</small></span><span class="${leetifyHasStats ? "verified" : item.leetifyUrl ? "partial" : "muted"}"><b>2 · Leetify</b><small>${leetifyHasStats ? `${(item.statistics || []).length} jogadores · ${escapeHtml(item.leetifyInfo.mapName || "mapa identificado")}` : item.leetifySyncError ? escapeHtml(item.leetifySyncError) : item.leetifyUrl ? "Link salvo · aguarda importação" : "Fonte secundária opcional"}</small></span><span class="${item.scoreboardImage ? "verified" : "muted"}"><b>3 · Print</b><small>${item.scoreboardImage ? "Imagem salva como comprovação" : "Evidência visual opcional"}</small></span><span class="${manualResult ? "verified" : "muted"}"><b>4 · Manual</b><small>${manualResult ? `Resultado confirmado: ${escapeHtml(item.score || "—")}` : "Disponível mesmo sem arquivos"}</small></span></div>` : "";
       const serverStatus = item.demoProcessing?.status === "processing" ? `<div class="helper"><b>Processando no servidor…</b> A demo pode continuar sendo lida mesmo que você saia desta tela.</div>` : item.demoProcessing?.status === "error" ? `<div class="helper storage-warning"><b>Falha no processamento:</b> ${escapeHtml(item.demoProcessing.error || "verifique o link do Drive")}</div>` : item.demoProcessing?.status === "complete" ? `<div class="helper"><b>✓ Processamento concluído.</b> O arquivo bruto foi apagado; somente os dados extraídos permanecem.</div>` : "";
       const manualFields = manualResultFields(item, maps, manualResult);
@@ -1409,6 +1413,7 @@
         id: map.id || `${record.id}-map-${mapIndex + 1}`,
         order: map.order || mapIndex + 1,
         name: String(values[`seriesMapName_${mapIndex}`] || map.name || `Mapa ${mapIndex + 1}`).trim(),
+        pickedBy: String(values[`seriesMapPick_${mapIndex}`] || "").trim(),
         demoUrl: String(values[`mapDemoUrl_${mapIndex}`] || "").trim()
       }));
       if (manualResult && manualMapCount > 0) {
