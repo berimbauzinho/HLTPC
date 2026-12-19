@@ -2081,7 +2081,7 @@
   background: linear-gradient(135deg, #1b202c 0%, #131720 100%);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 14px;
-  overflow: hidden;
+  overflow: visible;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
@@ -3494,4 +3494,991 @@
   background: rgba(239, 180, 73, 0.2);
   border-color: var(--accent);
   color: #fde68a;
+}
+
+/* =========================================================
+   VARREDURA GLOBAL — ZERO CANTOS QUADRADOS VAZANDO & PALETA DARK SLATE LIMPA
+   ========================================================= */
+.public-site {
+  --bg: #0e1118;
+  --surface: #151a24;
+  --surface-2: #1c2230;
+  --line: rgba(255, 255, 255, 0.09);
+}
+
+.public-site :is(
+  .event-stage-block,
+  .group-standings,
+  .stage-match,
+  .metric-dashboard,
+  .timeline-dashboard,
+  .scatter-panel,
+  .player-career-chart,
+  .player-event-stat-table,
+  .match-stat-team,
+  .match-lineup,
+  .match-proof-panel,
+  .match-map-panel,
+  .event-overview-match,
+  .event-match-card,
+  .team-power-ranking,
+  .tournament-stats-table,
+  .participant-grid > article,
+  .event-retrospective > article,
+  .ranking,
+  .tournament-card,
+  .team-card,
+  .lt-panel,
+  .hltv-stage-panel,
+  .hltv-standings-card
+) {
+  overflow: hidden;
+  border-radius: 12px;
+  background-color: var(--surface);
+  border-color: var(--line);
+}
+
+.public-site :is(
+  .event-stage-block,
+  .group-standings,
+  .metric-dashboard,
+  .timeline-dashboard,
+  .scatter-panel,
+  .player-career-chart,
+  .match-stat-team,
+  .match-lineup,
+  .match-proof-panel,
+  .match-map-panel,
+  .event-overview-match
+) > header {
+  background: #1a202d;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Remove tons amarronzados antigos em destaques e painéis */
+.public-site .event-champion,
+.public-site .champion-summary {
+  background: linear-gradient(135deg, rgba(239, 180, 73, 0.11), #161c28 65%);
+  border: 1px solid rgba(239, 180, 73, 0.36);
+}
+
+.public-site .championship-spotlight {
+  background: radial-gradient(ellipse at 100% 0, rgba(239, 180, 73, 0.14) 0, transparent 58%), #151a24;
+  border-color: rgba(239, 180, 73, 0.3);
+}
+
+.public-site .spotlight-result,
+.public-site .spotlight-final,
+.public-site .match-detail-hero {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.public-site .partial-notice {
+  background: rgba(239, 180, 73, 0.08);
+  border: 1px solid rgba(239, 180, 73, 0.25);
+  border-left: 3px solid var(--accent);
+  color: #e2e8f0;
+}
+
+.public-site .secondary-link {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.public-site .secondary-link:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* =========================================================
+   MEDALHA MVP HLTPC AGRUPADA + CONTADOR + TOOLTIP ESTILO HLTV
+   ========================================================= */
+.public-site .hltv-trophy-chip {
+  position: relative;
+  overflow: visible;
+}
+
+.public-site .hltv-trophy-chip.award-mvp-group {
+  background: radial-gradient(circle at 50% 40%, rgba(239, 180, 73, 0.2), rgba(21, 26, 36, 0.95));
+  border-color: rgba(239, 180, 73, 0.55);
+  padding: 5px;
+}
+
+.public-site .hltv-trophy-chip .hltv-mvp-count {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #2f3b4e;
+  border: 2px solid #141821;
+  color: #ffffff;
+  font: 700 11.5px/1 "Chakra Petch", sans-serif;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  z-index: 2;
+}
+
+.public-site .hltv-trophy-star {
+  position: absolute;
+  left: -5px;
+  bottom: -5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #efb449;
+  border: 2px solid #141821;
+  color: #141821;
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  z-index: 2;
+}
+
+.public-site .hltv-trophy-mini-mvp {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 50%;
+  border: 1.5px solid #141821;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  z-index: 2;
+}
+
+.public-site .hltv-trophy-tooltip {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 200px;
+  max-width: 270px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: #0d1119;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity .15s ease, transform .15s ease, visibility .15s ease;
+  pointer-events: none;
+  z-index: 40;
+  text-align: left;
+}
+
+.public-site .hltv-trophy-tooltip b {
+  font: 700 12px Barlow, sans-serif;
+  color: #efb449;
+  margin-bottom: 2px;
+}
+
+.public-site .hltv-trophy-tooltip span {
+  font: 500 12.5px/1.35 Barlow, sans-serif;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.public-site .hltv-trophy-chip:hover .hltv-trophy-tooltip,
+.public-site .hltv-trophy-chip:focus-visible .hltv-trophy-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+/* Card único de MVP na aba Troféus */
+.public-site .hltv-mvp-summary-card {
+  grid-column: 1 / -1;
+  max-width: 520px;
+  align-items: center;
+  padding: 18px 20px;
+}
+
+.public-site .hltv-award-emblem.mvp-coin {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  padding: 4px;
+  background: radial-gradient(circle, rgba(239, 180, 73, 0.22), rgba(21, 26, 36, 0.9));
+}
+
+.public-site .hltv-award-emblem.mvp-coin .hltv-mvp-count {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #2f3b4e;
+  border: 2px solid #151a24;
+  color: #fff;
+  font: 700 12px/1 "Chakra Petch", sans-serif;
+  font-style: normal;
+  display: grid;
+  place-items: center;
+}
+
+.public-site .hltv-mvp-summary-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.public-site .hltv-mvp-event-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.public-site .hltv-mvp-event-list a {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color .15s ease, color .15s ease;
+}
+
+.public-site .hltv-mvp-event-list a:hover {
+  border-color: rgba(239, 180, 73, 0.55);
+  color: #fde68a;
+}
+
+/* =========================================================
+   CAMPEONATO — CHAVE DE PLAYOFFS REAL (ESTILO HLTV) & FASE DE GRUPOS LIMPA
+   ========================================================= */
+.public-site .hltv-stage-panel {
+  background: #141822;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.public-site .hltv-stage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 22px;
+  background: #1a202d;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.public-site .hltv-stage-header > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.public-site .hltv-stage-header span {
+  font: 700 10.5px Barlow, sans-serif;
+  letter-spacing: .12em;
+  color: var(--accent);
+}
+
+.public-site .hltv-stage-header h3 {
+  margin: 0;
+  font: 700 20px/1.2 "Chakra Petch", sans-serif;
+  color: #f8fafc;
+}
+
+.public-site .hltv-stage-header small {
+  font-size: 12.5px !important;
+  color: #8f9bb0 !important;
+}
+
+/* Canvas da Chave */
+.public-site .hltv-bracket-canvas {
+  padding: 28px 26px 30px;
+  background:
+    radial-gradient(circle at 85% 50%, rgba(239, 180, 73, 0.05), transparent 55%),
+    #121620;
+  overflow-x: auto;
+}
+
+.public-site .hltv-bracket-tree {
+  display: grid;
+  align-items: stretch;
+  gap: 0;
+  min-width: 600px;
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+.public-site .hltv-bracket-tree.cols-2 {
+  grid-template-columns: minmax(260px, 1fr) 68px minmax(260px, 1fr);
+}
+
+.public-site .hltv-bracket-tree.cols-3 {
+  grid-template-columns: minmax(220px, 1fr) 46px minmax(220px, 1fr) 46px minmax(220px, 1fr);
+}
+
+.public-site .hltv-bracket-tree.is-only-final {
+  min-width: 0;
+  max-width: 420px;
+  grid-template-columns: 1fr;
+}
+
+.public-site .hltv-br-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.public-site .hltv-br-col-head {
+  text-align: center;
+  padding-bottom: 4px;
+}
+
+.public-site .hltv-br-col-head b {
+  font: 700 13px Barlow, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #9ba7bc;
+}
+
+.public-site .hltv-br-col-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+}
+
+.public-site .hltv-br-col-body.is-pair {
+  justify-content: space-between;
+}
+
+/* Conectores ortogonais reais de chaveamento (colchete ] ligando esquerda -> direita) */
+.public-site .hltv-br-connector {
+  position: relative;
+  margin-top: 30px;
+}
+
+.public-site .hltv-br-connector .conn-top {
+  position: absolute;
+  left: 0;
+  right: 50%;
+  top: 25%;
+  height: 25%;
+  border-top: 2px solid rgba(148, 163, 184, 0.35);
+  border-right: 2px solid rgba(148, 163, 184, 0.35);
+  border-top-right-radius: 6px;
+}
+
+.public-site .hltv-br-connector .conn-bot {
+  position: absolute;
+  left: 0;
+  right: 50%;
+  top: 50%;
+  height: 25%;
+  border-bottom: 2px solid rgba(148, 163, 184, 0.35);
+  border-right: 2px solid rgba(148, 163, 184, 0.35);
+  border-bottom-right-radius: 6px;
+}
+
+.public-site .hltv-br-connector .conn-mid {
+  position: absolute;
+  left: 50%;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: rgba(148, 163, 184, 0.35);
+}
+
+.public-site .hltv-br-connector.is-simple .conn-mid {
+  left: 0;
+}
+
+/* Card de Confronto na Chave (Estilo HLTV limpo com barra verde/vermelha) */
+.public-site .hltv-br-card {
+  background: #1a202d;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+.public-site .hltv-br-card.clickable-match:hover {
+  transform: translateY(-2px);
+  border-color: rgba(239, 180, 73, 0.55);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+}
+
+.public-site .hltv-br-card.is-final {
+  border-color: rgba(239, 180, 73, 0.42);
+  box-shadow: 0 8px 24px rgba(239, 180, 73, 0.08);
+}
+
+.public-site .hltv-br-card.is-bye {
+  background: #161b26;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.13);
+}
+
+.public-site .hltv-br-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  background: rgba(0, 0, 0, 0.22);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+  color: #8b98ae;
+}
+
+.public-site .hltv-br-meta em {
+  font-style: normal;
+  font-weight: 700;
+  color: #cbd5e1;
+  letter-spacing: .04em;
+}
+
+.public-site .hltv-br-card.is-final .hltv-br-meta em {
+  color: #efb449;
+}
+
+.public-site .hltv-br-team {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 14px 8px 12px;
+  border-left: 3px solid transparent;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.public-site .hltv-br-team:last-child {
+  border-bottom: 0;
+}
+
+.public-site .hltv-br-team.is-win {
+  border-left-color: #22c55e;
+  background: rgba(34, 197, 94, 0.07);
+}
+
+.public-site .hltv-br-team.is-loss {
+  border-left-color: #ef4444;
+  background: rgba(239, 68, 68, 0.03);
+}
+
+.public-site .hltv-br-team.is-bye-slot {
+  grid-template-columns: 1fr;
+  min-height: 36px;
+  padding: 6px 14px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.public-site .hltv-br-logo {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  font: 700 11px "Chakra Petch", sans-serif;
+  color: #8f9bb0;
+  overflow: hidden;
+}
+
+.public-site .hltv-br-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.public-site .hltv-br-name {
+  font: 600 14px/1.25 Barlow, sans-serif;
+  color: #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.public-site .hltv-br-team.is-win .hltv-br-name {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.public-site .hltv-br-team.is-loss .hltv-br-name {
+  color: #7c899f;
+}
+
+.public-site .hltv-br-name.is-tbd {
+  color: #6b788e;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.public-site .hltv-br-score {
+  font: 700 17px/1 "Chakra Petch", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+  min-width: 18px;
+  text-align: right;
+}
+
+.public-site .hltv-br-team.is-win .hltv-br-score {
+  color: #4ade80;
+}
+
+.public-site .hltv-br-team.is-loss .hltv-br-score {
+  color: #7c899f;
+}
+
+.public-site .hltv-br-bye-tag {
+  font: 700 10.5px "Chakra Petch", sans-serif;
+  letter-spacing: .06em;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(34, 197, 94, 0.14);
+  color: #4ade80;
+}
+
+/* Fase de Grupos — Tabela & Partidas MD1 organizadas */
+.public-site .hltv-group-body {
+  padding: 20px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  background: #121620;
+}
+
+.public-site .hltv-standings-card {
+  background: #161c28;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.public-site .hltv-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 18px;
+  background: #1c2332;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.public-site .hltv-subhead.is-plain {
+  padding: 0 0 12px;
+  background: transparent;
+  border-bottom: 0;
+}
+
+.public-site .hltv-subhead span {
+  display: block;
+  font: 700 10px Barlow, sans-serif;
+  letter-spacing: .1em;
+  color: var(--accent);
+}
+
+.public-site .hltv-subhead h4 {
+  margin: 2px 0 0;
+  font: 700 16px "Chakra Petch", sans-serif;
+  color: #f8fafc;
+}
+
+.public-site .hltv-subhead small {
+  font-size: 12px !important;
+  color: #8b98ae !important;
+}
+
+.public-site .hltv-standings-scroll {
+  overflow-x: auto;
+}
+
+.public-site .hltv-standings-head,
+.public-site .hltv-standing-row {
+  display: grid;
+  grid-template-columns: 44px minmax(200px, 1fr) 54px 86px 96px 76px;
+  align-items: center;
+  gap: 8px;
+  min-width: 560px;
+}
+
+.public-site .hltv-standings-head {
+  padding: 10px 18px;
+  background: rgba(0, 0, 0, 0.22);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font: 700 11px Barlow, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #8c98ad;
+}
+
+.public-site .hltv-standings-head > span:not(:nth-child(2)) {
+  text-align: center;
+}
+
+.public-site .hltv-standing-row {
+  padding: 12px 18px 12px 15px;
+  border-left: 3px solid transparent;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  transition: background .14s ease;
+}
+
+.public-site .hltv-standing-row:last-child {
+  border-bottom: 0;
+}
+
+.public-site .hltv-standing-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.public-site .hltv-standing-row.zone-final {
+  border-left-color: #22c55e;
+}
+
+.public-site .hltv-standing-row.zone-semi {
+  border-left-color: #38bdf8;
+}
+
+.public-site .hltv-standing-pos {
+  font: 700 15px "Chakra Petch", sans-serif;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.public-site .hltv-standing-row.zone-final .hltv-standing-pos {
+  color: #4ade80;
+}
+
+.public-site .hltv-standing-team {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.public-site .hltv-standing-team i {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+}
+
+.public-site .hltv-standing-team i img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.public-site .hltv-standing-team b {
+  font: 700 15px Barlow, sans-serif;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.public-site .hltv-standing-team:hover b {
+  color: var(--accent);
+}
+
+.public-site .hltv-zone-pill {
+  font-style: normal;
+  font: 700 10.5px Barlow, sans-serif;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.public-site .hltv-zone-pill.zone-final {
+  background: rgba(34, 197, 94, 0.14);
+  color: #4ade80;
+}
+
+.public-site .hltv-zone-pill.zone-semi {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+}
+
+.public-site .hltv-standing-num,
+.public-site .hltv-standing-rounds {
+  text-align: center;
+  font: 600 13.5px "Chakra Petch", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+}
+
+.public-site .hltv-standing-record {
+  text-align: center;
+  font: 700 14px "Chakra Petch", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  width: fit-content;
+  margin: 0 auto;
+}
+
+.public-site .hltv-standing-diff {
+  text-align: center;
+  font: 700 14px "Chakra Petch", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #94a3b8;
+}
+
+.public-site .hltv-standing-diff.positive { color: #4ade80; }
+.public-site .hltv-standing-diff.negative { color: #f87171; }
+
+.public-site .hltv-standings-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 10px 18px;
+  background: rgba(0, 0, 0, 0.18);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+  color: #8b98ae;
+}
+
+.public-site .hltv-standings-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.public-site .hltv-standings-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.public-site .hltv-standings-legend .dot-final { background: #22c55e; }
+.public-site .hltv-standings-legend .dot-semi { background: #38bdf8; }
+
+/* Partidas da Fase de Grupos — Turnos limpos e compactos */
+.public-site .hltv-gm-rounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.public-site .hltv-gm-round-col {
+  background: #161c28;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.public-site .hltv-gm-round-col > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: #1c2332;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.public-site .hltv-gm-round-col > header span {
+  font: 700 11px Barlow, sans-serif;
+  letter-spacing: .1em;
+  color: var(--accent);
+}
+
+.public-site .hltv-gm-round-col > header small {
+  font-size: 11.5px !important;
+  color: #8b98ae !important;
+}
+
+.public-site .hltv-gm-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.public-site .hltv-gm-list.is-single-col {
+  background: #161c28;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.public-site .hltv-gm-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  transition: background .15s ease;
+  cursor: pointer;
+}
+
+.public-site .hltv-gm-row:last-child {
+  border-bottom: 0;
+}
+
+.public-site .hltv-gm-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.public-site .hltv-gm-tag {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.public-site .hltv-gm-tag b {
+  font: 700 11.5px "Chakra Petch", sans-serif;
+  color: #94a3b8;
+}
+
+.public-site .hltv-gm-tag span {
+  font-size: 11px;
+  color: #6b788e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.public-site .hltv-gm-matchup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.public-site .hltv-gm-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.public-site .hltv-gm-side.a {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.public-site .hltv-gm-side.b {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.public-site .hltv-gm-side span {
+  font: 600 13px/1.2 Barlow, sans-serif;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.public-site .hltv-gm-side.is-win span {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.public-site .hltv-gm-side.is-loss span {
+  color: #7c899f;
+}
+
+.public-site .hltv-gm-side i {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+}
+
+.public-site .hltv-gm-side i img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.public-site .hltv-gm-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font: 700 14px/1 "Chakra Petch", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.public-site .hltv-gm-score b {
+  color: #8c98ad;
+}
+
+.public-site .hltv-gm-score b.is-win {
+  color: #4ade80;
+}
+
+.public-site .hltv-gm-score em {
+  font-style: normal;
+  color: #526074;
+}
+
+.public-site .hltv-gm-arrow {
+  color: #5a677d;
+  font-size: 15px;
+  text-align: right;
+  transition: transform .15s ease, color .15s ease;
+}
+
+.public-site .hltv-gm-row:hover .hltv-gm-arrow {
+  color: var(--accent);
+  transform: translateX(2px);
+}
+
+@media (max-width: 960px) {
+  .public-site .hltv-gm-rounds {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .public-site .hltv-bracket-canvas {
+    padding: 18px 14px;
+  }
+  .public-site .hltv-bracket-tree.cols-2,
+  .public-site .hltv-bracket-tree.cols-3 {
+    min-width: 0;
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .public-site .hltv-br-connector {
+    display: none;
+  }
+  .public-site .hltv-group-body {
+    padding: 14px;
+  }
+  .public-site .hltv-gm-row {
+    grid-template-columns: 52px minmax(0, 1fr);
+    padding: 12px;
+  }
+  .public-site .hltv-gm-arrow {
+    display: none;
+  }
 }

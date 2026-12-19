@@ -782,8 +782,7 @@
 
   function awardMedalMarkup(details, event) {
     if (details?.className === "mvp") {
-      const isMajor = event?.category === "major";
-      return `<img class="hltv-mvp-medal" src="./assets/brands/${isMajor ? "mvp-major-medal.svg" : "mvp-medal.svg"}" alt="${isMajor ? "Medalha MVP Major" : "Medalha MVP"}" />`;
+      return `<img class="hltv-mvp-medal" src="./assets/brands/hltpc-mvp-medal.png" alt="Medalha MVP HLTPC" />`;
     }
     return `<i>${details?.icon || "★"}</i>`;
   }
@@ -1002,14 +1001,38 @@
       .filter((item) => newsMentionsPlayer(item, player))
       .sort((a, b) => b.date.localeCompare(a.date));
 
-    // Faixa de troféus & medalhas no Hero (estilo HLTV)
+    // Faixa de troféus & medalhas no Hero (estilo HLTV: 1 medalha MVP agrupada com contador + 1 chip por troféu)
+    const mvpAwards = awards.filter(({ details }) => details.className === "mvp");
+    const otherAwards = awards.filter(({ details }) => details.className !== "mvp");
+    const mvpEventIds = new Set(mvpAwards.map(({ event }) => event.id));
+
+    const mvpChipHtml = mvpAwards.length ? `
+      <a class="hltv-trophy-chip award-mvp-group" href="${base}/trophies" aria-label="${mvpAwards.length}x MVP HLTPC">
+        <img class="hltv-mvp-medal" src="./assets/brands/hltpc-mvp-medal.png" alt="Medalha MVP HLTPC" />
+        <span class="hltv-mvp-count">${mvpAwards.length}</span>
+        <div class="hltv-trophy-tooltip" role="tooltip">
+          <b>MVP HLTPC em:</b>
+          ${mvpAwards.map(({ event }) => `<span>${escapeHtml(event.name)} ${event.year}</span>`).join("")}
+        </div>
+      </a>` : "";
+
     const trophyIcons = [
+      mvpChipHtml,
       ...wins.map((ev) => {
         const logo = tournamentMeta.get(ev.id)?.logo;
-        return `<a class="hltv-trophy-chip ${ev.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(ev.id)}/overview" title="Campeão · ${escapeHtml(ev.name)} ${ev.year}">${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>${ev.category === "major" ? "♛" : "★"}</i>`}</a>`;
+        const hadMvp = mvpEventIds.has(ev.id);
+        return `<a class="hltv-trophy-chip ${ev.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(ev.id)}/overview" aria-label="Campeão · ${escapeHtml(ev.name)} ${ev.year}">
+          ${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>${ev.category === "major" ? "♛" : "★"}</i>`}
+          ${ev.category === "major" ? `<span class="hltv-trophy-star" title="Major">★</span>` : ""}
+          ${hadMvp ? `<img class="hltv-trophy-mini-mvp" src="./assets/brands/hltpc-mvp-medal.png" alt="" />` : ""}
+          <div class="hltv-trophy-tooltip" role="tooltip">
+            <b>${ev.category === "major" ? "Campeão Major" : "Campeão"}</b>
+            <span>${escapeHtml(ev.name)} ${ev.year}</span>
+          </div>
+        </a>`;
       }),
-      ...awards.map(({ event, details }) => `<a class="hltv-trophy-chip award-${details.className} ${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview" title="${escapeHtml(details.label)}${details.className === "mvp" && event.category === "major" ? " Major" : ""} · ${escapeHtml(event.name)} ${event.year}">${awardMedalMarkup(details, event)}</a>`)
-    ].join("");
+      ...otherAwards.map(({ event, details }) => `<a class="hltv-trophy-chip award-${details.className}" href="#campeonato/${encodeURIComponent(event.id)}/overview" title="${escapeHtml(details.label)} · ${escapeHtml(event.name)} ${event.year}">${awardMedalMarkup(details, event)}</a>`)
+    ].filter(Boolean).join("");
 
     // Abas estilo HLTV
     const tabItems = [
@@ -1131,7 +1154,21 @@
           return `<a class="hltv-trophy-card ${ev.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(ev.id)}/overview"><div class="hltv-trophy-art">${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>${ev.category === "major" ? "♛" : "★"}</i>`}</div><div><span class="lt-badge">${ev.category === "major" ? "MAJOR" : "CAMPEÃO"}</span><b>${escapeHtml(ev.name)}</b><small>${ev.year} · ${escapeHtml(ev.champion)}</small></div></a>`;
         }).join("")}</div>` : `<div class="empty compact"><b>Nenhum troféu coletivo conquistado ainda</b></div>`}
         <div class="section-heading spaced"><div><span>RECONHECIMENTOS INDIVIDUAIS</span><h2>Prêmios & Medalhas (${awards.length})</h2></div></div>
-        ${awards.length ? `<div class="hltv-awards-gallery">${awards.map(({ event, details }) => `<a class="hltv-award-card ${details.className} ${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><span class="hltv-award-emblem">${awardMedalMarkup(details, event)}</span><div><b>${escapeHtml(details.label)}${details.className === "mvp" && event.category === "major" ? " MAJOR" : ""}</b><small>${escapeHtml(event.name)} · ${event.year}</small></div></a>`).join("")}</div>` : `<div class="empty compact"><b>Nenhum prêmio individual registrado ainda</b></div>`}
+        ${awards.length ? `<div class="hltv-awards-gallery">
+          ${mvpAwards.length ? `<article class="hltv-award-card mvp hltv-mvp-summary-card">
+            <span class="hltv-award-emblem mvp-coin">
+              <img class="hltv-mvp-medal" src="./assets/brands/hltpc-mvp-medal.png" alt="Medalha MVP HLTPC" />
+              <em class="hltv-mvp-count">${mvpAwards.length}</em>
+            </span>
+            <div class="hltv-mvp-summary-copy">
+              <b>${mvpAwards.length}× Medalha MVP HLTPC</b>
+              <div class="hltv-mvp-event-list">
+                ${mvpAwards.map(({ event }) => `<a href="#campeonato/${encodeURIComponent(event.id)}/overview">${escapeHtml(event.name)} · ${event.year}${event.category === "major" ? " ★" : ""}</a>`).join("")}
+              </div>
+            </div>
+          </article>` : ""}
+          ${otherAwards.map(({ event, details }) => `<a class="hltv-award-card ${details.className} ${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><span class="hltv-award-emblem">${awardMedalMarkup(details, event)}</span><div><b>${escapeHtml(details.label)}</b><small>${escapeHtml(event.name)} · ${event.year}</small></div></a>`).join("")}
+        </div>` : `<div class="empty compact"><b>Nenhum prêmio individual registrado ainda</b></div>`}
       </section>`;
     } else if (validTab === "stickers") {
       tabBody = `<section class="hltv-tab-section"><div class="section-heading"><div><span>COLEÇÃO OFICIAL DE MAJOR</span><h2>Stickers de ${escapeHtml(player)}</h2></div></div>${stickerGalleryMarkup(playerStickers, player)}</section>`;
@@ -1234,7 +1271,7 @@
     return `<article class="event-match-card clickable-match" data-open-match="${escapeHtml(match.id)}" role="link" tabindex="0"><div class="event-match"><span>${escapeHtml(match.name || match.phase || "Partida")}${match.bestOf ? `<i>MD${match.bestOf}</i>` : ""}</span><div>${teamLink(teamA, Boolean(match.teamA))}<b>${escapeHtml(match.score || "—")}</b>${teamLink(teamB, Boolean(match.teamB))}</div><small>${escapeHtml(match.subtitle || match.date || "Data a definir")}</small></div>${match.demoInfo ? `<details class="demo-analysis"><summary><span>${stats.length ? "◉ Estatísticas disponíveis" : "◌ Extração da demo pendente"}</span><b>${escapeHtml(match.demoInfo.mapName || match.leetifyInfo?.mapName || "Mapa não identificado")} · ${match.demoInfo.rounds || match.leetifyInfo?.rounds || 0} rounds</b></summary>${stats.length ? `<div class="demo-stats"><div class="demo-stats-head"><span>Jogador</span><span>K</span><span>D</span><span>A</span><span>ADR</span><span>HS</span></div>${stats.map((player) => `<div>${playerHistory.has(player.name) ? `<a href="#jogador/${encodeURIComponent(player.name)}">${escapeHtml(player.name)}</a>` : `<strong>${escapeHtml(player.name)}</strong>`}<span>${player.kills}</span><span>${player.deaths}</span><span>${player.assists}</span><span>${player.adr ?? "—"}</span><span>${player.headshots}</span></div>`).join("")}</div>` : `<p>A data da demo foi reconhecida, mas o leitor do navegador não conseguiu extrair os números. Confira o Leetify ou o print do placar, quando disponíveis.</p>`}</details>` : ""}</article>`;
   }
 
-  function groupStandingsMarkup(matches, event) {
+  function groupStandingsRows(matches, event) {
     const blankRow = (team) => ({ team, played: 0, wins: 0, losses: 0, roundsFor: 0, roundsAgainst: 0 });
     const table = new Map((event?.entries || []).map((entry) => [entry.team, blankRow(entry.team)]));
 
@@ -1262,30 +1299,231 @@
       }
     });
 
-    const rows = [...table.values()].map((row) => ({ ...row, roundDiff: row.roundsFor - row.roundsAgainst })).sort((a, b) =>
-      b.wins - a.wins || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor || a.team.localeCompare(b.team, "pt-BR")
-    );
+    return [...table.values()]
+      .map((row) => ({ ...row, roundDiff: row.roundsFor - row.roundsAgainst }))
+      .sort((a, b) => b.wins - a.wins || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor || a.team.localeCompare(b.team, "pt-BR"));
+  }
+
+  function groupStandingsMarkup(matches, event, hasSemifinal = false) {
+    const rows = groupStandingsRows(matches, event);
     if (!rows.length) return "";
-    return `<section class="group-standings"><header><div><span>CLASSIFICAÇÃO</span><h4>Tabela da fase de grupos</h4></div><small>Classificação por campanha · desempate por saldo de rounds</small></header><div class="group-standings-scroll"><div class="group-standings-head"><span>#</span><span>Equipe</span><span title="Jogos / mapas jogados">J</span><span title="Vitórias e derrotas">Campanha</span><span title="Rounds pró">RP</span><span title="Rounds contra">RC</span><span title="Saldo de rounds">SR</span></div>${rows.map((row, index) => `<div class="group-standing-row"><strong>${index + 1}</strong><a href="#time/${encodeURIComponent(row.team)}"><span>${teamBadge(row.team)}</span><b>${escapeHtml(row.team)}</b></a><span>${row.played}</span><strong class="campaign">${row.wins}–${row.losses}</strong><span>${row.roundsFor}</span><span>${row.roundsAgainst}</span><span class="${row.roundDiff > 0 ? "positive" : row.roundDiff < 0 ? "negative" : ""}">${row.roundDiff > 0 ? "+" : ""}${row.roundDiff}</span></div>`).join("")}</div></section>`;
+    const isThreeTeamFormat = rows.length === 3 && hasSemifinal;
+    return `<section class="hltv-standings-card">
+      <header class="hltv-subhead">
+        <div><span>CLASSIFICAÇÃO</span><h4>Tabela da fase de grupos</h4></div>
+        <small>Campanha · desempate por saldo de rounds</small>
+      </header>
+      <div class="hltv-standings-scroll">
+        <div class="hltv-standings-head">
+          <span>#</span><span>Equipe</span><span title="Jogos">J</span><span title="Vitórias e derrotas">V–D</span><span title="Rounds pró e contra">Rounds</span><span title="Saldo de rounds">Saldo</span>
+        </div>
+        ${rows.map((row, index) => {
+          const zone = isThreeTeamFormat ? (index === 0 ? "zone-final" : "zone-semi") : (index < 2 ? "zone-final" : "");
+          const zoneLabel = isThreeTeamFormat ? (index === 0 ? "Final" : "Semifinal") : "";
+          return `<div class="hltv-standing-row ${zone}">
+            <strong class="hltv-standing-pos">${index + 1}</strong>
+            <a class="hltv-standing-team" href="#time/${encodeURIComponent(row.team)}">
+              <i>${teamBadge(row.team)}</i>
+              <b>${escapeHtml(row.team)}</b>
+              ${zoneLabel ? `<em class="hltv-zone-pill ${zone}">${zoneLabel}</em>` : ""}
+            </a>
+            <span class="hltv-standing-num">${row.played}</span>
+            <strong class="hltv-standing-record">${row.wins}–${row.losses}</strong>
+            <span class="hltv-standing-rounds">${row.roundsFor}–${row.roundsAgainst}</span>
+            <strong class="hltv-standing-diff ${row.roundDiff > 0 ? "positive" : row.roundDiff < 0 ? "negative" : ""}">${row.roundDiff > 0 ? "+" : ""}${row.roundDiff}</strong>
+          </div>`;
+        }).join("")}
+      </div>
+      ${isThreeTeamFormat ? `<footer class="hltv-standings-legend"><span><i class="dot-final"></i>1º lugar: vaga direta na Grande Final</span><span><i class="dot-semi"></i>2º e 3º lugar: disputam a Semifinal</span></footer>` : ""}
+    </section>`;
   }
 
   function eventBracketMarkup(matches, event) {
     const groups = matches.filter((match) => match.round === "group");
+    const quarters = matches.filter((match) => match.round === "quarterfinal");
     const semifinals = matches.filter((match) => match.round === "semifinal");
     const finals = matches.filter((match) => match.round === "final");
-    const stageMatch = (match) => {
+
+    const bracketMatchCard = (match, isFinal = false) => {
       const teamA = match.teamA || match.slotA || "A decidir";
       const teamB = match.teamB || match.slotB || "A decidir";
       const scores = String(match.score || "").match(/\d+/g) || [];
-      const teamRow = (team, confirmed, score) => `<div class="stage-team ${match.winner === team ? "winner" : ""}"><span>${confirmed && teams.has(team) ? teamBadge(team) : "?"}</span>${confirmed && teams.has(team) ? `<a class="stage-team-name" href="#time/${encodeURIComponent(team)}">${escapeHtml(team)}</a>` : `<b>${escapeHtml(team)}</b>`}<strong>${score ?? (match.score ? "—" : "")}</strong></div>`;
-      return `<article class="stage-match clickable-match" data-open-match="${escapeHtml(match.id)}" role="link" tabindex="0"><header><time>${escapeHtml(match.subtitle || "Data a definir")}</time><em>MD${match.bestOf || 1}</em></header>${teamRow(teamA, Boolean(match.teamA), scores[0])}${teamRow(teamB, Boolean(match.teamB), scores[1])}<footer><span>${escapeHtml(match.name || "Partida")}</span><small>${match.score ? "Finalizada" : "Aguardando"}</small></footer></article>`;
+      const hasScore = scores.length >= 2;
+      const winner = match.winner || (hasScore ? (Number(scores[0]) > Number(scores[1]) ? teamA : Number(scores[1]) > Number(scores[0]) ? teamB : "") : "");
+      const rowHtml = (team, confirmed, score) => {
+        const isWinner = Boolean(winner && winner === team);
+        const isLoser = Boolean(winner && winner !== team);
+        return `<div class="hltv-br-team ${isWinner ? "is-win" : isLoser ? "is-loss" : ""}">
+          <span class="hltv-br-logo">${confirmed && teams.has(team) ? teamBadge(team) : "?"}</span>
+          ${confirmed && teams.has(team) ? `<span class="hltv-br-name">${escapeHtml(team)}</span>` : `<span class="hltv-br-name is-tbd">${escapeHtml(team)}</span>`}
+          <strong class="hltv-br-score">${score ?? "—"}</strong>
+        </div>`;
+      };
+      const metaLeft = match.subtitle && match.subtitle !== "Data a definir" ? match.subtitle : (isFinal ? "Grande Final" : (match.name || "Confronto"));
+      return `<article class="hltv-br-card ${isFinal ? "is-final" : ""} clickable-match" data-open-match="${escapeHtml(match.id)}" role="link" tabindex="0">
+        <div class="hltv-br-meta"><span>${escapeHtml(metaLeft)}</span><em>MD${match.bestOf || 3}</em></div>
+        ${rowHtml(teamA, Boolean(match.teamA), scores[0])}
+        ${rowHtml(teamB, Boolean(match.teamB), scores[1])}
+      </article>`;
     };
-    const playoffColumns = [];
-    if (semifinals.length) playoffColumns.push(`<section><header><b>Semifinal${semifinals.length > 1 ? "is" : ""}</b><small>${semifinals.length} confronto${semifinals.length > 1 ? "s" : ""}</small></header>${semifinals.map(stageMatch).join("")}</section>`);
-    if (finals.length) playoffColumns.push(`<section><header><b>Grande final</b><small>Decisão do título</small></header>${finals.map(stageMatch).join("")}</section>`);
-    const playoffs = playoffColumns.length ? `<section class="event-stage-block"><header><div><span>CHAVE</span><h3>Playoffs</h3></div><small>Os classificados avançam da esquerda para a direita</small></header><div class="playoff-bracket ${playoffColumns.length === 1 ? "single" : ""}">${playoffColumns.join(`<i class="stage-arrow">→</i>`)}</div></section>` : "";
-    const groupStage = groups.length ? `<section class="event-stage-block"><header><div><span>PRIMEIRA FASE</span><h3>Fase de grupos</h3></div><small>${groups.length} partidas previstas</small></header>${groupStandingsMarkup(groups, event)}<div class="group-match-grid">${groups.map(stageMatch).join("")}</div></section>` : "";
-    return `<div class="event-competition">${playoffs}${groupStage}</div>`;
+
+    // Constrói chave de Playoffs real estilo HLTV com conectores ortogonais
+    let playoffsHtml = "";
+    if (quarters.length || semifinals.length || finals.length) {
+      let bracketInner = "";
+      // Caso especial de 3 times (1º dos grupos avança direto + 1 Semifinal -> 1 Grande Final)
+      if (!quarters.length && semifinals.length === 1 && finals.length === 1) {
+        const semi = semifinals[0];
+        const finalMatch = finals[0];
+        const semiTeams = new Set([semi.teamA, semi.teamB].filter(Boolean));
+        const standings = groups.length ? groupStandingsRows(groups, event) : [];
+        const byeTeam = [finalMatch.teamA, finalMatch.teamB].find((t) => t && !semiTeams.has(t)) || standings[0]?.team || "1º da fase de grupos";
+        const byeConfirmed = Boolean(byeTeam && teams.has(byeTeam));
+        const byeCard = `<article class="hltv-br-card is-bye">
+          <div class="hltv-br-meta"><span>1º na fase de grupos</span><em>Vaga direta</em></div>
+          <div class="hltv-br-team is-win">
+            <span class="hltv-br-logo">${byeConfirmed ? teamBadge(byeTeam) : "1º"}</span>
+            <span class="hltv-br-name">${escapeHtml(byeTeam)}</span>
+            <strong class="hltv-br-bye-tag">BYE</strong>
+          </div>
+          <div class="hltv-br-team is-bye-slot">
+            <span class="hltv-br-name is-tbd">Avança direto à Grande Final</span>
+          </div>
+        </article>`;
+
+        bracketInner = `
+          <div class="hltv-bracket-tree cols-2">
+            <div class="hltv-br-col">
+              <div class="hltv-br-col-head"><b>Semifinal & Seed #1</b></div>
+              <div class="hltv-br-col-body is-pair">
+                <div class="hltv-br-slot is-top">${byeCard}</div>
+                <div class="hltv-br-slot is-bottom">${bracketMatchCard(semi, false)}</div>
+              </div>
+            </div>
+            <div class="hltv-br-connector" aria-hidden="true">
+              <span class="conn-top"></span>
+              <span class="conn-mid"></span>
+              <span class="conn-bot"></span>
+            </div>
+            <div class="hltv-br-col">
+              <div class="hltv-br-col-head"><b>Grande Final</b></div>
+              <div class="hltv-br-col-body is-single">
+                <div class="hltv-br-slot">${bracketMatchCard(finalMatch, true)}</div>
+              </div>
+            </div>
+          </div>`;
+      } else if (!quarters.length && semifinals.length === 2 && finals.length === 1) {
+        bracketInner = `
+          <div class="hltv-bracket-tree cols-2">
+            <div class="hltv-br-col">
+              <div class="hltv-br-col-head"><b>Semifinais</b></div>
+              <div class="hltv-br-col-body is-pair">
+                <div class="hltv-br-slot is-top">${bracketMatchCard(semifinals[0], false)}</div>
+                <div class="hltv-br-slot is-bottom">${bracketMatchCard(semifinals[1], false)}</div>
+              </div>
+            </div>
+            <div class="hltv-br-connector" aria-hidden="true">
+              <span class="conn-top"></span>
+              <span class="conn-mid"></span>
+              <span class="conn-bot"></span>
+            </div>
+            <div class="hltv-br-col">
+              <div class="hltv-br-col-head"><b>Grande Final</b></div>
+              <div class="hltv-br-col-body is-single">
+                <div class="hltv-br-slot">${bracketMatchCard(finals[0], true)}</div>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        const cols = [];
+        if (quarters.length) cols.push({ title: "Quartas de final", items: quarters, isFinal: false });
+        if (semifinals.length) cols.push({ title: semifinals.length > 1 ? "Semifinais" : "Semifinal", items: semifinals, isFinal: false });
+        if (finals.length) cols.push({ title: "Grande Final", items: finals, isFinal: true });
+        bracketInner = `<div class="hltv-bracket-tree cols-${cols.length} ${cols.length === 1 ? "is-only-final" : ""}">${cols.map((col, idx) => `
+          ${idx > 0 ? `<div class="hltv-br-connector is-simple" aria-hidden="true"><span class="conn-mid"></span></div>` : ""}
+          <div class="hltv-br-col">
+            <div class="hltv-br-col-head"><b>${col.title}</b></div>
+            <div class="hltv-br-col-body ${col.items.length === 1 ? "is-single" : "is-pair"}">
+              ${col.items.map((m) => `<div class="hltv-br-slot">${bracketMatchCard(m, col.isFinal)}</div>`).join("")}
+            </div>
+          </div>`).join("")}</div>`;
+      }
+
+      playoffsHtml = `<section class="hltv-stage-panel">
+        <header class="hltv-stage-header">
+          <div><span>CHAVEAMENTO</span><h3>Playoffs</h3></div>
+          <small>Clique em qualquer série para ver estatísticas e replay</small>
+        </header>
+        <div class="hltv-bracket-canvas">${bracketInner}</div>
+      </section>`;
+    }
+
+    // Fase de grupos limpa e organizada (tabela + jogos agrupados por turno)
+    let groupStageHtml = "";
+    if (groups.length) {
+      const renderGroupRow = (match, index) => {
+        const teamA = match.teamA || match.slotA || "A decidir";
+        const teamB = match.teamB || match.slotB || "A decidir";
+        const scores = String(match.score || "").match(/\d+/g) || [];
+        const hasScore = scores.length >= 2;
+        const winner = match.winner || (hasScore ? (Number(scores[0]) > Number(scores[1]) ? teamA : Number(scores[1]) > Number(scores[0]) ? teamB : "") : "");
+        const aWin = Boolean(winner && winner === teamA);
+        const bWin = Boolean(winner && winner === teamB);
+        const mapName = match.demoInfo?.mapName ? mapLabel(match.demoInfo.mapName) : (match.maps?.[0]?.name || "");
+        return `<article class="hltv-gm-row clickable-match" data-open-match="${escapeHtml(match.id)}" role="link" tabindex="0">
+          <div class="hltv-gm-tag">
+            <b>J${index + 1}</b>
+            ${mapName ? `<span>${escapeHtml(mapName)}</span>` : `<span>MD${match.bestOf || 1}</span>`}
+          </div>
+          <div class="hltv-gm-matchup">
+            <div class="hltv-gm-side a ${aWin ? "is-win" : bWin ? "is-loss" : ""}">
+              <span>${escapeHtml(teamA)}</span>
+              <i>${match.teamA && teams.has(teamA) ? teamBadge(teamA) : "?"}</i>
+            </div>
+            <div class="hltv-gm-score">
+              <b class="${aWin ? "is-win" : ""}">${scores[0] ?? "—"}</b>
+              <em>:</em>
+              <b class="${bWin ? "is-win" : ""}">${scores[1] ?? "—"}</b>
+            </div>
+            <div class="hltv-gm-side b ${bWin ? "is-win" : aWin ? "is-loss" : ""}">
+              <i>${match.teamB && teams.has(teamB) ? teamBadge(teamB) : "?"}</i>
+              <span>${escapeHtml(teamB)}</span>
+            </div>
+          </div>
+          <span class="hltv-gm-arrow" aria-hidden="true">→</span>
+        </article>`;
+      };
+
+      const splitRounds = groups.length === 6;
+      const matchesListHtml = splitRounds
+        ? `<div class="hltv-gm-rounds">
+            <div class="hltv-gm-round-col">
+              <header><span>1º TURNO</span><small>Jogos 1–3 · MD1</small></header>
+              <div class="hltv-gm-list">${groups.slice(0, 3).map((m, i) => renderGroupRow(m, i)).join("")}</div>
+            </div>
+            <div class="hltv-gm-round-col">
+              <header><span>2º TURNO</span><small>Jogos 4–6 · MD1</small></header>
+              <div class="hltv-gm-list">${groups.slice(3, 6).map((m, i) => renderGroupRow(m, i + 3)).join("")}</div>
+            </div>
+          </div>`
+        : `<div class="hltv-gm-list is-single-col">${groups.map((m, i) => renderGroupRow(m, i)).join("")}</div>`;
+
+      groupStageHtml = `<section class="hltv-stage-panel">
+        <header class="hltv-stage-header">
+          <div><span>PRIMEIRA FASE</span><h3>Fase de grupos</h3></div>
+          <small>${groups.length} partida${groups.length === 1 ? "" : "s"} MD1</small>
+        </header>
+        <div class="hltv-group-body">
+          ${groupStandingsMarkup(groups, event, semifinals.length > 0)}
+          <div class="hltv-gm-section">
+            <div class="hltv-subhead is-plain"><div><span>CONFRONTOS</span><h4>Partidas da fase de grupos</h4></div><small>Clique para abrir estatísticas da partida</small></div>
+            ${matchesListHtml}
+          </div>
+        </div>
+      </section>`;
+    }
+
+    return `<div class="event-competition">${playoffsHtml}${groupStageHtml}</div>`;
   }
 
   function tournamentMatchSummary(match, label, emptyText) {
