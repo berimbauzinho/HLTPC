@@ -6312,39 +6312,43 @@ body.demo-theater-open {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
+  align-items: stretch;
 }
 
 .public-site .aw-podium-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px 20px;
+  gap: 14px;
+  padding: 18px 20px 18px;
   border-radius: 16px;
   background: #161a24;
   border: 1px solid rgba(255, 255, 255, 0.1);
   text-decoration: none;
+  overflow: hidden;
   transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
 
 .public-site .aw-podium-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
 }
 
 .public-site .aw-podium-card.is-rank-1 {
-  background: linear-gradient(145deg, rgba(239, 180, 73, 0.2), #171b25 55%, #12161f 100%);
-  border-color: rgba(239, 180, 73, 0.58);
+  background: radial-gradient(circle at 50% 24%, rgba(239, 180, 73, 0.24), transparent 62%), linear-gradient(155deg, rgba(239, 180, 73, 0.18), #171b25 54%, #12161f 100%);
+  border-color: rgba(239, 180, 73, 0.62);
+  box-shadow: 0 10px 28px rgba(239, 180, 73, 0.1);
 }
 
 .public-site .aw-podium-card.is-rank-2 {
-  background: linear-gradient(145deg, rgba(203, 213, 225, 0.14), #171b25 55%, #12161f 100%);
-  border-color: rgba(203, 213, 225, 0.38);
+  background: radial-gradient(circle at 50% 24%, rgba(203, 213, 225, 0.16), transparent 62%), linear-gradient(155deg, rgba(203, 213, 225, 0.12), #171b25 54%, #12161f 100%);
+  border-color: rgba(203, 213, 225, 0.4);
 }
 
 .public-site .aw-podium-card.is-rank-3 {
-  background: linear-gradient(145deg, rgba(217, 119, 6, 0.16), #171b25 55%, #12161f 100%);
-  border-color: rgba(217, 119, 6, 0.42);
+  background: radial-gradient(circle at 50% 24%, rgba(217, 119, 6, 0.18), transparent 62%), linear-gradient(155deg, rgba(217, 119, 6, 0.14), #171b25 54%, #12161f 100%);
+  border-color: rgba(217, 119, 6, 0.44);
 }
 
 .public-site .aw-podium-head {
@@ -6355,7 +6359,7 @@ body.demo-theater-open {
 }
 
 .public-site .aw-podium-rank {
-  font: 700 24px/1 "Chakra Petch", sans-serif;
+  font: 700 26px/1 "Chakra Petch", sans-serif;
   color: #f8fafc;
 }
 
@@ -6366,72 +6370,128 @@ body.demo-theater-open {
 .public-site .aw-podium-kicker {
   font: 700 10.5px "Chakra Petch", sans-serif;
   letter-spacing: 0.08em;
-  padding: 4px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.07);
   color: #cbd5e1;
 }
 
 .public-site .aw-podium-card.is-rank-1 .aw-podium-kicker {
-  background: rgba(239, 180, 73, 0.22);
+  background: rgba(239, 180, 73, 0.24);
   color: #fde68a;
 }
 
-.public-site .aw-podium-identity {
+.public-site .aw-podium-showcase {
   display: flex;
+  flex-direction: column;
   align-items: center;
+  text-align: center;
   gap: 12px;
+  padding: 6px 0 2px;
+  flex: 1;
 }
 
 .public-site .aw-podium-avatar {
-  width: 52px;
-  height: 52px;
+  width: 112px;
+  height: 112px;
   border-radius: 50%;
   overflow: hidden;
   background: #232938;
-  border: 2px solid rgba(255, 255, 255, 0.16);
+  border: 3px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
   display: grid;
   place-items: center;
   flex: none;
+  transition: transform .2s ease;
 }
 
-.public-site .aw-podium-card.is-rank-1 .aw-podium-avatar { border-color: rgba(239, 180, 73, 0.72); }
-.public-site .aw-podium-card.is-rank-2 .aw-podium-avatar { border-color: rgba(203, 213, 225, 0.62); }
-.public-site .aw-podium-card.is-rank-3 .aw-podium-avatar { border-color: rgba(217, 119, 6, 0.65); }
+.public-site .aw-podium-card:hover .aw-podium-avatar {
+  transform: scale(1.04);
+}
+
+.public-site .aw-podium-card.is-rank-1 .aw-podium-avatar {
+  width: 122px;
+  height: 122px;
+  border-color: rgba(239, 180, 73, 0.85);
+  box-shadow: 0 0 0 5px rgba(239, 180, 73, 0.14), 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+
+.public-site .aw-podium-card.is-rank-2 .aw-podium-avatar {
+  border-color: rgba(203, 213, 225, 0.72);
+  box-shadow: 0 0 0 4px rgba(203, 213, 225, 0.1), 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.public-site .aw-podium-card.is-rank-3 .aw-podium-avatar {
+  border-color: rgba(217, 119, 6, 0.75);
+  box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.12), 0 10px 24px rgba(0, 0, 0, 0.45);
+}
 
 .public-site .aw-podium-avatar img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center top;
 }
 
 .public-site .aw-podium-avatar b {
-  font: 700 16px "Chakra Petch", sans-serif;
+  font: 700 28px "Chakra Petch", sans-serif;
   color: #f8fafc;
 }
 
-.public-site .aw-podium-identity > div {
+.public-site .aw-podium-meta {
   min-width: 0;
+  width: 100%;
 }
 
-.public-site .aw-podium-identity strong {
+.public-site .aw-podium-meta strong {
   display: block;
-  font: 700 18px/1.15 "Chakra Petch", sans-serif;
+  font: 700 21px/1.15 "Chakra Petch", sans-serif;
   color: #f8fafc;
 }
 
-.public-site .aw-podium-identity strong em {
+.public-site .aw-podium-meta strong em {
   font-style: normal;
   font-weight: 500;
-  font-size: 13px;
+  font-size: 13.5px;
   color: #9ba5b8;
 }
 
-.public-site .aw-podium-identity small {
-  display: block;
-  margin-top: 2px;
-  font-size: 12.5px;
+.public-site .aw-podium-team {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 5px;
+  max-width: 100%;
+  font-size: 13px;
   color: #94a3b8;
+}
+
+.public-site .aw-podium-team i,
+.public-site .aw-top10-team i {
+  width: 16px;
+  height: 16px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  font-style: normal;
+}
+
+.public-site .aw-podium-team i img,
+.public-site .aw-top10-team i img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.public-site .aw-podium-team i .media-image-fallback,
+.public-site .aw-top10-team i .media-image-fallback {
+  font: 700 8px "Chakra Petch", sans-serif;
+  color: #cbd5e1;
+}
+
+.public-site .aw-podium-team span,
+.public-site .aw-top10-team span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6439,26 +6499,27 @@ body.demo-theater-open {
 
 .public-site .aw-podium-tag {
   margin: 0;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 12.5px;
-  line-height: 1.4;
+  line-height: 1.45;
   color: #cbd5e1;
+  text-align: center;
 }
 
-/* Lista Top 4–10 do Ano */
+/* Lista Top 4–10 do Ano (lista única limpa) */
 .public-site .aw-top10-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: 1fr;
+  gap: 8px;
 }
 
 .public-site .aw-top10-item {
   display: grid;
-  grid-template-columns: 38px 36px minmax(110px, 1fr) auto;
+  grid-template-columns: 46px 42px minmax(180px, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 11px 14px;
+  gap: 14px;
+  padding: 12px 18px;
   border-radius: 12px;
   background: #151923;
   border: 1px solid rgba(255, 255, 255, 0.075);
@@ -6473,9 +6534,14 @@ body.demo-theater-open {
 }
 
 .public-site .aw-top10-pos {
-  font: 700 15px "Chakra Petch", sans-serif;
+  font: 700 16px "Chakra Petch", sans-serif;
   color: #94a3b8;
   text-align: center;
+}
+
+.public-site .aw-top10-avatar {
+  width: 42px;
+  height: 42px;
 }
 
 .public-site .aw-top10-copy {
@@ -6484,7 +6550,7 @@ body.demo-theater-open {
 
 .public-site .aw-top10-copy b {
   display: block;
-  font: 700 14.5px Barlow, sans-serif;
+  font: 700 15px Barlow, sans-serif;
   color: #f8fafc;
   white-space: nowrap;
   overflow: hidden;
@@ -6494,25 +6560,26 @@ body.demo-theater-open {
 .public-site .aw-top10-copy b em {
   font-style: normal;
   font-weight: 500;
-  font-size: 12px;
+  font-size: 12.5px;
   color: #8f9bb0;
 }
 
-.public-site .aw-top10-copy small {
-  display: block;
-  font-size: 12px;
+.public-site .aw-top10-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  max-width: 100%;
+  font-size: 12.5px;
   color: #8f9bb0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .public-site .aw-top10-tag {
-  font-size: 11.5px;
-  color: #9ba5b8;
+  font-size: 12.5px;
+  color: #aeb8ca;
   text-align: right;
-  max-width: 220px;
-  line-height: 1.3;
+  white-space: nowrap;
+  line-height: 1.35;
 }
 
 /* Matriz comparativa Top 10 (Quadro Geral 2024–2026) */
@@ -6604,8 +6671,9 @@ body.demo-theater-open {
   .public-site .aw-top10-tag {
     grid-column: 1 / -1;
     text-align: left;
+    white-space: normal;
     max-width: none;
-    padding-left: 46px;
+    padding-left: 48px;
   }
 }
 

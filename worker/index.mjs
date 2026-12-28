@@ -148,26 +148,9 @@ async function handleApi(request, pathname, env) {
     return jsonResponse(404, { error: "Asset 3D ainda não disponível." });
   }
 
-  // Safe non-secret health check
+  // Minimal health check
   if (pathname === "/api/health") {
-    return jsonResponse(200, {
-      ok: true,
-      env: {
-        HLTPC_STORAGE: Boolean(env?.HLTPC_STORAGE),
-        SUPABASE_URL: Boolean(env?.SUPABASE_URL),
-        SUPABASE_SERVICE_ROLE_KEY: Boolean(env?.SUPABASE_SERVICE_ROLE_KEY),
-        HLTPC_OWNER_PASSWORD: Boolean(env?.HLTPC_OWNER_PASSWORD || env?.ADMIN_PASSWORD),
-        HLTPC_SESSION_SECRET: Boolean(env?.HLTPC_SESSION_SECRET || env?.SESSION_SECRET),
-        MAPS_3D: Boolean(env?.MAPS_3D),
-        ASSETS: Boolean(env?.ASSETS)
-      },
-      processEnv: {
-        HLTPC_STORAGE: Boolean(process?.env?.HLTPC_STORAGE),
-        SUPABASE_URL: Boolean(process?.env?.SUPABASE_URL),
-        SUPABASE_SERVICE_ROLE_KEY: Boolean(process?.env?.SUPABASE_SERVICE_ROLE_KEY),
-        HLTPC_OWNER_PASSWORD: Boolean(process?.env?.HLTPC_OWNER_PASSWORD || process?.env?.ADMIN_PASSWORD)
-      }
-    });
+    return jsonResponse(200, { ok: true });
   }
 
   // Public APIs
