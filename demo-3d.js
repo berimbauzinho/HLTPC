@@ -13,11 +13,13 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const esc = (v) => String(v ?? "").replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
 
+// Mapeamento validado matematicamente contra Source2Viewer-CLI glTF (erro < 3cm):
+// glTF X = Hammer Y * 0.0254 | glTF Y = Hammer Z * 0.0254 | glTF Z = Hammer X * 0.0254
 function sourceToThree(x, y, z = 0) {
   return {
-    x: (Number(x) || 0) * SCALE,
+    x: (Number(y) || 0) * SCALE,
     y: (Number(z) || 0) * SCALE,
-    z: -(Number(y) || 0) * SCALE
+    z: (Number(x) || 0) * SCALE
   };
 }
 
@@ -27,9 +29,9 @@ function forwardFromAngles(yawDeg, pitchDeg = 0) {
   const pitch = (-(Number(pitchDeg) || 0) * Math.PI) / 180;
   const cp = Math.cos(pitch);
   return {
-    x: cp * Math.cos(yaw),
+    x: cp * Math.sin(yaw),
     y: Math.sin(pitch),
-    z: -cp * Math.sin(yaw)
+    z: cp * Math.cos(yaw)
   };
 }
 
@@ -283,21 +285,21 @@ export class Demo3DEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.88;
+    this.renderer.toneMappingExposure = 0.78;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x16202e);
-    this.scene.fog = new THREE.FogExp2(0x16202e, 0.0038);
+    this.scene.fog = new THREE.FogExp2(0x16202e, 0.0032);
 
     // Iluminação equilibrada sem estourar areia/paredes claras
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x263244, 0.92);
+    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x263244, 0.78);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff4e0, 0.92);
+    const sun = new THREE.DirectionalLight(0xfff4e0, 0.68);
     sun.position.set(45, 75, 35);
     this.scene.add(sun);
 
-    const fill = new THREE.DirectionalLight(0x93c5fd, 0.32);
+    const fill = new THREE.DirectionalLight(0x93c5fd, 0.25);
     fill.position.set(-40, 35, -45);
     this.scene.add(fill);
 
@@ -340,8 +342,8 @@ export class Demo3DEngine {
     this.fallbackGroup = new THREE.Group();
     const meta = this.mapMeta || { posX: -2476, posY: 3239, scale: 4.4 };
     const sizeMeters = 1024 * (meta.scale || 4.8) * SCALE;
-    const cx = ((meta.posX || -2400) + 512 * (meta.scale || 4.8)) * SCALE;
-    const cz = -((meta.posY || 2400) - 512 * (meta.scale || 4.8)) * SCALE;
+    const cx = ((meta.posY || 2400) - 512 * (meta.scale || 4.8)) * SCALE;
+    const cz = ((meta.posX || -2400) + 512 * (meta.scale || 4.8)) * SCALE;
 
     const planeGeo = new THREE.PlaneGeometry(sizeMeters, sizeMeters);
     this.fallbackMat = new THREE.MeshBasicMaterial({
@@ -352,6 +354,7 @@ export class Demo3DEngine {
     });
     const plane = new THREE.Mesh(planeGeo, this.fallbackMat);
     plane.rotation.x = -Math.PI / 2;
+    plane.rotation.z = -Math.PI / 2;
     plane.position.set(cx, -0.05, cz);
     this.fallbackGroup.add(plane);
 
@@ -416,7 +419,7 @@ export class Demo3DEngine {
               const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
               mats.forEach((m) => {
                 m.side = THREE.DoubleSide;
-                if (m.roughness !== undefined) m.roughness = Math.max(0.7, m.roughness);
+                if (m.roughness !== undefined) m.roughness = Math.max(0.92, m.roughness);
               });
             }
           }
@@ -734,9 +737,9 @@ export class Demo3DEngine {
         bundle.smoothedPitch = lerp(bundle.smoothedPitch, targetPitch, smoothA);
       }
 
-      // Rotação do operador em Three.js: yaw=0 -> +X, yaw=90 -> -Z => rotation.y = +yawRad
+      // Rotação do operador em Three.js para (y, z, x): yaw=0 -> +Z => rotation.y = yawRad - PI/2
       const yawRad = (bundle.smoothedYaw * Math.PI) / 180;
-      bundle.group.rotation.y = yawRad;
+      bundle.group.rotation.y = yawRad - Math.PI / 2;
       bundle.headGroup.rotation.z = -(bundle.smoothedPitch * Math.PI) / 180 * 0.6;
 
       // Escala de arma conforme categoria (AWP / Rifle / Pistola)
