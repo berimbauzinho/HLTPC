@@ -464,7 +464,7 @@
         .map((player) => {
           const res = resenhaTitleCount(player);
           const mvpRes = resenhaMvpCount(player);
-          return { player, primary: res, secondary: mvpRes, sub: mvpRes ? `${mvpRes}× MVP Resenha` : "Pré-temporada", value: `${res} resenha`, tone: "resenha" };
+          return { player, primary: res, secondary: mvpRes, sub: mvpRes ? `${mvpRes}× MVP Resenha` : "Campeonato Resenha", value: `${res} resenha`, tone: "resenha" };
         })
         .filter((r) => r.primary > 0 || r.secondary > 0)
         .sort((a, b) => b.primary - a.primary || b.secondary - a.secondary || a.player.localeCompare(b.player, "pt-BR"))
@@ -1153,7 +1153,7 @@
           ${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>✦</i>`}
           <span class="hltv-trophy-resenha-tag" title="Campeonato Resenha">R</span>
           <div class="hltv-trophy-tooltip" role="tooltip">
-            <b>Campeão Resenha (Pré-temporada)</b>
+            <b>Campeão Resenha</b>
             <span>${escapeHtml(ev.name)} ${ev.year}</span>
           </div>
         </a>`;
@@ -1281,7 +1281,7 @@
           return `<a class="hltv-trophy-card ${ev.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(ev.id)}/overview"><div class="hltv-trophy-art">${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>${ev.category === "major" ? "♛" : "★"}</i>`}</div><div><span class="lt-badge">${ev.category === "major" ? "MAJOR" : "OFICIAL"}</span><b>${escapeHtml(ev.name)}</b><small>${ev.year} · ${escapeHtml(ev.champion)}</small></div></a>`;
         }).join("")}</div>` : `<div class="empty compact"><b>Nenhum troféu oficial conquistado ainda</b></div>`}
         ${resenhaWins.length ? `
-          <div class="section-heading spaced"><div><span>PRÉ-TEMPORADA · NÃO CONTA COMO TÍTULO OFICIAL</span><h2>Torneios Resenha (${resenhaWins.length})</h2></div></div>
+          <div class="section-heading spaced"><div><span>RESENHA · NÃO CONTA COMO TÍTULO OFICIAL</span><h2>Torneios Resenha (${resenhaWins.length})</h2></div></div>
           <div class="hltv-trophy-gallery">${resenhaWins.map((ev) => {
             const logo = tournamentMeta.get(ev.id)?.logo;
             return `<a class="hltv-trophy-card resenha" href="#campeonato/${encodeURIComponent(ev.id)}/overview"><div class="hltv-trophy-art">${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>✦</i>`}</div><div><span class="lt-badge is-resenha">RESENHA</span><b>${escapeHtml(ev.name)}</b><small>${ev.year} · ${escapeHtml(ev.champion)}</small></div></a>`;
@@ -2194,7 +2194,7 @@
       .map((p) => ({ player: p, hit: playerAwardsList(p).find((a) => a.event.id === event.id && ["mvp", "mvp_resenha"].includes(a.award.type)) }))
       .find((x) => x.hit);
     const resenhaBanner = isResenhaEvent(event)
-      ? `<div class="event-resenha-banner"><strong>TORNEIO RESENHA · PRÉ-TEMPORADA</strong><span>As estatísticas individuais contam no perfil dos jogadores; título e MVP ficam no ranking separado de Resenha.</span></div>`
+      ? `<div class="event-resenha-banner"><strong>TORNEIO RESENHA</strong><span>As estatísticas individuais contam no perfil dos jogadores; título e MVP ficam no ranking separado de Resenha.</span></div>`
       : "";
     const eventMvpPill = eventMvpEntry
       ? `<a class="event-mvp-pill ${eventMvpEntry.hit.details.className}" href="#jogador/${encodeURIComponent(eventMvpEntry.player)}/trophies"><span class="event-mvp-medal">${awardMedalMarkup(eventMvpEntry.hit.details, event)}</span><span><small>${escapeHtml(eventMvpEntry.hit.details.label.toUpperCase())}</small><strong>${escapeHtml(eventMvpEntry.player)}</strong></span></a>`
@@ -2250,7 +2250,7 @@
       }).sort((a, b) => b.wins.length - a.wins.length || b.majors.length - a.majors.length || b.offMvp - a.offMvp || b.part - a.part || a.player.localeCompare(b.player, "pt-BR"));
 
       body = `
-        <div class="rk-banner"><strong>Critério oficial:</strong><span>Contabiliza exclusivamente <b>Majors</b> e <b>Campeonatos Oficiais</b>. Torneios Resenha (pré-temporada) ficam na aba <b>Resenha</b>.</span></div>
+        <div class="rk-banner"><strong>Critério oficial:</strong><span>Contabiliza exclusivamente <b>Majors</b> e <b>Campeonatos Oficiais</b>. Torneios Resenha ficam na aba <b>Resenha</b>.</span></div>
         <div class="rk-table-wrap"><div class="rk-table rk-cols-titles">
           <header><span>#</span><span>Jogador</span><span>Último time</span><span>Troféus</span><span>Majors</span><span>Oficiais</span></header>
           ${rows.map((r, i) => `
@@ -2296,7 +2296,7 @@
         .sort((a, b) => b.wins.length - a.wins.length || b.mvpRes - a.mvpRes || b.part - a.part || a.player.localeCompare(b.player, "pt-BR"));
 
       body = `
-        <div class="rk-banner is-resenha"><strong>Ranking Resenha (Pré-Temporada):</strong><span>Títulos e MVPs de campeonatos resenha, separados dos títulos oficiais. As estatísticas individuais seguem contando normalmente.</span></div>
+        <div class="rk-banner is-resenha"><strong>Ranking Resenha:</strong><span>Títulos e MVPs de campeonatos resenha, separados dos títulos oficiais. As estatísticas individuais seguem contando normalmente.</span></div>
         ${rows.length ? `<div class="rk-table-wrap"><div class="rk-table rk-cols-titles">
           <header><span>#</span><span>Jogador</span><span>Último time</span><span>Taças Resenha</span><span>MVP Resenha</span><span>Títulos</span></header>
           ${rows.map((r, i) => `
@@ -2333,7 +2333,7 @@
               </a>`).join("")}</div>` : `<div class="empty compact"><b>Sem MVPs oficiais registrados</b></div>`}
           </section>
           <section class="rk-mvp-panel">
-            <div class="section-heading"><div><span>PREMIAÇÃO PRÉ-TEMPORADA</span><h2>MVPs Resenha (${totalResenhaMvps})</h2></div></div>
+            <div class="section-heading"><div><span>PREMIAÇÃO RESENHA</span><h2>MVPs Resenha (${totalResenhaMvps})</h2></div></div>
             ${resRows.length ? `<div class="rk-mvp-cards">${resRows.map((r, i) => `
               <a class="rk-mvp-card is-resenha" href="#jogador/${encodeURIComponent(r.player)}/trophies">
                 <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
@@ -2410,7 +2410,7 @@
       <div class="rk-kpi-strip">
         <article><small>TÍTULOS OFICIAIS</small><b>${finishedOfficialCount}</b><span>edições concluídas</span></article>
         <article class="is-gold"><small>MAJORS</small><b>${finishedMajorsCount}</b><span>títulos máximos</span></article>
-        <article class="is-resenha"><small>TORNEIOS RESENHA</small><b>${finishedResenhaCount}</b><span>pré-temporada</span></article>
+        <article class="is-resenha"><small>TORNEIOS RESENHA</small><b>${finishedResenhaCount}</b><span>edições resenha</span></article>
         <article><small>MEDALHAS MVP</small><b>${totalOfficialMvps}${totalResenhaMvps ? ` <em>+${totalResenhaMvps}R</em>` : ""}</b><span>oficiais · resenha</span></article>
       </div>
       <nav class="lt-nav-tabs rk-tabs" aria-label="Categorias de ranking">
