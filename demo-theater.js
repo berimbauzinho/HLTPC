@@ -491,7 +491,7 @@
 
   async function load3DModule() {
     if (!engine3DModulePromise) {
-      engine3DModulePromise = import("./demo-3d.js?v=6").catch((err) => {
+      engine3DModulePromise = import("./demo-3d.js?v=7").catch((err) => {
         engine3DModulePromise = null;
         throw err;
       });
@@ -1561,7 +1561,9 @@
         ? Math.max(round.durationSec || 1, round.frames[round.frames.length - 1].elapsedSec)
         : Math.max(1, round.durationSec || 1);
 
-      if (playing && !scrubbing) {
+      const waitingFor3DMap = viewMode !== "2d" && (!engine3D || (!engine3D.mapLoaded && !engine3D.mapFailed));
+
+      if (playing && !scrubbing && !waitingFor3DMap) {
         playSec += dt * speed;
         // Modo Pular entre Kills [L]: se a próxima kill está a mais de 4s de distância e nenhuma aconteceu nos últimos 2.5s, salta direto!
         if (skipBetweenKills) {

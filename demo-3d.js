@@ -1112,6 +1112,19 @@ export class Demo3DEngine {
             return;
           }
           if (obj.isMesh) {
+            // Oculta meshes auxiliares do Source 2 que exportam sem shader (feixes de poeira/luz laranjas no escuro da D2, barreiras retake vermelhas da Nuke, glows aditivos)
+            const nLow = String(obj.name || obj.parent?.name || "").toLowerCase();
+            if (
+              /(?:^|_)dust_00[12]b?(?:\.|$|_)/.test(nLow) ||
+              nLow.includes("retake_asite") ||
+              nLow.includes("retake_bsite") ||
+              nLow.includes("window_additive") ||
+              nLow.includes("glow_off") ||
+              /unnamed_\d+.*merged_hammer_mesh/.test(nLow)
+            ) {
+              obj.visible = false;
+              return;
+            }
             if (obj.geometry) {
               obj.geometry.computeBoundingBox();
               obj.geometry.computeBoundingSphere();
@@ -1122,6 +1135,12 @@ export class Demo3DEngine {
               const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
               mats.forEach((m) => {
                 if (m.transparent && !m.map && (m.opacity === undefined || m.opacity >= 0.98)) {
+                  // Se for um BLEND sem textura com cor laranja/avermelhada (feixe de luz/helper sem nome), oculta em vez de virar parede sólida!
+                  const c = m.color;
+                  if (c && c.r > 0.32 && c.r > c.b * 2.2) {
+                    obj.visible = false;
+                    return;
+                  }
                   m.transparent = false;
                   m.depthWrite = true;
                 }
@@ -1172,6 +1191,7 @@ export class Demo3DEngine {
     }
 
     if (!this.disposed) {
+      this.mapFailed = true;
       this._setStatus("Arena tática 3D ativa", true);
       setTimeout(() => this._setStatus("", false), 2200);
     }
