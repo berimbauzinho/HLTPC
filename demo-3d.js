@@ -214,7 +214,9 @@ function getSharedFxAssets() {
     deathTTex: makeDeathTex("rgba(250, 204, 21, 0.9)", "rgba(245, 158, 11, 0.35)"),
     unitCylinder: new THREE.CylinderGeometry(1, 1, 1, 8, 1, true),
     unitPlane: new THREE.PlaneGeometry(1, 1),
-    unitSphere: new THREE.SphereGeometry(1, 14, 10)
+    unitSphere: new THREE.SphereGeometry(1, 14, 10),
+    unitIco: new THREE.IcosahedronGeometry(1, 2),
+    unitRing: new THREE.RingGeometry(0.74, 1.0, 28)
   };
   return SHARED_FX;
 }
@@ -237,7 +239,7 @@ function createSkyDome(topHex, horizonHex) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false, fog: false });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(260, 20, 14), mat);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(480, 20, 14), mat);
   dome.renderOrder = -10;
   return dome;
 }
@@ -938,8 +940,8 @@ export class Demo3DEngine {
     fill.position.set(-atmo.sunPos[0] * 0.8, 42, -atmo.sunPos[2] * 0.8);
     this.scene.add(fill);
 
-    this.mainCamera = new THREE.PerspectiveCamera(76, 16 / 9, 0.12, 360);
-    this.slotCameras = [0, 1, 2, 3].map(() => new THREE.PerspectiveCamera(76, 16 / 9, 0.12, 320));
+    this.mainCamera = new THREE.PerspectiveCamera(76, 16 / 9, 0.08, 650);
+    this.slotCameras = [0, 1, 2, 3].map(() => new THREE.PerspectiveCamera(76, 16 / 9, 0.08, 520));
 
     // Cena dedicada do Viewmodel 1ª Pessoa (Source 2 style: FOV próprio + zero wall-clipping!)
     this.vmScene = new THREE.Scene();
@@ -1110,7 +1112,12 @@ export class Demo3DEngine {
             return;
           }
           if (obj.isMesh) {
-            obj.frustumCulled = true;
+            if (obj.geometry) {
+              obj.geometry.computeBoundingBox();
+              obj.geometry.computeBoundingSphere();
+            }
+            // Evita meshes quantizados/meshopt sumindo ao girar a câmera
+            obj.frustumCulled = false;
             if (obj.material) {
               const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
               mats.forEach((m) => {
@@ -1119,27 +1126,34 @@ export class Demo3DEngine {
                   m.depthWrite = true;
                 }
                 if (m.alphaTest > 0) {
+                  m.alphaTest = Math.min(m.alphaTest, 0.42);
+                  m.transparent = false;
                   m.depthWrite = true;
                   m.side = THREE.DoubleSide;
+                } else if (m.transparent) {
+                  // BLEND (vidros, água, decals): depthWrite=false impede que abram "buracos invisíveis" nas paredes atrás
+                  m.depthWrite = false;
+                  m.side = THREE.DoubleSide;
                 } else {
+                  m.depthWrite = true;
                   m.side = THREE.DoubleSide;
                 }
                 if (m.emissive && (m.emissive.r > 0 || m.emissive.g > 0 || m.emissive.b > 0)) {
-                  m.emissiveIntensity = Math.min(m.emissiveIntensity ?? 1, 0.28);
+                  m.emissiveIntensity = Math.min(m.emissiveIntensity ?? 1, 0.25);
                 }
-                if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.78);
-                if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.18);
-                if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.28;
+                if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.80);
+                if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.16);
+                if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.25;
                 if (m.map) {
                   m.map.anisotropy = maxAniso;
                   m.map.colorSpace = THREE.SRGBColorSpace;
                 } else if (m.color) {
                   const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
-                  if (lum > 0.88) {
+                  if (lum > 0.85 || lum < 0.04) {
                     const fallbackTint = this.mapName.includes("dust") || this.mapName.includes("mirage") || this.mapName.includes("anubis")
                       ? 0xc4b092
                       : this.mapName.includes("ancient")
-                        ? 0x808c78
+                        ? 0x7a8772
                         : 0x9aa3ae;
                     m.color.setHex(fallbackTint);
                   }
@@ -1209,26 +1223,27 @@ export class Demo3DEngine {
     if (!hits) {
       const originY = Math.max(this.mapBounds.max.y + 4, 30);
       this.raycaster.set(new THREE.Vector3(gx, originY, gz), this.downDir);
-      this.raycaster.far = 180;
+      this.raycaster.far = 220;
       const intersects = this.raycaster.intersectObjects(this.floorMeshes, false);
       const raw = [];
       for (const it of intersects) {
-        if (it.face && it.face.normal && Math.abs(it.face.normal.y) < 0.55) continue;
+        if (it.face && it.face.normal && Math.abs(it.face.normal.y) < 0.62) continue;
         if (it.point.y < this.mapBounds.min.y + 0.2 && intersects.length > 1) continue;
         raw.push(it.point.y);
       }
       raw.sort((a, b) => a - b);
       hits = [];
       for (const y of raw) {
-        if (!hits.length || Math.abs(y - hits[hits.length - 1]) > 0.45) hits.push(y);
+        if (!hits.length || Math.abs(y - hits[hits.length - 1]) > 0.5) hits.push(y);
       }
       this.floorCache.set(key, hits);
     }
     if (!hits.length) return Number.isFinite(prevY) ? prevY : fallbackY;
     if (!Number.isFinite(prevY)) {
-      const playableCeiling = this.mapBounds.min.y + (this.mapBounds.max.y - this.mapBounds.min.y) * 0.62;
-      const underCeiling = hits.filter((y) => y <= playableCeiling);
-      return underCeiling.length ? underCeiling[underCeiling.length - 1] : hits[0];
+      // Escolhe o piso jogável inferior (evita prender câmera no telhado de túneis/palácio)
+      const playableLow = this.mapBounds.min.y + (this.mapBounds.max.y - this.mapBounds.min.y) * 0.45;
+      const groundCandidates = hits.filter((y) => y <= playableLow);
+      return groundCandidates.length ? groundCandidates[0] : hits[0];
     }
     let best = hits[0];
     let bestDist = Infinity;
@@ -1236,6 +1251,8 @@ export class Demo3DEngine {
       const d = Math.abs(hy - prevY);
       if (d < bestDist) { bestDist = d; best = hy; }
     }
+    // Evita teleporte súbito para telhados quando o jogador entra sob cobertura (degrau máx 2.6m)
+    if (bestDist > 2.6) return prevY;
     return best;
   }
 
@@ -1642,6 +1659,37 @@ export class Demo3DEngine {
     }
   }
 
+  _nearestPlayerFloorY(gx, gz) {
+    let bestY = null;
+    let bestD = Infinity;
+    for (const bundle of this.playerPool.values()) {
+      if (!bundle.worldPos || !bundle.playerData?.alive) continue;
+      const d = Math.hypot(bundle.worldPos.x - gx, bundle.worldPos.z - gz);
+      if (d < bestD) { bestD = d; bestY = bundle.worldPos.y; }
+    }
+    return bestD < 28 ? bestY : null;
+  }
+
+  _findPlayerPosAtTick(round, playerName, targetTick, hasZ) {
+    const frames = round?.frames || [];
+    if (!frames.length || !playerName) return null;
+    let closest = frames[0];
+    let bestDt = Math.abs((frames[0].tick || 0) - targetTick);
+    for (let i = 1; i < frames.length; i += 1) {
+      const dt = Math.abs((frames[i].tick || 0) - targetTick);
+      if (dt < bestDt) { bestDt = dt; closest = frames[i]; }
+      else if ((frames[i].tick || 0) > targetTick) break;
+    }
+    const p = (closest.players || []).find((pl) => pl.name === playerName);
+    if (!p) return null;
+    const pos = sourceToThree(p.x, p.y, hasZ ? p.z : 0);
+    if (!hasZ) {
+      const refY = this._nearestPlayerFloorY(pos.x, pos.z);
+      pos.y = this._resolveFloorY(pos.x, pos.z, refY);
+    }
+    return pos;
+  }
+
   _syncUtilitiesAndEvents(round, state, hasZ) {
     const fx = getSharedFxAssets();
     this._clearEphemeralGroup(this.utilGroup);
@@ -1657,118 +1705,128 @@ export class Demo3DEngine {
     for (const ev of events) {
       if (["smoke", "fire", "he", "flash"].includes(ev.type)) {
         if (!ev.x && !ev.y) continue;
-        const dur = ev.durationSec || (ev.type === "smoke" ? 18 : ev.type === "fire" ? 7 : 1.4);
+        const dur = ev.durationSec || (ev.type === "smoke" ? 18 : ev.type === "fire" ? 7 : 0.75);
         const age = (state.tick - ev.tick) / TICK_RATE;
         if (age < 0 || age > dur) continue;
 
         const pt = sourceToThree(ev.x, ev.y, hasZ && ev.z ? ev.z : 0);
-        if (!hasZ || !ev.z) pt.y = this._resolveFloorY(pt.x, pt.z, 0);
+        if (!hasZ || !ev.z) {
+          pt.y = this._resolveFloorY(pt.x, pt.z, this._nearestPlayerFloorY(pt.x, pt.z));
+        }
 
         if (ev.type === "smoke") {
-          // Smoke volumétrica CS2 com 9 puffs suaves em nuvem (expansão + dissipação orgânica)
+          // Smoke 3D estilizada limpa (cluster de volumes matte suaves, sem cartas girando!)
           const remain = clamp(1 - age / dur, 0, 1);
-          const bloom = clamp(age / 0.75, 0, 1);
+          const bloom = clamp(age / 0.65, 0, 1);
           const easeBloom = 1 - Math.pow(1 - bloom, 3);
-          const fade = remain < 0.16 ? remain / 0.16 : 1;
-          const tint = ev.side === "CT" ? 0xcfdff0 : ev.side === "T" ? 0xe5dfd2 : 0xdbe5ef;
+          const fade = remain < 0.14 ? remain / 0.14 : 1;
+          const tint = ev.side === "CT" ? 0xcad9e8 : ev.side === "T" ? 0xdfd8cc : 0xd6dfe8;
 
-          for (let i = 0; i < SMOKE_PUFF_OFFSETS.length; i += 1) {
-            const pf = SMOKE_PUFF_OFFSETS[i];
-            const drift = Math.sin(nowMs * 0.0008 + pf.p) * 0.18;
-            const mat = new THREE.SpriteMaterial({
-              map: fx.smokeTex,
+          const puffs = SMOKE_PUFF_OFFSETS.slice(0, 7);
+          for (let i = 0; i < puffs.length; i += 1) {
+            const pf = puffs[i];
+            const breathe = 1 + Math.sin(nowMs * 0.0012 + pf.p) * 0.03;
+            const mat = new THREE.MeshLambertMaterial({
               color: tint,
               transparent: true,
-              opacity: clamp((0.68 - (i % 3) * 0.08) * fade * (0.4 + 0.6 * easeBloom), 0, 0.78),
+              opacity: clamp(0.84 * fade * (0.45 + 0.55 * easeBloom), 0, 0.86),
               depthWrite: false
             });
-            const sp = new THREE.Sprite(mat);
-            const scale = 3.65 * pf.s * (0.45 + 0.55 * easeBloom);
-            sp.position.set(
-              pt.x + pf.x * easeBloom + drift,
-              pt.y + pf.y * easeBloom + Math.cos(nowMs * 0.0007 + pf.p) * 0.12,
-              pt.z + pf.z * easeBloom - drift * 0.7
+            const puff = new THREE.Mesh(fx.unitIco, mat);
+            const r = 1.68 * pf.s * (0.35 + 0.65 * easeBloom) * breathe;
+            puff.position.set(
+              pt.x + pf.x * 0.85 * easeBloom,
+              pt.y + pf.y * 0.85 * easeBloom,
+              pt.z + pf.z * 0.85 * easeBloom
             );
-            sp.scale.set(scale, scale, 1);
-            sp.renderOrder = 6;
-            this.utilGroup.add(sp);
+            puff.scale.set(r * 1.08, r * 0.86, r * 1.08);
+            puff.renderOrder = 6;
+            this.utilGroup.add(puff);
           }
         } else if (ev.type === "fire") {
-          // Molotov: tapete de brasas no chão + 7 labaredas aditivas dançantes
+          // Molotov limpa no chão: tapete de brasas + núcleo quente compacto (sem sprites gigantes)
           const remain = clamp(1 - age / dur, 0, 1);
           const fade = remain < 0.15 ? remain / 0.15 : 1;
           const emberMat = new THREE.MeshBasicMaterial({
             map: fx.emberTex,
             transparent: true,
-            opacity: 0.85 * fade,
+            opacity: 0.86 * fade,
             depthWrite: false,
             blending: THREE.AdditiveBlending
           });
           const ember = new THREE.Mesh(fx.unitPlane, emberMat);
           ember.rotation.x = -Math.PI / 2;
           ember.position.set(pt.x, pt.y + 0.06, pt.z);
-          ember.scale.set(5.4, 5.4, 1);
+          ember.scale.set(4.8, 4.8, 1);
           this.utilGroup.add(ember);
 
-          for (const fl of FLAME_OFFSETS) {
-            const flicker = 0.82 + Math.sin(nowMs * 0.018 + fl.phase) * 0.22;
+          const lowFlames = FLAME_OFFSETS.slice(0, 4);
+          for (const fl of lowFlames) {
+            const flicker = 0.85 + Math.sin(nowMs * 0.016 + fl.phase) * 0.16;
             const fMat = new THREE.SpriteMaterial({
               map: fx.flameTex,
               transparent: true,
-              opacity: 0.78 * fade,
+              opacity: 0.65 * fade,
               depthWrite: false,
               blending: THREE.AdditiveBlending
             });
             const sp = new THREE.Sprite(fMat);
-            const h = 1.65 * fl.s * flicker;
-            sp.position.set(pt.x + fl.x, pt.y + h * 0.44, pt.z + fl.z);
-            sp.scale.set(1.35 * fl.s, h, 1);
+            const h = 0.72 * fl.s * flicker;
+            sp.position.set(pt.x + fl.x * 0.75, pt.y + h * 0.42, pt.z + fl.z * 0.75);
+            sp.scale.set(0.85 * fl.s, h, 1);
             sp.renderOrder = 8;
             this.utilGroup.add(sp);
           }
         } else if (ev.type === "flash") {
-          const prog = clamp(age / Math.min(dur, 1.1), 0, 1);
-          const starMat = new THREE.SpriteMaterial({
-            map: fx.flashTex,
-            color: 0xffffff,
-            transparent: true,
-            opacity: (1 - prog) * 0.95,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending
-          });
-          const star = new THREE.Sprite(starMat);
-          const sz = 2.2 + prog * 5.2;
-          star.position.set(pt.x, pt.y + 1.4, pt.z);
-          star.scale.set(sz, sz, 1);
-          star.renderOrder = 12;
-          this.utilGroup.add(star);
-        } else {
-          // HE Grenade: explosão luminosa + onda de choque expansiva
-          const prog = clamp(age / Math.min(dur, 1.2), 0, 1);
-          const waveMat = new THREE.MeshBasicMaterial({
-            color: 0xf97316,
-            transparent: true,
-            opacity: (1 - prog) * 0.42,
-            wireframe: true,
-            depthWrite: false
-          });
-          const wave = new THREE.Mesh(fx.unitSphere, waveMat);
-          wave.position.set(pt.x, pt.y + 0.9, pt.z);
-          wave.scale.setScalar(0.7 + prog * 4.2);
-          this.utilGroup.add(wave);
-
-          if (prog < 0.55) {
-            const burst = new THREE.Sprite(new THREE.SpriteMaterial({
+          // Flash limpa e rápida (0.55s)
+          const prog = clamp(age / 0.55, 0, 1);
+          if (prog < 1) {
+            const starMat = new THREE.SpriteMaterial({
               map: fx.flashTex,
-              color: 0xfb923c,
+              color: 0xffffff,
               transparent: true,
-              opacity: (1 - prog / 0.55) * 0.9,
+              opacity: (1 - prog) * 0.82,
               depthWrite: false,
               blending: THREE.AdditiveBlending
-            }));
-            burst.position.set(pt.x, pt.y + 1.0, pt.z);
-            burst.scale.setScalar(2.6 + prog * 4.4);
-            this.utilGroup.add(burst);
+            });
+            const star = new THREE.Sprite(starMat);
+            const sz = 0.9 + prog * 2.2;
+            star.position.set(pt.x, pt.y + 1.35, pt.z);
+            star.scale.set(sz, sz, 1);
+            star.renderOrder = 10;
+            this.utilGroup.add(star);
+          }
+        } else {
+          // HE Grenade: anel de impacto limpo no piso + flash curto (0.55s, sem bola wireframe!)
+          const prog = clamp(age / 0.55, 0, 1);
+          if (prog < 1) {
+            const ringMat = new THREE.MeshBasicMaterial({
+              color: 0xf97316,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: (1 - prog) * 0.78,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            });
+            const ring = new THREE.Mesh(fx.unitRing, ringMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(pt.x, pt.y + 0.12, pt.z);
+            ring.scale.setScalar(0.5 + prog * 3.8);
+            this.utilGroup.add(ring);
+
+            if (prog < 0.45) {
+              const burst = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: fx.flashTex,
+                color: 0xfb923c,
+                transparent: true,
+                opacity: (1 - prog / 0.45) * 0.85,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+              }));
+              burst.position.set(pt.x, pt.y + 0.85, pt.z);
+              burst.scale.setScalar(1.4 + prog * 2.6);
+              this.utilGroup.add(burst);
+            }
           }
         }
       } else if (ev.type === "kill") {
@@ -1776,64 +1834,65 @@ export class Demo3DEngine {
         if (age < 0 || (!ev.x && !ev.y)) continue;
 
         const vPos = sourceToThree(ev.x, ev.y, hasZ && ev.z ? ev.z : 0);
-        if (!hasZ || !ev.z) vPos.y = this._resolveFloorY(vPos.x, vPos.z, 0);
+        if (!hasZ || !ev.z) {
+          vPos.y = this._resolveFloorY(vPos.x, vPos.z, this._nearestPlayerFloorY(vPos.x, vPos.z));
+        }
 
-        // Marcador de abate persistente no chão durante o round (X no piso)
+        // Marcador de abate discreto no chão
         const victimSide = ev.side === "CT" ? "T" : "CT";
         const deathMat = new THREE.MeshBasicMaterial({
           map: victimSide === "CT" ? fx.deathCtTex : fx.deathTTex,
           transparent: true,
-          opacity: age < 2 ? 0.92 : 0.42,
+          opacity: age < 1.8 ? 0.85 : 0.36,
           depthWrite: false
         });
         const mark = new THREE.Mesh(fx.unitPlane, deathMat);
         mark.rotation.x = -Math.PI / 2;
         mark.position.set(vPos.x, vPos.y + 0.04, vPos.z);
-        mark.scale.set(1.25, 1.25, 1);
+        mark.scale.set(1.15, 1.15, 1);
         this.deathGroup.add(mark);
 
-        // Feixe traçante 3D luminoso + muzzle flash nos primeiros 1.25s após a kill
-        if (age <= 1.25) {
-          const fade = clamp(1 - age / 1.25, 0, 1);
-          const attackerBundle = [...this.playerPool.values()].find((b) => b.playerData?.name === ev.actor);
-          const startVec = attackerBundle?.worldPos
-            ? new THREE.Vector3(attackerBundle.worldPos.x, attackerBundle.worldPos.y + 1.48, attackerBundle.worldPos.z)
-            : new THREE.Vector3(vPos.x, vPos.y + 3.0, vPos.z);
-          const endVec = new THREE.Vector3(vPos.x, vPos.y + 1.38, vPos.z);
+        // Traçante limpo e curto (0.30s) fixado na posição EXATA do tiro no tick da kill!
+        if (age <= 0.30) {
+          const fade = clamp(1 - age / 0.30, 0, 1);
+          const shotOrigin = this._findPlayerPosAtTick(round, ev.actor, ev.tick, hasZ);
+          if (shotOrigin) {
+            const startVec = new THREE.Vector3(shotOrigin.x, shotOrigin.y + 1.48, shotOrigin.z);
+            const endVec = new THREE.Vector3(vPos.x, vPos.y + 1.38, vPos.z);
 
-          dirVec.subVectors(endVec, startVec);
-          const dist = dirVec.length();
-          if (dist > 0.25) {
-            midVec.addVectors(startVec, endVec).multiplyScalar(0.5);
-            const quat = new THREE.Quaternion().setFromUnitVectors(upAxis, dirVec.clone().normalize());
+            dirVec.subVectors(endVec, startVec);
+            const dist = dirVec.length();
+            if (dist > 0.35 && dist < 140) {
+              midVec.addVectors(startVec, endVec).multiplyScalar(0.5);
+              const quat = new THREE.Quaternion().setFromUnitVectors(upAxis, dirVec.clone().normalize());
 
-            const beamMat = new THREE.MeshBasicMaterial({
-              color: ev.hs ? 0xfef08a : (ev.side === "CT" ? 0x38bdf8 : 0xf59e0b),
-              transparent: true,
-              opacity: fade * 0.92,
-              blending: THREE.AdditiveBlending,
-              depthWrite: false
-            });
-            const beam = new THREE.Mesh(fx.unitCylinder, beamMat);
-            beam.position.copy(midVec);
-            beam.quaternion.copy(quat);
-            const radius = ev.hs ? 0.042 : 0.028;
-            beam.scale.set(radius, dist, radius);
-            this.tracerGroup.add(beam);
-
-            // Flash de impacto na vítima / disparo no atacante nos primeiros 0.22s
-            if (age < 0.22) {
-              const flashAlpha = 1 - age / 0.22;
-              const muzzleSp = new THREE.Sprite(new THREE.SpriteMaterial({
-                map: fx.flashTex,
+              const beamMat = new THREE.MeshBasicMaterial({
+                color: ev.hs ? 0xfef08a : 0xfde68a,
                 transparent: true,
-                opacity: flashAlpha,
+                opacity: fade * 0.88,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false
-              }));
-              muzzleSp.position.copy(startVec);
-              muzzleSp.scale.set(1.1, 1.1, 1);
-              this.tracerGroup.add(muzzleSp);
+              });
+              const beam = new THREE.Mesh(fx.unitCylinder, beamMat);
+              beam.position.copy(midVec);
+              beam.quaternion.copy(quat);
+              const radius = ev.hs ? 0.016 : 0.011;
+              beam.scale.set(radius, dist, radius);
+              this.tracerGroup.add(beam);
+
+              if (age < 0.12) {
+                const flashAlpha = 1 - age / 0.12;
+                const muzzleSp = new THREE.Sprite(new THREE.SpriteMaterial({
+                  map: fx.flashTex,
+                  transparent: true,
+                  opacity: flashAlpha * 0.85,
+                  blending: THREE.AdditiveBlending,
+                  depthWrite: false
+                }));
+                muzzleSp.position.copy(startVec);
+                muzzleSp.scale.set(0.65, 0.65, 1);
+                this.tracerGroup.add(muzzleSp);
+              }
             }
           }
         }
@@ -1845,7 +1904,9 @@ export class Demo3DEngine {
     const defuseEv = events.find((e) => e.type === "bomb_defused" && e.tick <= state.tick);
     if (plantEv && !defuseEv && (plantEv.x || plantEv.y) && this.bombGroup) {
       const bp = sourceToThree(plantEv.x, plantEv.y, hasZ && plantEv.z ? plantEv.z : 0);
-      if (!hasZ || !plantEv.z) bp.y = this._resolveFloorY(bp.x, bp.z, 0);
+      if (!hasZ || !plantEv.z) {
+        bp.y = this._resolveFloorY(bp.x, bp.z, this._nearestPlayerFloorY(bp.x, bp.z));
+      }
       this.bombGroup.visible = true;
       this.bombGroup.position.set(bp.x, bp.y, bp.z);
       const pulse = (nowMs % 850) / 850;
