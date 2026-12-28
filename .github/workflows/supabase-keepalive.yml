@@ -1,0 +1,15 @@
+name: Supabase Keepalive (HLTPC Pages)
+
+on:
+  schedule:
+    - cron: "0 12 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping HLTPC Pages API to keep Supabase active
+        run: |
+          curl -fsS --max-time 20 "https://hltpc.pages.dev/api/content" > /dev/null
+          echo "HLTPC Pages + Supabase keepalive OK"
