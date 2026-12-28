@@ -1210,6 +1210,16 @@
     };
 
     renderStartView();
+    return {
+      selectByReplayId(replayId) {
+        if (!replayId || !savedReplays.length) return;
+        const idx = savedReplays.findIndex((r) => r.id === replayId);
+        if (idx >= 0 && idx !== selectedSavedIdx) {
+          selectedSavedIdx = idx;
+          renderStartView();
+        }
+      }
+    };
   }
 
   async function openHighlightReplay({ replayId, roundNumber = 1, focusPlayer = "", startSec = null, matchContext = {} }) {

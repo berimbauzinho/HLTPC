@@ -100,6 +100,16 @@ function blankPlayer(name) {
     openingKills: 0,
     openingDeaths: 0,
     openingWonRounds: 0,
+    // Métricas específicas HLTV 3.0 (Entrying separado de Opening, Closing, Sniping, Firepower)
+    entryAttempts: 0,
+    entryTradedDeaths: 0,
+    entryDeathRoundWins: 0,
+    tTradedDeaths: 0,
+    roundsWithKill: 0,
+    survivedWins: 0,
+    lateRoundKills: 0,
+    sniperKills: 0,
+    sniperRounds: 0,
     tradeOpps: 0,
     tradeKills: 0,
     missedTrades: 0,
@@ -303,9 +313,12 @@ export function analyzeReplayPayload(replayId, payload) {
     const aliveT = new Set(tPlayersInRound);
     const roundKillCounts = new Map();
     const roundFirstKillSec = new Map();
+    const roundSniperKillers = new Set();
     const clutchState = new Map(); // playerName -> { vs, sec, side, killsDuringClutch }
 
+    const isSniperWeapon = (w) => /^(AWP|SSG 08|SCAR-20|G3SG1)$/i.test(String(w || ""));
     let openingInfo = null;
+    let firstTDeathEvent = null;
 
     kills.forEach((k, kIdx) => {
       const killer = k.actor;
@@ -346,6 +359,19 @@ export function analyzeReplayPayload(replayId, payload) {
         if (clutchState.has(killer)) {
           clutchState.get(killer).kills += 1;
         }
+
+        // Sniping (AWP / Scout / Auto)
+        if (isSniperWeapon(weapon)) {
+          kp.sniperKills += 1;
+          roundSniperKillers.add(killer);
+        }
+
+        // Closing (kills em late-round: <= 2 inimigos vivos antes da kill ou após plant da C4)
+        const enemyAliveBefore = kSide === "CT" ? aliveT.size : kSide === "T" ? aliveCT.size : 5;
+        const postPlantKill = planted && events.some((ev) => ev.type === "bomb_planted" && Number(ev.sec || 0) <= sec);
+        if (enemyAliveBefore <= 2 || postPlantKill) {
+          kp.lateRoundKills += 1;
+        }
       }
 
       if (vp) {
@@ -361,19 +387,26 @@ export function analyzeReplayPayload(replayId, payload) {
       }
 
       // Opening duel (first non-TK kill of the round)
-      if (!openingInfo && !isTeamKill && kSide && vSide) {
+      const isOpeningKill = !openingInfo && !isTeamKill && kSide && vSide;
+      if (isOpeningKill) {
         openingInfo = { a: killer, t: victim, s: kSide, w: weapon, sec: Number(sec.toFixed(1)) };
         if (kp) {
           kp.openingKills += 1;
           const kb = kSide === "CT" ? kp.ct : kp.t;
           if (kb) kb.openingKills += 1;
           if (winnerSide === kSide) kp.openingWonRounds += 1;
+          if (kSide === "T") kp.entryAttempts += 1;
           kp.moments.openings.push({ r: roundNum, sec: Number(sec.toFixed(1)), target: victim, won: winnerSide === kSide, w: weapon, side: kSide });
         }
         if (vp) {
           vp.openingDeaths += 1;
           const vb = vSide === "CT" ? vp.ct : vp.t;
           if (vb) vb.openingDeaths += 1;
+          if (vSide === "T") {
+            vp.entryAttempts += 1;
+            if (winnerSide === "T") vp.entryDeathRoundWins += 1;
+            firstTDeathEvent = { victim, vp };
+          }
         }
         const kTeamKey = teamKeyForSide(kSide);
         const vTeamKey = teamKeyForSide(vSide);
@@ -385,6 +418,11 @@ export function analyzeReplayPayload(replayId, payload) {
           sides[vTeamKey].fd4v5Opps += 1;
           if (winnerTeamKey === vTeamKey) sides[vTeamKey].fd4v5Wins += 1;
         }
+      } else if (!firstTDeathEvent && !isTeamKill && vSide === "T" && vp && aliveT.size === 5) {
+        // Primeiro TR a morrer abrindo espaço mesmo se um CT caiu antes
+        vp.entryAttempts += 1;
+        if (winnerSide === "T") vp.entryDeathRoundWins += 1;
+        firstTDeathEvent = { victim, vp };
       }
 
       // --- TRADES & BAITING DETECTION (FiveStack style!) ---
@@ -450,7 +488,15 @@ export function analyzeReplayPayload(replayId, payload) {
               w: normalizeWeaponName(tradeKillEvent.event.weapon)
             });
           }
-          if (vp) vp.tradedDeaths += 1;
+          if (vp) {
+            vp.tradedDeaths += 1;
+            if (vSide === "T") {
+              vp.tTradedDeaths += 1;
+              if (firstTDeathEvent && firstTDeathEvent.victim === victim) {
+                vp.entryTradedDeaths += 1;
+              }
+            }
+          }
           if (vTeamKey) {
             sides[vTeamKey].tradedDeaths += 1;
             sides[vTeamKey].tradeKills += 1;
@@ -498,11 +544,12 @@ export function analyzeReplayPayload(replayId, payload) {
       }
     });
 
-    // Finalize multi-kills in this round
+    // Finalize multi-kills, roundsWithKill, sniperRounds & survivedWins in this round
     for (const [pName, count] of roundKillCounts.entries()) {
-      if (count < 2) continue;
       const p = ensurePlayer(pName);
       if (!p) continue;
+      if (count >= 1) p.roundsWithKill += 1;
+      if (count < 2) continue;
       if (count === 2) p.mk2 += 1;
       else if (count === 3) p.mk3 += 1;
       else if (count === 4) p.mk4 += 1;
@@ -513,6 +560,18 @@ export function analyzeReplayPayload(replayId, payload) {
         count,
         side: playerSideInRound.get(pName) || ""
       });
+    }
+    for (const pName of roundSniperKillers) {
+      const p = ensurePlayer(pName);
+      if (p) p.sniperRounds += 1;
+    }
+    if (winnerSide) {
+      for (const fp of (fLast.players || [])) {
+        if (fp.side === winnerSide && fp.alive && isRealPlayer(fp.name)) {
+          const sp = ensurePlayer(fp.name);
+          if (sp) sp.survivedWins += 1;
+        }
+      }
     }
 
     // Finalize clutches in this round
@@ -632,6 +691,15 @@ function mergeCareerPlayers(replaysOut) {
       c.openingKills += p.openingKills;
       c.openingDeaths += p.openingDeaths;
       c.openingWonRounds += p.openingWonRounds;
+      c.entryAttempts += p.entryAttempts || 0;
+      c.entryTradedDeaths += p.entryTradedDeaths || 0;
+      c.entryDeathRoundWins += p.entryDeathRoundWins || 0;
+      c.tTradedDeaths += p.tTradedDeaths || 0;
+      c.roundsWithKill += p.roundsWithKill || 0;
+      c.survivedWins += p.survivedWins || 0;
+      c.lateRoundKills += p.lateRoundKills || 0;
+      c.sniperKills += p.sniperKills || 0;
+      c.sniperRounds += p.sniperRounds || 0;
       c.tradeOpps += p.tradeOpps;
       c.tradeKills += p.tradeKills;
       c.missedTrades += p.missedTrades;

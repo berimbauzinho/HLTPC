@@ -1521,7 +1521,7 @@
         careerSummary: s,
         careerEvents: career.events,
         matches: data.matches,
-        helpers: { canonicalPublicPlayer, mapAssetKey, mapLabel, mapIconImg, ratingTone }
+        helpers: { canonicalPublicPlayer, mapAssetKey, mapLabel, mapIconImg, ratingTone, playerAvatar }
       });
     } else if (validTab === "stickers") {
       bindStickerZoom(document.querySelector("#playerProfile"));
@@ -1547,7 +1547,9 @@
     const appearances = [...(teams.get(team) || [])].sort(byNewest);
     const latest = appearances[0];
     const titles = officialEvents.filter((event) => event.champion === team);
+    const resenhaTitles = resenhaEvents.filter((event) => event.champion === team);
     const majors = titles.filter((event) => event.category === "major");
+    const totalTitlesDisplay = titles.length + resenhaTitles.length;
     const validTab = ["overview", "stats", "matches", "events", "achievements", "stickers"].includes(tab) ? tab : "overview";
     const base = `#time/${encodeURIComponent(team)}`;
     const teamStickers = stickerSetsForTeam(team);
@@ -1563,15 +1565,53 @@
       }).join("")}</div>`
       : `<div class="empty compact"><b>Elenco ainda não cadastrado</b>Nenhum jogador foi vinculado à última edição desta equipe.</div>`;
     const teamAnnualAwards = annualAwardsForTeam(team);
-    const tabs = `<nav class="team-tabs lt-nav-tabs"><a class="${validTab === "overview" ? "active" : ""}" href="${base}/overview">${ltIcon("general")}<span>Visão geral</span></a><a class="${validTab === "stats" ? "active" : ""}" href="${base}/stats">${ltIcon("activity")}<span>Estatísticas</span></a><a class="${validTab === "matches" ? "active" : ""}" href="${base}/matches">${ltIcon("openings")}<span>Partidas (${teamMatches.length})</span></a><a class="${validTab === "events" ? "active" : ""}" href="${base}/events">${ltIcon("timeline")}<span>Eventos</span></a><a class="${validTab === "achievements" ? "active" : ""}" href="${base}/achievements">${ltIcon("trophy")}<span>Conquistas (${titles.length + teamAnnualAwards.length})</span></a>${totalTeamStickers ? `<a class="${validTab === "stickers" ? "active" : ""}" href="${base}/stickers">${ltIcon("stickers")}<span>Stickers (${totalTeamStickers})</span></a>` : ""}</nav>`;
+    const eventLogoMarkup = (ev) => {
+      const logo = tournamentMeta.get(ev.id)?.logo || tournamentMeta.get(ev.name)?.logo || "";
+      if (logo) return `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" loading="lazy" />`;
+      return `<span>${escapeHtml(entityInitials(ev.name))}</span>`;
+    };
+    const teamHeaderTrophies = [...titles, ...resenhaTitles].map((ev) => {
+      const logo = tournamentMeta.get(ev.id)?.logo || tournamentMeta.get(ev.name)?.logo || "";
+      const isRes = isResenhaEvent(ev);
+      const cls = isRes ? "resenha" : ev.category === "major" ? "major" : "official";
+      return `<a class="hltv-trophy-chip ${cls}" href="#campeonato/${encodeURIComponent(ev.id)}/overview" title="${isRes ? "Título Resenha" : "Campeão"} · ${escapeHtml(ev.name)} ${ev.year}">${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>${ltIcon("trophy")}</i>`}${isRes ? `<span class="hltv-trophy-resenha-tag" title="Campeonato Resenha">R</span>` : ""}</a>`;
+    }).join("");
+    const tabs = `<nav class="team-tabs lt-nav-tabs"><a class="${validTab === "overview" ? "active" : ""}" href="${base}/overview">${ltIcon("general")}<span>Visão geral</span></a><a class="${validTab === "stats" ? "active" : ""}" href="${base}/stats">${ltIcon("activity")}<span>Estatísticas</span></a><a class="${validTab === "matches" ? "active" : ""}" href="${base}/matches">${ltIcon("openings")}<span>Partidas (${teamMatches.length})</span></a><a class="${validTab === "events" ? "active" : ""}" href="${base}/events">${ltIcon("timeline")}<span>Eventos (${appearances.length})</span></a><a class="${validTab === "achievements" ? "active" : ""}" href="${base}/achievements">${ltIcon("trophy")}<span>Conquistas (${totalTitlesDisplay + teamAnnualAwards.length})</span></a>${totalTeamStickers ? `<a class="${validTab === "stickers" ? "active" : ""}" href="${base}/stickers">${ltIcon("stickers")}<span>Stickers (${totalTeamStickers})</span></a>` : ""}</nav>`;
     let body;
     if (validTab === "stats") body = `<section class="team-tab-body"><div id="teamDeepStatsHost"></div></section>`;
     else if (validTab === "matches") body = `<section class="team-tab-body"><div class="section-heading"><div><span>CONFRONTOS</span><h2>Partidas da equipe</h2></div></div>${teamMatches.length ? `<div class="event-matches">${teamMatches.map(matchMarkup).join("")}</div>` : `<div class="empty"><b>Nenhuma partida cadastrada</b>Os resultados não serão deduzidos a partir do campeão dos eventos.</div>`}</section>`;
-    else if (validTab === "events") body = `<section class="team-tab-body"><div class="section-heading"><div><span>HISTÓRICO</span><h2>Campeonatos disputados</h2></div></div><div class="career-list">${appearances.map(({ event, players }) => `<article><time>${event.year}</time><div><b><a class="entity-link" href="#campeonato/${encodeURIComponent(event.id)}/overview">${escapeHtml(event.name)}</a></b><span>${players.map((player) => `<a class="entity-link" href="#jogador/${encodeURIComponent(player)}">${escapeHtml(player)}</a>`).join(" · ")}</span></div><em>${event.champion === team ? "CAMPEÃO" : event.status === "ongoing" ? "EM ANDAMENTO" : "PARTICIPANTE"}</em></article>`).join("")}</div></section>`;
-    else if (validTab === "achievements") body = `<section class="team-tab-body"><div class="section-heading"><div><span>GALERIA</span><h2>Conquistas da equipe</h2></div></div>${titles.length ? `<div class="team-achievements">${titles.map((event) => `<a class="${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><i>${event.category === "major" ? "♛" : "★"}</i><span><b>${escapeHtml(event.name)}</b><small>${event.year} · ${categoryLabel(event.category)}</small></span></a>`).join("")}</div>` : `<div class="empty compact"><b>Nenhum título de campeonato oficial registrado</b></div>`}${teamAnnualAwards.length ? `<div class="section-heading spaced"><div><span>PREMIAÇÃO ANUAL HLTPC</span><h2>Team of the Year</h2></div><a href="#rankings/awards">Ver galeria Awards →</a></div><div class="hltv-annual-awards-grid">${teamAnnualAwards.map(({ year, meta }) => `<a class="hltv-annual-award-card" href="#rankings/awards"><span class="hltv-annual-trophy"><img src="${escapeHtml(meta.trophy)}" alt="${escapeHtml(meta.label)}" loading="lazy" /></span><div><span class="lt-badge">${year}</span><b>${escapeHtml(meta.label)}</b><small>Melhor equipe da temporada ${year}</small></div></a>`).join("")}</div>` : ""}</section>`;
-    else if (validTab === "stickers") body = `<section class="team-tab-body"><div class="section-heading"><div><span>COLEÇÃO OFICIAL DE MAJOR</span><h2>Stickers de ${escapeHtml(team)}</h2></div></div>${stickerGalleryMarkup(teamStickers, team)}</section>`;
-    else body = `<section class="team-tab-body"><div class="team-overview-grid"><article><small>PARTICIPAÇÕES</small><b>${appearances.length}</b><p>Edições com escalação registrada.</p></article><article><small>TÍTULOS OFICIAIS</small><b>${titles.length}</b><p>Inclui títulos Major e oficiais.</p></article><article class="major-stat"><small>MAJORS</small><b>${majors.length}</b><p>A conquista especial do HLTPC.</p></article></div><div class="section-heading spaced"><div><span>ELENCO · ÚLTIMA EDIÇÃO</span><h2>${escapeHtml(latest?.event.name || "Elenco")}</h2></div><a href="${base}/events">Ver histórico →</a></div>${rosterCards}</section>`;
-    document.querySelector("#teamProfile").innerHTML = `<a class="profile-back" href="#times">← Voltar aos times</a><section class="team-page"><header class="team-identity lt-team-header"><div class="entity-mark">${teamBadge(team)}</div><div><span>ORGANIZAÇÃO HLTPC</span><h1>${escapeHtml(team)}</h1><p>${appearances.length} participação${appearances.length === 1 ? "" : "ões"} · ${titles.length} título${titles.length === 1 ? "" : "s"} oficia${titles.length === 1 ? "l" : "is"} · ${majors.length} Major${majors.length === 1 ? "" : "s"}</p></div></header>${tabs}${body}</section>`;
+    else if (validTab === "events") body = `<section class="team-tab-body"><div class="section-heading"><div><span>HISTÓRICO</span><h2>Campeonatos disputados</h2></div></div><div class="team-events-list">${appearances.map(({ event, players }) => {
+      const isChamp = event.champion === team;
+      const isRes = isResenhaEvent(event);
+      const badgeCls = isChamp ? (isRes ? "is-resenha" : event.category === "major" ? "is-major" : "is-win") : "is-part";
+      const badgeTxt = isChamp ? (isRes ? "CAMPEÃO RESENHA" : event.category === "major" ? "CAMPEÃO MAJOR" : "CAMPEÃO") : event.status === "ongoing" ? "EM ANDAMENTO" : "PARTICIPANTE";
+      return `<article class="team-event-row ${isChamp ? "is-champ" : ""}"><span class="team-event-logo">${eventLogoMarkup(event)}</span><div class="team-event-info"><div class="team-event-top"><a class="entity-link" href="#campeonato/${encodeURIComponent(event.id)}/overview">${escapeHtml(event.name)}</a><time>${event.year}</time><span class="team-event-cat">${escapeHtml(categoryLabel(event.category))}</span></div><div class="team-event-players">${players.map((player) => `<a class="entity-link" href="#jogador/${encodeURIComponent(player)}">${escapeHtml(player)}</a>`).join(" · ")}</div></div><em class="team-event-status ${badgeCls}">${badgeTxt}</em></article>`;
+    }).join("")}</div></section>`;
+    else if (validTab === "achievements") {
+      const renderAchCard = (event, isRes = false) => `
+        <a class="team-ach-card ${isRes ? "is-resenha" : event.category === "major" ? "is-major" : "is-official"}" href="#campeonato/${encodeURIComponent(event.id)}/overview">
+          <span class="team-ach-emblem">${eventLogoMarkup(event)}</span>
+          <div class="team-ach-copy">
+            <span class="team-ach-kicker">${isRes ? "TÍTULO RESENHA" : event.category === "major" ? "MAJOR HLTPC" : "TÍTULO OFICIAL"}</span>
+            <b>${escapeHtml(event.name)}</b>
+            <small>${event.year} · ${escapeHtml(categoryLabel(event.category))}</small>
+          </div>
+        </a>`;
+      body = `<section class="team-tab-body">
+        <div class="section-heading"><div><span>GALERIA DE TROFÉUS</span><h2>Títulos da equipe</h2></div></div>
+        ${titles.length ? `<div class="team-achievements-v2">${titles.map((e) => renderAchCard(e, false)).join("")}</div>` : (!resenhaTitles.length ? `<div class="empty compact"><b>Nenhum título de campeonato registrado</b></div>` : "")}
+        ${resenhaTitles.length ? `<div class="section-heading ${titles.length ? "spaced" : ""}"><div><span>TORNEIOS RESENHA</span><h3>Títulos Resenha</h3></div></div><div class="team-achievements-v2">${resenhaTitles.map((e) => renderAchCard(e, true)).join("")}</div>` : ""}
+        ${teamAnnualAwards.length ? `<div class="section-heading spaced"><div><span>PREMIAÇÃO ANUAL HLTPC</span><h2>Team of the Year</h2></div><a href="#rankings/awards">Ver galeria Awards →</a></div><div class="hltv-annual-awards-grid">${teamAnnualAwards.map(({ year, meta }) => `<a class="hltv-annual-award-card" href="#rankings/awards"><span class="hltv-annual-trophy"><img src="${escapeHtml(meta.trophy)}" alt="${escapeHtml(meta.label)}" loading="lazy" /></span><div><span class="lt-badge">${year}</span><b>${escapeHtml(meta.label)}</b><small>Melhor equipe da temporada ${year}</small></div></a>`).join("")}</div>` : ""}
+      </section>`;
+    } else if (validTab === "stickers") body = `<section class="team-tab-body"><div class="section-heading"><div><span>COLEÇÃO OFICIAL DE MAJOR</span><h2>Stickers de ${escapeHtml(team)}</h2></div></div>${stickerGalleryMarkup(teamStickers, team)}</section>`;
+    else body = `<section class="team-tab-body"><div class="team-overview-grid ${resenhaTitles.length ? "cols-4" : ""}"><article><small>PARTICIPAÇÕES</small><b>${appearances.length}</b><p>Edições com escalação registrada.</p></article><article><small>TÍTULOS OFICIAIS</small><b>${titles.length}</b><p>Inclui títulos Major e oficiais.</p></article><article class="major-stat"><small>MAJORS</small><b>${majors.length}</b><p>A conquista especial do HLTPC.</p></article>${resenhaTitles.length ? `<article class="resenha-stat"><small>TÍTULOS RESENHA</small><b>${resenhaTitles.length}</b><p>Campeonatos especiais da comunidade.</p></article>` : ""}</div><div class="section-heading spaced"><div><span>ELENCO · ÚLTIMA EDIÇÃO</span><h2>${escapeHtml(latest?.event.name || "Elenco")}</h2></div><a href="${base}/events">Ver histórico →</a></div>${rosterCards}</section>`;
+    const subtitleParts = [
+      `${appearances.length} participação${appearances.length === 1 ? "" : "ões"}`,
+      `${titles.length} título${titles.length === 1 ? "" : "s"} oficia${titles.length === 1 ? "l" : "is"}`,
+      majors.length ? `${majors.length} Major${majors.length === 1 ? "" : "s"}` : "",
+      resenhaTitles.length ? `${resenhaTitles.length} título${resenhaTitles.length === 1 ? "" : "s"} Resenha` : ""
+    ].filter(Boolean).join(" · ");
+    document.querySelector("#teamProfile").innerHTML = `<a class="profile-back" href="#times">← Voltar aos times</a><section class="team-page"><header class="team-identity lt-team-header"><div class="team-header-main"><div class="entity-mark">${teamBadge(team)}</div><div><span>ORGANIZAÇÃO HLTPC</span><h1>${escapeHtml(team)}</h1><p>${subtitleParts}</p></div></div>${teamHeaderTrophies ? `<div class="team-header-trophies" aria-label="Troféus da equipe">${teamHeaderTrophies}</div>` : ""}</header>${tabs}${body}</section>`;
     if (validTab === "stickers") bindStickerZoom(document.querySelector("#teamProfile"));
     if (validTab === "stats") {
       window.HLTPCDeepStats?.mountTeamDeepStats(document.querySelector("#teamDeepStatsHost"), {
@@ -3012,61 +3052,209 @@
     const teamB = match.teamB || match.slotB || "A decidir";
     const stats = Array.isArray(match.statistics) ? match.statistics : [];
     const scores = String(match.score || "").match(/\d+/g) || [];
-    const mvp = [...stats].sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0) || Number(b.kills || 0) - Number(a.kills || 0))[0];
-    const mvpMeta = mvp && playerMeta.get(mvp.name) || {};
     const matchDescriptor = /\bMD\d\b/i.test(match.name || "") ? match.name : `${match.name || "Partida"} · MD${match.bestOf || 1}`;
     const back = event ? `#campeonato/${encodeURIComponent(event.id)}/matches` : "#campeonatos";
-    const statsBody = matchStatsViewsMarkup(match, teamA, teamB, options);
-    const mapPanel = matchMapPanelMarkup(match, teamA, teamB, scores);
     const eventLogo = tournamentMeta.get(event?.id)?.logo || "";
-    const mvpLine = mvp ? [
-      `${mvp.kills}-${mvp.deaths}`,
-      mvp.adr != null ? `${mvp.adr} ADR` : "",
-      mvp.kast != null ? `${mvp.kast}% KAST` : ""
-    ].filter(Boolean).join(" · ") : "";
-    const mvpCard = mvp ? `<aside class="lt-match-mvp-inline"><div class="lt-mvp-photo">${mvpMeta.photo ? `<img src="${escapeHtml(mvpMeta.photo)}" alt="${escapeHtml(mvp.name || "MVP")}" />` : `<b>${escapeHtml((mvp.name || "MVP").slice(0, 2).toUpperCase())}</b>`}</div><div class="lt-mvp-copy"><span>${ltIcon("trophy")} DESTAQUE DA PARTIDA</span><h3>${playerHistory.has(mvp.name) ? `<a href="#jogador/${encodeURIComponent(mvp.name)}">${escapeHtml(mvp.name)}</a>` : escapeHtml(mvp.demoName || mvp.name)}</h3><p>${escapeHtml(mvpLine)}</p></div><strong class="lt-mvp-rating ${ratingTone(mvp.rating)}">${mvp.rating}<small>Rating</small></strong></aside>` : "";
-    document.querySelector("#matchPage").innerHTML = `<a class="profile-back" href="${back}">← Voltar ao campeonato</a><article class="match-detail-page"><header class="match-detail-hero"><a class="match-event-link" href="#campeonato/${encodeURIComponent(event?.id || "")}/overview">${eventLogo ? `<img src="${escapeHtml(eventLogo)}" alt="" />` : ""}<span><b>${escapeHtml(event?.name || "Campeonato HLTPC")}</b><small>${event?.year || ""}</small></span></a><div class="match-detail-team team-a"><div class="match-team-art">${teamLogoMarkup(teamA)}</div><a href="#time/${encodeURIComponent(teamA)}">${escapeHtml(teamA)}</a></div><div class="match-detail-score"><time>${escapeHtml(match.subtitle || "Data a definir")}</time><strong>${scores.length ? `${scores[0]} <i>:</i> ${scores[1]}` : "VS"}</strong><span>${escapeHtml(matchDescriptor)}</span></div><div class="match-detail-team team-b"><div class="match-team-art">${teamLogoMarkup(teamB)}</div><a href="#time/${encodeURIComponent(teamB)}">${escapeHtml(teamB)}</a></div></header><div class="match-detail-grid">${mapPanel}</div><section class="match-stats-section"><header class="lt-match-stats-header"><div><span>DESEMPENHO</span><h2>Estatísticas da partida</h2></div>${mvpCard}</header>${statsBody}</section><div id="matchDeepStats"></div><section class="match-demo-section"><header><div><span>REPLAY 2D / 3D</span><h2>Demo da partida</h2></div></header><div id="matchDemoAnalyzer"></div></section></article>`;
-    const switchMatchTab = (key) => {
-      document.querySelectorAll("[data-match-stats-tab]").forEach((tab) => tab.classList.toggle("active", tab.dataset.matchStatsTab === key));
-      document.querySelectorAll("[data-match-stats-panel]").forEach((panel) => { panel.hidden = panel.dataset.matchStatsPanel !== key; });
-    };
-    document.querySelectorAll("[data-match-stats-tab]").forEach((button) => button.addEventListener("click", () => switchMatchTab(button.dataset.matchStatsTab)));
-    document.querySelectorAll("[data-jump-map-tab]").forEach((card) => {
-      const activate = () => {
-        switchMatchTab(card.dataset.jumpMapTab);
-        document.querySelector(".match-stats-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      };
-      card.addEventListener("click", activate);
-      card.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activate(); } });
-    });
+
+    // Coleta demos e replays vinculados
     const demoLinks = [];
     const savedReplays = [];
+    const replayByViewKey = new Map();
+    const playedMaps = (match.maps || []).filter((m) => m.status !== "not-played");
+
     (match.maps || []).forEach((map, index) => {
       if (map.status === "not-played") return;
       const label = map.name || mapLabel(map.mapName) || `Mapa ${index + 1}`;
       const rawMap = map.mapName || map.name || "";
       if (map.demoUrl) demoLinks.push({ label, url: map.demoUrl });
-      if (map.replayKey) savedReplays.push({ id: map.replayKey, label, mapKey: mapAssetKey(rawMap), score: map.score || "", demoUrl: map.demoUrl || "" });
+      if (map.replayKey) {
+        savedReplays.push({ id: map.replayKey, label, mapKey: mapAssetKey(rawMap), score: map.score || "", demoUrl: map.demoUrl || "" });
+        replayByViewKey.set(`map-${index}`, map.replayKey);
+      }
     });
     if (!demoLinks.length && match.demoUrl) {
       demoLinks.push({ label: mapLabel(match.demoInfo?.mapName) || "Demo da partida", url: match.demoUrl });
     }
     if (!savedReplays.length && match.replayKey) {
       savedReplays.push({ id: match.replayKey, label: mapLabel(match.demoInfo?.mapName) || "Mapa único", mapKey: mapAssetKey(match.demoInfo?.mapName || ""), score: match.score || "", demoUrl: match.demoUrl || "" });
+      replayByViewKey.set("overall", match.replayKey);
     }
+
+    // Recortes unificados (UMA ÚNICA barra de mapas no topo controla placar, tabela, rounds, deep analytics e replay!)
+    const views = [{
+      key: "overall",
+      label: playedMaps.length > 1 ? "Série Completa" : (mapLabel(match.leetifyInfo?.mapName || match.demoInfo?.mapName || playedMaps[0]?.mapName || playedMaps[0]?.name) || "Mapa único"),
+      mapRaw: playedMaps.length > 1 ? "" : (match.leetifyInfo?.mapName || match.demoInfo?.mapName || playedMaps[0]?.mapName || playedMaps[0]?.name || ""),
+      statistics: stats,
+      score: scores.length >= 2 ? `${scores[0]} : ${scores[1]}` : "",
+      replayId: playedMaps.length <= 1 ? (savedReplays[0]?.id || "all") : "all"
+    }];
+    if (playedMaps.length > 1) {
+      (match.maps || []).forEach((map, index) => {
+        if (map.status === "not-played") return;
+        views.push({
+          key: `map-${index}`,
+          label: map.name || mapLabel(map.mapName) || `Mapa ${index + 1}`,
+          mapRaw: map.mapName || map.name || "",
+          statistics: Array.isArray(map.statistics) ? map.statistics : [],
+          score: map.score ? map.score.replace(" - ", " : ") : "",
+          pickedBy: map.pickedBy === "teamA" ? teamA : map.pickedBy === "teamB" ? teamB : map.pickedBy || "",
+          replayId: replayByViewKey.get(`map-${index}`) || "all"
+        });
+      });
+    }
+
+    const buildMvpCard = (viewStats) => {
+      const best = [...(viewStats || [])].sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0) || Number(b.kills || 0) - Number(a.kills || 0))[0];
+      if (!best) return "";
+      const mvpMeta = playerMeta.get(best.name) || {};
+      const mvpLine = [
+        `${best.kills}-${best.deaths}`,
+        best.adr != null ? `${best.adr} ADR` : "",
+        best.kast != null ? `${best.kast}% KAST` : ""
+      ].filter(Boolean).join(" · ");
+      return `<aside class="lt-match-mvp-inline"><div class="lt-mvp-photo">${mvpMeta.photo ? `<img src="${escapeHtml(mvpMeta.photo)}" alt="${escapeHtml(best.name || "MVP")}" />` : `<b>${escapeHtml((best.name || "MVP").slice(0, 2).toUpperCase())}</b>`}</div><div class="lt-mvp-copy"><span>${ltIcon("trophy")} DESTAQUE</span><h3>${playerHistory.has(best.name) ? `<a href="#jogador/${encodeURIComponent(best.name)}">${escapeHtml(best.name)}</a>` : escapeHtml(best.demoName || best.name)}</h3><p>${escapeHtml(mvpLine)}</p></div><strong class="lt-mvp-rating ${ratingTone(best.rating)}">${best.rating}<small>Rating</small></strong></aside>`;
+    };
+
+    // Barra única de seleção de mapa (substitui os 3 blocos duplicados!)
+    const masterMapBar = (() => {
+      if (views.length === 1) {
+        const rawMap = views[0].mapRaw;
+        const key = mapAssetKey(rawMap);
+        const bgStyle = key ? `style="--map-bg:url('./assets/maps/bg-${key}.jpg')"` : "";
+        return `<section class="lt-match-master-bar is-single"><div class="lt-master-card is-active ${key ? "has-bg" : ""}" ${bgStyle}><div class="lt-master-top">${mapIconImg(rawMap)}<strong>${escapeHtml(views[0].label)}</strong><span class="lt-map-pick muted">${match.leetifyInfo?.rounds || match.demoInfo?.rounds || 0} rounds</span></div><div class="lt-master-score"><span>${teamBadge(teamA)}</span><b>${scores[0] ?? "—"} : ${scores[1] ?? "—"}</b><span>${teamBadge(teamB)}</span></div></div></section>`;
+      }
+      const unplayedCards = (match.maps || [])
+        .filter((m) => m.status === "not-played")
+        .map((m) => {
+          const title = m.name || mapLabel(m.mapName) || "Mapa";
+          const key = mapAssetKey(m.mapName || title);
+          return `<div class="lt-master-card is-unplayed ${key ? "has-bg" : ""}" ${key ? `style="--map-bg:url('./assets/maps/bg-${key}.jpg')"` : ""}><div class="lt-master-top">${mapIconImg(m.mapName || title)}<strong>${escapeHtml(title)}</strong><span class="lt-map-pick muted">Não jogado</span></div><div class="lt-master-sub">Série encerrada</div></div>`;
+        }).join("");
+
+      return `<section class="lt-match-master-bar" role="tablist" aria-label="Filtrar toda a partida por mapa">
+        ${views.map((v, idx) => {
+          const key = v.mapRaw ? mapAssetKey(v.mapRaw) : "";
+          const bgStyle = key ? `style="--map-bg:url('./assets/maps/bg-${key}.jpg')"` : "";
+          const sc = String(v.score || "").match(/\d+/g) || [];
+          const aWon = sc.length >= 2 && Number(sc[0]) > Number(sc[1]);
+          const bWon = sc.length >= 2 && Number(sc[1]) > Number(sc[0]);
+          const pickTag = idx === 0
+            ? `<span class="lt-map-pick">${playedMaps.length} mapas</span>`
+            : v.pickedBy === "decider"
+              ? `<span class="lt-map-pick decider">Decider</span>`
+              : v.pickedBy
+                ? `<span class="lt-map-pick">Pick · ${escapeHtml(v.pickedBy)}</span>`
+                : `<span class="lt-map-pick muted">Mapa ${idx}</span>`;
+          return `<button type="button" role="tab" class="lt-master-card ${idx === 0 ? "is-active" : ""} ${key ? "has-bg" : "is-series"}" ${bgStyle} data-master-view="${escapeHtml(v.key)}" aria-selected="${idx === 0 ? "true" : "false"}">
+            <div class="lt-master-top">${v.mapRaw ? mapIconImg(v.mapRaw) : ltIcon("general")}<strong>${escapeHtml(v.label)}</strong>${pickTag}</div>
+            <div class="lt-master-score"><span class="${aWon ? "is-win" : ""}">${teamBadge(teamA)}<b>${sc[0] ?? "—"}</b></span><i>:</i><span class="${bWon ? "is-win" : ""}"><b>${sc[1] ?? "—"}</b>${teamBadge(teamB)}</span></div>
+          </button>`;
+        }).join("")}
+        ${unplayedCards}
+      </section>`;
+    })();
+
+    const hasDeep = savedReplays.length > 0;
+    const sectionTabs = `
+      <nav class="lt-match-section-tabs" role="tablist" aria-label="Seções da partida">
+        <button type="button" role="tab" class="active" data-match-section="overview">${ltIcon("general")}<span>Placar &amp; Estatísticas</span></button>
+        ${hasDeep ? `<button type="button" role="tab" data-match-section="deep">${ltIcon("activity")}<span>Análise Profunda</span></button>` : ""}
+        <button type="button" role="tab" data-match-section="replay">${ltIcon("openings")}<span>Replay &amp; Demo</span>${savedReplays.length ? `<small>${savedReplays.length}</small>` : ""}</button>
+      </nav>`;
+
+    const statsPanels = views.map((view, index) => {
+      const body = view.statistics.length
+        ? `${matchStatsTable(teamA, view.statistics, "a")}${matchStatsTable(teamB, view.statistics, "b")}`
+        : `<div class="match-loading"><b>${options.loading && index === 0 ? "Buscando os números no Leetify…" : "Estatísticas não disponíveis neste recorte"}</b><span>${options.error && index === 0 ? escapeHtml(options.error) : "O placar oficial continua disponível."}</span></div>`;
+      return `<div class="match-stat-panel" data-match-stats-panel="${view.key}" ${index === 0 ? "" : "hidden"}>${body}</div>`;
+    }).join("");
+
+    document.querySelector("#matchPage").innerHTML = `
+      <a class="profile-back" href="${back}">← Voltar ao campeonato</a>
+      <article class="match-detail-page">
+        <header class="match-detail-hero">
+          <a class="match-event-link" href="#campeonato/${encodeURIComponent(event?.id || "")}/overview">${eventLogo ? `<img src="${escapeHtml(eventLogo)}" alt="" />` : ""}<span><b>${escapeHtml(event?.name || "Campeonato HLTPC")}</b><small>${event?.year || ""}</small></span></a>
+          <div class="match-detail-team team-a"><div class="match-team-art">${teamLogoMarkup(teamA)}</div><a href="#time/${encodeURIComponent(teamA)}">${escapeHtml(teamA)}</a></div>
+          <div class="match-detail-score"><time>${escapeHtml(match.subtitle || "Data a definir")}</time><strong>${scores.length ? `${scores[0]} <i>:</i> ${scores[1]}` : "VS"}</strong><span>${escapeHtml(matchDescriptor)}</span></div>
+          <div class="match-detail-team team-b"><div class="match-team-art">${teamLogoMarkup(teamB)}</div><a href="#time/${encodeURIComponent(teamB)}">${escapeHtml(teamB)}</a></div>
+        </header>
+        ${masterMapBar}
+        ${sectionTabs}
+        <section class="match-tab-pane" data-match-pane="overview">
+          <header class="lt-match-stats-header">
+            <div><span data-match-view-kicker>DESEMPENHO · ${escapeHtml(views[0].label.toUpperCase())}</span><h2>Estatísticas da partida</h2></div>
+            <div id="matchMvpSlot">${buildMvpCard(views[0].statistics)}</div>
+          </header>
+          ${statsPanels}
+          <div id="matchInlineRounds"></div>
+        </section>
+        ${hasDeep ? `<section class="match-tab-pane" data-match-pane="deep" hidden><div id="matchDeepStats"></div></section>` : ""}
+        <section class="match-tab-pane" data-match-pane="replay" hidden>
+          <div id="matchDemoAnalyzer"></div>
+        </section>
+      </article>`;
+
     const teamALogo = teamMeta.get(teamA)?.logo || "";
     const teamBLogo = teamMeta.get(teamB)?.logo || "";
     const teamAPlayers = (event?.entries?.find((e) => e.team === teamA)?.players) || (match.statistics || []).filter((r) => r.team === teamA).map((r) => r.name);
     const teamBPlayers = (event?.entries?.find((e) => e.team === teamB)?.players) || (match.statistics || []).filter((r) => r.team === teamB).map((r) => r.name);
     const eventName = event ? `${event.name} ${event.year || ""}`.trim() : "HLTPC";
-    if (savedReplays.length) {
-      window.HLTPCDeepStats?.mountMatchDeepStats(document.querySelector("#matchDeepStats"), {
-        match, teamA, teamB, teamAPlayers, teamBPlayers, savedReplays, eventName,
-        helpers: { mapAssetKey, mapLabel, mapIconImg, ratingTone }
-      });
-    }
-    window.HLTPCDemoAnalyzer?.mount(document.querySelector("#matchDemoAnalyzer"), {
+
+    let deepCtrl = null;
+    let inlineRoundsCtrl = null;
+    const demoCtrl = window.HLTPCDemoAnalyzer?.mount(document.querySelector("#matchDemoAnalyzer"), {
       teamA, teamB, teamALogo, teamBLogo, teamAPlayers, teamBPlayers, eventName, matchId: match.id, demoLinks, savedReplays
+    });
+
+    if (savedReplays.length) {
+      Promise.resolve(window.HLTPCDeepStats?.mountMatchDeepStats(document.querySelector("#matchDeepStats"), {
+        match, teamA, teamB, teamAPlayers, teamBPlayers, savedReplays, eventName,
+        externalScope: views[0].replayId || "all",
+        hideScopePills: true,
+        helpers: { mapAssetKey, mapLabel, mapIconImg, ratingTone, playerAvatar }
+      })).then((ctrl) => { deepCtrl = ctrl; });
+
+      Promise.resolve(window.HLTPCDeepStats?.mountMatchDeepStats(document.querySelector("#matchInlineRounds"), {
+        match, teamA, teamB, teamAPlayers, teamBPlayers, savedReplays, eventName,
+        externalScope: views[0].replayId || "all",
+        hideScopePills: true,
+        mode: "rounds-only",
+        helpers: { mapAssetKey, mapLabel, mapIconImg, ratingTone, playerAvatar }
+      })).then((ctrl) => { inlineRoundsCtrl = ctrl; });
+    }
+
+    const switchMasterView = (key) => {
+      const targetView = views.find((v) => v.key === key) || views[0];
+      document.querySelectorAll("[data-master-view]").forEach((btn) => {
+        const active = btn.dataset.masterView === targetView.key;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      document.querySelectorAll("[data-match-stats-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.matchStatsPanel !== targetView.key;
+      });
+      const kicker = document.querySelector("[data-match-view-kicker]");
+      if (kicker) kicker.textContent = `DESEMPENHO · ${targetView.label.toUpperCase()}`;
+      const mvpSlot = document.querySelector("#matchMvpSlot");
+      if (mvpSlot) mvpSlot.innerHTML = buildMvpCard(targetView.statistics.length ? targetView.statistics : stats);
+
+      const scopeId = targetView.replayId || "all";
+      deepCtrl?.setScope?.(scopeId);
+      inlineRoundsCtrl?.setScope?.(scopeId);
+      if (scopeId !== "all") demoCtrl?.selectByReplayId?.(scopeId);
+    };
+
+    document.querySelectorAll("[data-master-view]").forEach((btn) => {
+      btn.addEventListener("click", () => switchMasterView(btn.dataset.masterView));
+    });
+
+    document.querySelectorAll("[data-match-section]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.matchSection;
+        document.querySelectorAll("[data-match-section]").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll("[data-match-pane]").forEach((p) => { p.hidden = p.dataset.matchPane !== target; });
+      });
     });
   }
 

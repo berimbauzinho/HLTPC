@@ -10,13 +10,74 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   };
 
+  // Ícones oficiais vetoriais de CT, TR e Play minimalista (sem emojis ou setas feias)
+  const SIDE_ICONS = {
+    CT: `<svg class="ds-side-icon is-ct" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5L4.5 5.8v5.7c0 5 3.2 8.7 7.5 10 4.3-1.3 7.5-5 7.5-10V5.8L12 2.5z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="11.2" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M12 6.8v1.6M12 14v1.6M7.6 11.2h1.6M14.8 11.2h1.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+    T: `<svg class="ds-side-icon is-t" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.8"/><polygon points="12,5.6 13.7,10.1 18.4,10.4 14.7,13.4 15.9,18 12,15.3 8.1,18 9.3,13.4 5.6,10.4 10.3,10.1" fill="currentColor"/></svg>`,
+    play: `<svg class="ds-inline-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.5 3.1a.6.6 0 0 1 .9-.52l8 4.9a.6.6 0 0 1 0 1.04l-8 4.9a.6.6 0 0 1-.9-.52V3.1z"/></svg>`,
+    chevron: `<svg class="ds-inline-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>`
+  };
+
+  const WEAPON_SVG_MAP = {
+    "ak-47": "ak47", "ak47": "ak47",
+    "m4a4": "m4a1", "m4a1": "m4a1",
+    "m4a1-s": "m4a1_silencer", "m4a1 silencer": "m4a1_silencer", "m4a1_silencer": "m4a1_silencer",
+    "awp": "awp",
+    "desert eagle": "deagle", "deagle": "deagle",
+    "glock-18": "glock", "glock": "glock",
+    "usp-s": "usp_silencer", "usp silencer": "usp_silencer", "usp_silencer": "usp_silencer",
+    "p2000": "hkp2000", "hkp2000": "hkp2000",
+    "p250": "p250",
+    "five-seven": "fiveseven", "fiveseven": "fiveseven",
+    "tec-9": "tec9", "tec9": "tec9",
+    "cz75-auto": "cz75a", "cz75a": "cz75a",
+    "dual berettas": "elite", "elite": "elite",
+    "r8 revolver": "revolver", "revolver": "revolver",
+    "galil ar": "galilar", "galilar": "galilar",
+    "famas": "famas",
+    "sg 553": "sg556", "sg556": "sg556",
+    "aug": "aug",
+    "ssg 08": "ssg08", "ssg08": "ssg08",
+    "scar-20": "scar20", "scar20": "scar20",
+    "g3sg1": "g3sg1",
+    "mp9": "mp9",
+    "mac-10": "mac10", "mac10": "mac10",
+    "mp7": "mp7",
+    "mp5-sd": "mp5sd", "mp5sd": "mp5sd",
+    "ump-45": "ump45", "ump45": "ump45",
+    "p90": "p90",
+    "pp-bizon": "bizon", "bizon": "bizon",
+    "xm1014": "xm1014",
+    "mag-7": "mag7", "mag7": "mag7",
+    "nova": "nova",
+    "sawed-off": "sawedoff", "sawedoff": "sawedoff",
+    "m249": "m249",
+    "negev": "negev",
+    "he grenade": "hegrenade", "hegrenade": "hegrenade",
+    "molotov / inc.": "molotov", "molotov": "molotov", "incendiary": "incgrenade", "inferno": "inferno",
+    "zeus x27": "taser", "taser": "taser",
+    "faca": "knife", "knife": "knife"
+  };
+
+  function weaponIconImg(weaponName, cls = "") {
+    const raw = String(weaponName || "").trim().toLowerCase();
+    const key = WEAPON_SVG_MAP[raw] || WEAPON_SVG_MAP[raw.replace(/[^a-z0-9]/g, "")];
+    if (key) {
+      return `<img class="ds-weapon-svg ${cls}" src="./assets/weapons/${key}.svg" alt="" loading="lazy" />`;
+    }
+    if (raw.includes("knife") || raw.includes("faca") || raw.includes("bayonet")) {
+      return `<img class="ds-weapon-svg ${cls}" src="./assets/weapons/knife.svg" alt="" loading="lazy" />`;
+    }
+    return "";
+  }
+
   let bundlePromise = null;
   let cachedBundle = null;
 
   async function loadBundle() {
     if (cachedBundle) return cachedBundle;
     if (!bundlePromise) {
-      bundlePromise = fetch(`./assets/deep-analytics.json?v=1`)
+      bundlePromise = fetch(`./assets/deep-analytics.json?v=2`)
         .then((res) => (res.ok ? res.json() : null))
         .then((json) => { cachedBundle = json; return json; })
         .catch(() => null);
@@ -45,13 +106,18 @@
       if (!entry) continue;
       const list = entry[1]?.moments?.[momentType] || [];
       for (const m of list) {
-        out.push({ ...m, replayId, map: rep.meta?.mapLabel || rep.meta?.mapName || replayId });
+        out.push({
+          ...m,
+          replayId,
+          mapName: rep.meta?.mapName || "",
+          map: rep.meta?.mapLabel || rep.meta?.mapName || replayId
+        });
       }
     }
     return out;
   }
 
-  // --- Clickable Moments Compilation Modal (FiveStack-style, HLTPC UI) ---
+  // --- Modal limpo de Compilação de Lances (estilo HLTV/Leetify, sem slop) ---
   function ensureMomentsModal() {
     let modal = document.querySelector("#hltpcMomentsModal");
     if (modal) return modal;
@@ -80,7 +146,7 @@
 
   function openMomentsModal({ title, kicker, playerName, momentType, moments, matchContextByReplay = {} }) {
     const modal = ensureMomentsModal();
-    modal.querySelector("#dsModalKicker").textContent = kicker || "COMPILAÇÃO DE LANCES · REPLAY 2D / 3D";
+    modal.querySelector("#dsModalKicker").textContent = kicker || "LANCES DA DEMO";
     modal.querySelector("#dsModalTitle").textContent = title;
     const body = modal.querySelector("#dsModalBody");
 
@@ -90,30 +156,38 @@
       body.innerHTML = `<div class="ds-moments-list">${moments.map((m, idx) => {
         let desc = "";
         let badge = "";
+        const mapIcon = m.mapName && m.mapName.startsWith("de_")
+          ? `<img class="ds-moment-map-icon" src="./assets/maps/icon-${esc(m.mapName)}.png" alt="" />`
+          : "";
+        const wpnIcon = m.w ? weaponIconImg(m.w, "is-moment") : "";
         if (momentType === "missedTrades") {
-          desc = `<b>${esc(m.teammate)}</b> morreu para <b>${esc(m.killer)}</b> a ~${m.dist}m e não foi trocado em 5s`;
-          badge = `<span class="ds-pill is-bad">BAIT · ${m.dist}m</span>`;
+          desc = `<b>${esc(m.teammate)}</b> caiu para <b>${esc(m.killer)}</b> a ~${m.dist}m sem troca em 5s`;
+          badge = `<span class="ds-tag is-bad">Sem trade · ${m.dist}m</span>`;
         } else if (momentType === "tradeKills") {
-          desc = `Vingou <b>${esc(m.victim)}</b> eliminando <b>${esc(m.killer)}</b> (${esc(m.w)}) em ${m.dt}s`;
-          badge = `<span class="ds-pill is-good">TRADE · ${m.dt}s</span>`;
+          desc = `Vingou <b>${esc(m.victim)}</b> em <b>${esc(m.killer)}</b> ${wpnIcon}`;
+          badge = `<span class="ds-tag is-good">Trade · ${m.dt}s</span>`;
         } else if (momentType === "clutches") {
-          desc = `Situação <b>1v${m.vs}</b> (${esc(m.side || "")}) · ${m.kills} kill${m.kills === 1 ? "" : "s"} no clutch`;
-          badge = `<span class="ds-pill ${m.won ? "is-gold" : "is-muted"}">${m.won ? `GANHOU 1v${m.vs}` : `PERDEU 1v${m.vs}`}</span>`;
+          desc = `Clutch <b>1v${m.vs}</b> (${esc(m.side || "")}) · ${m.kills} abate${m.kills === 1 ? "" : "s"}`;
+          badge = `<span class="ds-tag ${m.won ? "is-gold" : "is-muted"}">${m.won ? `Venceu 1v${m.vs}` : `Tentou 1v${m.vs}`}</span>`;
         } else if (momentType === "openings") {
-          desc = `First Kill em <b>${esc(m.target)}</b> (${esc(m.w)}) · Round ${m.won ? "vencido" : "perdido"}`;
-          badge = `<span class="ds-pill ${m.won ? "is-good" : "is-muted"}">OPENING · ${esc(m.side || "")}</span>`;
+          desc = `First kill em <b>${esc(m.target)}</b> ${wpnIcon} · Round ${m.won ? "vencido" : "perdido"}`;
+          badge = `<span class="ds-tag ${m.won ? "is-good" : "is-muted"}">Opening · ${esc(m.side || "")}</span>`;
         } else if (momentType === "multiKills") {
-          desc = `<b>${m.count}K</b> no round (${esc(m.side || "")})`;
-          badge = `<span class="ds-pill is-gold">${m.count === 5 ? "ACE" : `${m.count}K`}</span>`;
+          desc = `<b>${m.count === 5 ? "ACE (5K)" : `${m.count}K`}</b> no round (${esc(m.side || "")})`;
+          badge = `<span class="ds-tag is-gold">${m.count === 5 ? "ACE" : `${m.count}K`}</span>`;
         }
         return `
-          <div class="ds-moment-row">
-            <div class="ds-moment-meta">
-              <span class="ds-moment-map">${esc(m.map)} · R${m.r} · ${fmtClock(m.sec)}</span>
-              ${badge}
+          <div class="ds-moment-item">
+            <div class="ds-moment-left">
+              <div class="ds-moment-top">
+                <span class="ds-moment-where">${mapIcon}<b>${esc(m.map)}</b> · R${m.r} · ${fmtClock(m.sec)}</span>
+                ${badge}
+              </div>
+              <p class="ds-moment-text">${desc}</p>
             </div>
-            <p class="ds-moment-desc">${desc}</p>
-            <button type="button" class="ds-watch-btn" data-watch-idx="${idx}">▶ Assistir lance (2D / 3D)</button>
+            <button type="button" class="ds-moment-play" data-watch-idx="${idx}" title="Abrir no Replay 2D / 3D">
+              ${SIDE_ICONS.play}<span>Assistir</span>
+            </button>
           </div>`;
       }).join("")}</div>`;
 
@@ -122,7 +196,7 @@
           const m = moments[Number(btn.dataset.watchIdx)];
           if (!m || !window.HLTPCDemoAnalyzer?.openHighlight) return;
           btn.disabled = true;
-          btn.textContent = "Abrindo replay…";
+          btn.innerHTML = `<span>Abrindo…</span>`;
           try {
             modal.hidden = true;
             document.body.style.overflow = "";
@@ -135,7 +209,7 @@
             });
           } catch (_) {
             btn.disabled = false;
-            btn.textContent = "Erro ao abrir replay";
+            btn.innerHTML = `${SIDE_ICONS.play}<span>Assistir</span>`;
           }
         });
       });
@@ -145,91 +219,151 @@
     document.body.style.overflow = "hidden";
   }
 
-  // --- 6-Axis SVG Radar Chart (HLTV / Leetify Style) ---
-  function computePlayerAxes(careerStats, deep) {
+  // --- 7 Atributos Oficiais estilo HLTV 3.0 ---
+  // Separação real entre Entrying (exposição/sacrifício no ataque + trades recebidos)
+  // e Opening (quem vence os opening duels e gera first blood).
+  function computeHLTVAttributes(careerStats, deep) {
     const s = careerStats || {};
     const rounds = Math.max(1, Number(deep?.rounds || s.rounds || 1));
-    const firepower = clamp(Math.round(((Number(s.rating || 1) - 0.55) / 1.05) * 60 + ((Number(s.adr || 70) - 50) / 60) * 40), 12, 99);
+    const totalKills = Math.max(1, Number(deep?.kills || s.kills || 1));
+    const tRounds = Math.max(1, Number(deep?.t?.rounds || Math.round(rounds * 0.5)));
+    const tDeaths = Math.max(1, Number(deep?.t?.deaths || Math.round((s.deaths || 1) * 0.5)));
 
-    const okPerRound = (Number(deep?.openingKills ?? s.openingKills ?? 0)) / rounds;
-    const odTotal = Number(deep?.openingKills ?? s.openingKills ?? 0) + Number(deep?.openingDeaths ?? s.openingDeaths ?? 0);
-    const okWin = odTotal ? (Number(deep?.openingKills ?? s.openingKills ?? 0) / odTotal) : 0.45;
-    const entrying = clamp(Math.round((okPerRound / 0.18) * 55 + okWin * 45), 12, 99);
+    // 1. Firepower (KPR, ADR, Multi-kills/round, Rounds com kill e impacto de dano)
+    const kpr = Number(deep?.kills ?? s.kills ?? 0) / rounds;
+    const adr = Number(s.adr || (kpr * 105));
+    const mkTotal = Number(deep ? (deep.mk2 + deep.mk3 * 1.6 + deep.mk4 * 2.2 + deep.mk5 * 3) : (s.multiKillRounds || 0));
+    const mkRate = mkTotal / rounds;
+    const rwkRate = deep?.roundsWithKill ? (deep.roundsWithKill / rounds) : Math.min(0.62, kpr * 0.68);
+    const firepower = clamp(Math.round(
+      clamp((kpr - 0.35) / 0.65, 0, 1) * 34 +
+      clamp((adr - 48) / 56, 0, 1) * 30 +
+      clamp(mkRate / 0.28, 0, 1) * 20 +
+      clamp((rwkRate - 0.30) / 0.32, 0, 1) * 16
+    ), 5, 99);
 
-    const tradeRate = deep?.tradeOpps ? (deep.tradeKills / deep.tradeOpps) : 0.18;
-    const tradedDeathRate = deep?.deaths ? (deep.tradedDeaths / deep.deaths) : 0.22;
-    const trading = clamp(Math.round((tradeRate / 0.32) * 65 + (tradedDeathRate / 0.35) * 35), 12, 99);
+    // 2. Entrying (HLTV: exposição de entry fragger no TR + mortes trocadas + vitórias ao abrir espaço)
+    const entryAtt = Number(deep?.entryAttempts ?? ((deep?.t?.openingKills || 0) + (deep?.t?.openingDeaths || 0)));
+    const entryAttRate = entryAtt / tRounds; // ~0.20 = média (1 de 5), >0.30 = entry dedicado
+    const tTradedPct = Number(deep?.tTradedDeaths || 0) / tDeaths;
+    const entryDeaths = Math.max(1, Number(deep?.t?.openingDeaths || 0));
+    const entryTradedRate = Number(deep?.entryTradedDeaths || 0) / entryDeaths;
+    const entrySacrificeWinRate = Number(deep?.entryDeathRoundWins || 0) / entryDeaths;
+    const entrying = deep
+      ? clamp(Math.round(
+          clamp(entryAttRate / 0.36, 0, 1) * 52 +
+          clamp(tTradedPct / 0.38, 0, 1) * 22 +
+          clamp(entryTradedRate / 0.50, 0, 1) * 14 +
+          clamp(entrySacrificeWinRate / 0.50, 0, 1) * 12
+        ), 5, 99)
+      : clamp(Math.round(((Number(s.openingKills || 0) + Number(s.openingDeaths || 0)) / rounds / 0.34) * 85), 5, 99);
 
+    // 3. Trading (Trade Kills por oportunidade em 5s, Trade Kills/round, mortes trocadas, baixo baiting)
+    const tradeConv = deep?.tradeOpps ? (deep.tradeKills / deep.tradeOpps) : 0.16;
+    const tradeKpr = Number(deep?.tradeKills || 0) / rounds;
+    const tradedDeathRate = deep?.deaths ? (deep.tradedDeaths / deep.deaths) : 0.20;
+    const baitPenalty = deep?.tradeOpps ? clamp((deep.missedTrades / deep.tradeOpps) - 0.38, 0, 0.35) * 45 : 0;
+    const trading = clamp(Math.round(
+      clamp(tradeConv / 0.36, 0, 1) * 48 +
+      clamp(tradeKpr / 0.16, 0, 1) * 27 +
+      clamp(tradedDeathRate / 0.36, 0, 1) * 25 -
+      baitPenalty
+    ), 5, 99);
+
+    // 4. Opening (HLTV: quem realmente extrai o first blood e vence os opening duels CT+TR)
+    const ok = Number(deep?.openingKills ?? s.openingKills ?? 0);
+    const od = Number(deep?.openingDeaths ?? s.openingDeaths ?? 0);
+    const okPerRound = ok / rounds;
+    const openingWinPct = (ok + od) > 0 ? (ok / (ok + od)) : 0.45;
+    const openingRoundConv = ok > 0 && deep ? (deep.openingWonRounds / ok) : 0.65;
+    const opening = clamp(Math.round(
+      clamp(okPerRound / 0.17, 0, 1) * 46 +
+      clamp((openingWinPct - 0.25) / 0.50, 0, 1) * 38 +
+      clamp((openingRoundConv - 0.45) / 0.45, 0, 1) * 16
+    ), 5, 99);
+
+    // 5. Closing (Clutches 1vX ganhos + taxa, kills em late-round / pós-plant e sobrevivência vitoriosa)
     const cl = sumClutches(deep?.clutches);
-    const clutchWinRate = cl.att ? (cl.won / cl.att) : 0.15;
-    const clutching = clamp(Math.round(clutchWinRate * 65 + Math.min(1, cl.won / 5) * 35), 12, 99);
+    const clutchWinRate = cl.att > 0 ? (cl.won / cl.att) : 0.12;
+    const clutchPerRound = cl.won / rounds;
+    const lateKpr = Number(deep?.lateRoundKills || 0) / rounds;
+    const survWinRate = deep?.wins ? (Number(deep.survivedWins || 0) / deep.wins) : 0.55;
+    const closing = clamp(Math.round(
+      clamp(clutchWinRate / 0.45, 0, 1) * 32 +
+      clamp(clutchPerRound / 0.045, 0, 1) * 24 +
+      clamp(lateKpr / 0.28, 0, 1) * 26 +
+      clamp((survWinRate - 0.35) / 0.45, 0, 1) * 18
+    ), 5, 99);
 
-    const utilPerRound = Number(s.utilityPerRound || 0);
-    const utility = clamp(Math.round((utilPerRound / 10) * 70 + Math.min(30, Number(deep?.plants || 0) * 2 + Number(deep?.defuses || 0) * 5)), 15, 99);
+    // 6. Sniping (AWP / Scout / Auto kills por round + participação sobre total de kills)
+    const sniperKills = Number(deep?.sniperKills ?? (
+      Number(deep?.weapons?.AWP?.k || 0) +
+      Number(deep?.weapons?.["SSG 08"]?.k || 0) +
+      Number(deep?.weapons?.["SCAR-20"]?.k || 0) +
+      Number(deep?.weapons?.G3SG1?.k || 0)
+    ));
+    const sniperShare = sniperKills / totalKills;
+    const sniperKpr = sniperKills / rounds;
+    const sniping = sniperKills === 0
+      ? 2
+      : clamp(Math.round(
+          clamp(sniperShare / 0.32, 0, 1) * 58 +
+          clamp(sniperKpr / 0.24, 0, 1) * 42
+        ), 3, 99);
 
-    const awpKills = Number(deep?.weapons?.AWP?.k || 0);
-    const totalK = Math.max(1, Number(deep?.kills || s.kills || 1));
-    const hsPct = Number(s.hs || (deep?.kills ? (deep.headshots / deep.kills) * 100 : 40));
-    const precision = clamp(Math.round((hsPct / 70) * 72 + Math.min(28, (awpKills / totalK) * 140)), 15, 99);
+    // 7. Utility (Dano utilitário por round, assistências de suporte e objetivos C4)
+    const utilDmgPerRound = Number(s.utilityPerRound || 0);
+    const apr = Number(s.apr || 0);
+    const objPerRound = (Number(deep?.plants || 0) + Number(deep?.defuses || 0) * 1.5) / rounds;
+    const utility = clamp(Math.round(
+      clamp(utilDmgPerRound / 10.5, 0, 1) * 58 +
+      clamp(apr / 0.26, 0, 1) * 24 +
+      clamp(objPerRound / 0.14, 0, 1) * 18
+    ), 5, 99);
 
-    const axes = [
-      { key: "firepower", label: "Firepower", score: firepower },
-      { key: "entrying", label: "Entrying", score: entrying },
-      { key: "trading", label: "Trading", score: trading },
-      { key: "clutching", label: "Clutching", score: clutching },
-      { key: "utility", label: "Utility", score: utility },
-      { key: "precision", label: "Mira / AWP", score: precision }
+    const attrs = [
+      { key: "firepower", label: "Firepower", score: firepower, tip: "Poder de fogo: KPR, ADR, multi-kills e consistência de abates por round." },
+      { key: "entrying", label: "Entrying", score: entrying, tip: "Abertura de espaço no TR: exposição como entry fragger, mortes trocadas pela equipe e rounds vencidos após abrir o bomb." },
+      { key: "trading", label: "Trading", score: trading, tip: "Eficiência de trade em 5s: conversão de oportunidades, velocidade de reação e baixo índice de bait." },
+      { key: "opening", label: "Opening", score: opening, tip: "First Blood: quem realmente vence os duelos iniciais (FK/round, taxa de vitória em openings e conversão do round)." },
+      { key: "closing", label: "Closing", score: closing, tip: "Fechamento de rounds: clutches 1vX vencidos, abates em late-round/pós-plant e sobrevivência em vitórias." },
+      { key: "sniping", label: "Sniping", score: sniping, tip: "Impacto com rifles de precisão (AWP / SSG 08): kills por round e participação sobre o total de abates." },
+      { key: "utility", label: "Utility", score: utility, tip: "Impacto utilitário: dano com HE/Molotov por round, assistências e participação em C4." }
     ];
 
-    // Archetype detection
-    let archetype = { label: "All-Rounder", tone: "gold", desc: "Equilibrado em múltiplas funções no servidor." };
-    const baitRatio = deep?.tradeOpps ? (deep.missedTrades / deep.tradeOpps) : 0;
-    const awpShare = awpKills / totalK;
-    if (firepower >= 82 && entrying >= 70) archetype = { label: "Star Carry", tone: "gold", desc: "Alto impacto constante, multi-kills e pressão de abertura." };
-    else if (awpShare >= 0.22) archetype = { label: "AWPer Letal", tone: "gold", desc: "Referência de sniper controlando linhas-chave dos mapas." };
-    else if (clutching >= 74 && cl.won >= 3) archetype = { label: "Clutch Master", tone: "good", desc: "Sangue frio decisivo em situações de desvantagem 1vX." };
-    else if (entrying >= 75) archetype = { label: "Entry Fragger", tone: "good", desc: "Abre espaço no mapa e puxa duelos de abertura." };
-    else if (trading >= 75) archetype = { label: "Trade Machine", tone: "good", desc: "Sempre pronto para vingar colegas em menos de 5 segundos." };
-    else if (baitRatio >= 0.44 && (deep?.missedTrades || 0) >= 25) archetype = { label: "Baiter Suspeito", tone: "bad", desc: "Alto volume de oportunidades de trade não convertidas." };
-    else if (utility >= 72) archetype = { label: "Suporte Utilitário", tone: "resenha", desc: "Contribuição forte com granadas, plants e apoio tático." };
+    // Arquétipo limpo baseado nos 7 atributos HLTV
+    let archetype = { label: "All-Rounder", tone: "gold", desc: "Perfil versátil com impacto equilibrado entre ataque, defesa e suporte." };
+    if (sniping >= 62) archetype = { label: "AWPer", tone: "gold", desc: "Referência de sniper controlando linhas-chave dos mapas." };
+    else if (firepower >= 80 && opening >= 68) archetype = { label: "Star Rifler", tone: "gold", desc: "Alto volume de dano, multi-kills e forte taxa de first blood." };
+    else if (entrying >= 70 && entrying > closing) archetype = { label: "Entry Fragger", tone: "good", desc: "Puxa o primeiro contato no ataque, cria espaço e gera trocas para o time." };
+    else if (closing >= 74) archetype = { label: "Closer / Lurker", tone: "good", desc: "Decisivo nos momentos finais do round e em situações de clutch 1vX." };
+    else if (trading >= 72) archetype = { label: "Trader / Suporte", tone: "good", desc: "Sempre conectado ao time para vingar colegas em menos de 5 segundos." };
+    else if (utility >= 72) archetype = { label: "Utility Support", tone: "resenha", desc: "Forte contribuição tática com dano utilitário, assistências e objetivos." };
 
-    return { axes, archetype };
+    return { attrs, archetype };
   }
 
-  function radarSvgMarkup(axes) {
-    const cx = 135;
-    const cy = 126;
-    const maxR = 86;
-    const rings = [0.25, 0.5, 0.75, 1];
-    const pointAt = (idx, ratio) => {
-      const angle = (-Math.PI / 2) + (idx * Math.PI * 2) / axes.length;
-      return [cx + Math.cos(angle) * maxR * ratio, cy + Math.sin(angle) * maxR * ratio];
-    };
-    const ringPolys = rings.map((r) => {
-      const pts = axes.map((_, i) => pointAt(i, r).map((v) => v.toFixed(1)).join(",")).join(" ");
-      return `<polygon points="${pts}" class="ds-radar-ring" />`;
-    }).join("");
-    const spokes = axes.map((_, i) => {
-      const [x, y] = pointAt(i, 1);
-      return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="ds-radar-spoke" />`;
-    }).join("");
-    const dataPts = axes.map((a, i) => pointAt(i, clamp(a.score / 100, 0.12, 1)));
-    const dataPoly = dataPts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ");
-    const dots = dataPts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" class="ds-radar-dot" />`).join("");
-    const labels = axes.map((a, i) => {
-      const [x, y] = pointAt(i, 1.24);
-      const anchor = Math.abs(x - cx) < 10 ? "middle" : x > cx ? "start" : "end";
-      return `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="${anchor}" class="ds-radar-label">${esc(a.label)}</text>`;
-    }).join("");
+  function signalBarsSvg(rating) {
+    const r = Number(rating || 0);
+    const active = r >= 1.25 ? 4 : r >= 1.08 ? 3 : r >= 0.94 ? 2 : 1;
+    const tone = r >= 1.1 ? "#84cc16" : r >= 0.95 ? "#eab308" : "#ef4444";
+    const heights = [4, 7, 10, 13];
+    return `<svg class="hltv3-signal" viewBox="0 0 18 14" aria-hidden="true">${heights.map((h, i) => `<rect x="${i * 4.5}" y="${14 - h}" width="3" height="${h}" rx="0.8" fill="${i < active ? tone : "rgba(255,255,255,0.14)"}"/>`).join("")}</svg>`;
+  }
 
-    return `
-      <svg class="ds-radar-svg" viewBox="0 0 270 252" role="img" aria-label="Radar de estilo de jogo">
-        ${ringPolys}
-        ${spokes}
-        <polygon points="${dataPoly}" class="ds-radar-area" />
-        ${dots}
-        ${labels}
-      </svg>`;
+  function hltvBarColor(score) {
+    if (score >= 75) return "is-elite";
+    if (score >= 50) return "is-strong";
+    if (score >= 30) return "is-mid";
+    return "is-low";
+  }
+
+  function avatarCircleHtml(name, helpers, sizeCls = "") {
+    if (helpers?.playerAvatar) {
+      return `<span class="ds-avatar-circle ${sizeCls}">${helpers.playerAvatar(name)}</span>`;
+    }
+    const initials = String(name || "?").trim().slice(0, 2).toUpperCase();
+    return `<span class="ds-avatar-circle ${sizeCls}"><i>${esc(initials)}</i></span>`;
   }
 
   // --- Map Pool & Playoffs vs Groups from all Supabase matches ---
@@ -333,7 +467,7 @@
     const s = careerSummary || {};
     const hasCareerStats = (s.rounds || 0) > 0 || (s.matches || 0) > 0;
 
-    const { axes, archetype } = computePlayerAxes(careerSummary, deep);
+    const { attrs, archetype } = computeHLTVAttributes(careerSummary, deep);
     const cl = sumClutches(deep?.clutches);
     const tradeRate = deep?.tradeOpps ? (deep.tradeKills / deep.tradeOpps) * 100 : 0;
     const baitRate = deep?.tradeOpps ? (deep.missedTrades / deep.tradeOpps) * 100 : 0;
@@ -354,25 +488,39 @@
       .sort((a, b) => b.k - a.k)
       .slice(0, 8);
 
-    const radarBlock = `
-      <section class="lt-panel ds-radar-panel">
-        <div class="ds-radar-left">
-          <span class="ds-kicker">PERFIL DE JOGO · HLTPC DEEP ANALYTICS</span>
-          <div class="ds-archetype-row">
-            <h3>${esc(player)}</h3>
-            <span class="ds-pill is-${archetype.tone}">${esc(archetype.label)}</span>
+    // Bloco HLTV 3.0 (7 atributos oficiais — estilo limpo idêntico à HLTV!)
+    const ratingVal = Number(s.rating || 0);
+    const hltvCardBlock = `
+      <section class="lt-panel hltv3-panel">
+        <div class="hltv3-head">
+          <div class="hltv3-head-left">
+            <span class="ds-kicker">PERFIL DE FUNÇÃO · PADRÃO HLTV</span>
+            <div class="ds-archetype-row">
+              <h3>${esc(player)}</h3>
+              <span class="ds-pill is-${archetype.tone}">${esc(archetype.label)}</span>
+            </div>
+            <p class="ds-muted">${esc(archetype.desc)}</p>
           </div>
-          <p class="ds-muted">${esc(archetype.desc)}</p>
-          <div class="ds-axes-bars">
-            ${axes.map((a) => `
-              <div class="ds-axis-row">
-                <span>${esc(a.label)}</span>
-                <i class="ds-bar"><em style="width:${a.score}%" class="${a.score >= 75 ? "is-high" : a.score <= 38 ? "is-low" : ""}"></em></i>
-                <b>${a.score}</b>
-              </div>`).join("")}
+          <div class="hltv3-rating-box">
+            <span class="hltv3-rating-lbl">Rating 3.0</span>
+            <div class="hltv3-rating-val">${signalBarsSvg(ratingVal)}<strong>${ratingVal ? ratingVal.toFixed(2) : "—"}</strong></div>
           </div>
         </div>
-        <div class="ds-radar-right">${radarSvgMarkup(axes)}</div>
+        <div class="hltv3-bars">
+          ${attrs.map((a) => `
+            <div class="hltv3-bar-item" title="${esc(a.tip)}">
+              <div class="hltv3-bar-top">
+                <span class="hltv3-bar-name">${esc(a.label)}</span>
+                <span class="hltv3-bar-score"><b>${a.score}</b><small>/100</small></span>
+              </div>
+              <div class="hltv3-bar-track">
+                <i class="${hltvBarColor(a.score)}" style="width:${a.score}%"></i>
+              </div>
+            </div>`).join("")}
+        </div>
+        <footer class="hltv3-footnote">
+          <span><b>Entrying</b> mede exposição e trocas geradas no ataque (TR) · <b>Opening</b> mede quem vence os duelos iniciais (First Blood).</span>
+        </footer>
       </section>`;
 
     const combatDetailsBlock = hasCareerStats ? `
@@ -414,23 +562,27 @@
             <span class="ds-kicker">TRADES &amp; BAITING · ${deep.mapsPlayed} MAPAS COM DEMO (${deep.rounds} ROUNDS)</span>
             <h3>Análise de Trades &amp; Índice Baiter</h3>
           </div>
-          <small class="ds-hint">Clique nos cards com ▶ para abrir a compilação dos lances no Replay 2D / 3D</small>
+          <div class="ds-head-actions">
+            <button type="button" class="ds-action-link" data-ds-moment="clutches">${SIDE_ICONS.play}<span>Clutches (${cl.won}/${cl.att})</span></button>
+            <button type="button" class="ds-action-link" data-ds-moment="openings">${SIDE_ICONS.play}<span>Openings (${deep.openingKills})</span></button>
+            <button type="button" class="ds-action-link" data-ds-moment="multiKills">${SIDE_ICONS.play}<span>Multi-Kills (${deep.mk2 + deep.mk3 + deep.mk4 + deep.mk5})</span></button>
+          </div>
         </header>
         <div class="ds-kpi-grid five">
           <article class="ds-kpi">
-            <small>OPORTUNIDADES DE TRADE</small>
+            <small>OPORTUNIDADES</small>
             <b>${deep.tradeOpps}</b>
-            <span>colega morreu a ≤19m</span>
+            <span>aliado caiu a ≤19m</span>
           </article>
           <button type="button" class="ds-kpi is-clickable is-good" data-ds-moment="tradeKills">
-            <small>TRADES FEITOS ▶</small>
+            <div class="ds-kpi-top"><small>TRADES FEITOS</small><span class="ds-kpi-open">Lances ${SIDE_ICONS.chevron}</span></div>
             <b>${deep.tradeKills}</b>
-            <span>${tradeRate.toFixed(0)}% conversão${deep.avgTradeSec ? ` · ${deep.avgTradeSec}s médio` : ""}</span>
+            <span>${tradeRate.toFixed(0)}% conversão${deep.avgTradeSec ? ` · ${deep.avgTradeSec}s` : ""}</span>
           </button>
           <button type="button" class="ds-kpi is-clickable is-bad" data-ds-moment="missedTrades">
-            <small>BAITS / TRADES PERDIDOS ▶</small>
+            <div class="ds-kpi-top"><small>BAITS / SEM TRADE</small><span class="ds-kpi-open">Lances ${SIDE_ICONS.chevron}</span></div>
             <b>${deep.missedTrades}</b>
-            <span>${baitRate.toFixed(0)}% das oportunidades</span>
+            <span>${baitRate.toFixed(0)}% não convertidos</span>
           </button>
           <article class="ds-kpi">
             <small>MORTES TROCADAS</small>
@@ -438,15 +590,10 @@
             <span>${deep.tradedDeaths} de ${deep.deaths} mortes</span>
           </article>
           <article class="ds-kpi">
-            <small>ÚLTIMO VIVO (DERROTA)</small>
+            <small>ÚLTIMO VIVO</small>
             <b>${deep.lastAliveLosses}×</b>
-            <span>save / sobrou no round</span>
+            <span>sobrou na derrota</span>
           </article>
-        </div>
-        <div class="ds-quick-moments">
-          <button type="button" class="ds-chip-btn" data-ds-moment="clutches">▶ Ver Clutches (${cl.won}/${cl.att})</button>
-          <button type="button" class="ds-chip-btn" data-ds-moment="openings">▶ Ver Opening Kills (${deep.openingKills})</button>
-          <button type="button" class="ds-chip-btn" data-ds-moment="multiKills">▶ Ver Multi-Kills (${deep.mk2 + deep.mk3 + deep.mk4 + deep.mk5})</button>
         </div>
       </section>` : "";
 
@@ -456,13 +603,16 @@
           <div><span class="ds-kicker">DESEMPENHO POR LADO</span><h3>Split CT vs TR</h3></div>
         </header>
         <div class="ds-sides-grid">
-          ${[["ct", "LADO CT · DEFESA", deep.ct, "is-ct"], ["t", "LADO TR · ATAQUE", deep.t, "is-t"]].map(([, title, st, cls]) => {
+          ${[["CT", "Counter-Terrorists", deep.ct, "is-ct"], ["T", "Terrorists", deep.t, "is-t"]].map(([sideCode, title, st, cls]) => {
             const kd = st.deaths ? (st.kills / st.deaths) : st.kills;
             const kpr = st.rounds ? (st.kills / st.rounds) : 0;
             const hs = st.kills ? (st.hs / st.kills) * 100 : 0;
             return `
               <article class="ds-side-card ${cls}">
-                <header><strong>${title}</strong><span>${st.rounds} rounds · ${pct(st.wins, st.rounds)} vitórias</span></header>
+                <header>
+                  <div class="ds-side-title">${SIDE_ICONS[sideCode]}<strong>${title}</strong></div>
+                  <span>${st.rounds} rounds · ${pct(st.wins, st.rounds)} vitórias</span>
+                </header>
                 <div class="ds-side-stats">
                   <div><small>K–D</small><b>${st.kills}–${st.deaths}</b></div>
                   <div><small>K/D</small><b>${kd.toFixed(2)}</b></div>
@@ -481,7 +631,7 @@
         <section class="lt-panel ds-section">
           <header class="ds-sec-head">
             <div><span class="ds-kicker">SANGUE FRIO · 1vX</span><h3>Clutches (${cl.won} vencidos de ${cl.att})</h3></div>
-            <button type="button" class="ds-chip-btn sm" data-ds-moment="clutches">▶ Assistir</button>
+            <button type="button" class="ds-action-link" data-ds-moment="clutches">${SIDE_ICONS.play}<span>Ver lances</span></button>
           </header>
           <div class="ds-clutch-grid">
             ${["1", "2", "3", "4", "5"].map((n) => {
@@ -492,7 +642,7 @@
           <div class="ds-obj-row">
             <span>C4 Plantadas: <b>${deep.plants}</b></span>
             <span>C4 Desarmadas: <b>${deep.defuses}</b></span>
-            <span>Win% pós-Opening Kill: <b>${pct(deep.openingWonRounds, deep.openingKills)}</b></span>
+            <span>Win% pós-Opening: <b>${pct(deep.openingWonRounds, deep.openingKills)}</b></span>
           </div>
         </section>
 
@@ -503,7 +653,7 @@
           <div class="ds-weapons-list">
             ${weaponsList.map((w) => `
               <div class="ds-weapon-row">
-                <span class="ds-w-name">${esc(w.name)}</span>
+                <span class="ds-w-name">${weaponIconImg(w.name)}<em>${esc(w.name)}</em></span>
                 <i class="ds-bar"><em style="width:${Math.min(100, w.share * 1.8).toFixed(0)}%"></em></i>
                 <b>${w.k}</b>
                 <small>${w.hsPct.toFixed(0)}% HS</small>
@@ -518,12 +668,29 @@
           <div><span class="ds-kicker">CONFRONTO DIRETO · H2H</span><h3>Rivalidades no Servidor</h3></div>
         </header>
         <div class="ds-rivals-highlights">
-          ${fregues ? `<a class="ds-rival-card is-good" href="#jogador/${encodeURIComponent(fregues.opp)}"><small>MAIOR FREGUÊS (VÍTIMA)</small><strong>${esc(fregues.opp)}</strong><span>${fregues.k}–${fregues.d} (${fregues.diff > 0 ? "+" : ""}${fregues.diff})</span></a>` : ""}
-          ${carrasco ? `<a class="ds-rival-card is-bad" href="#jogador/${encodeURIComponent(carrasco.opp)}"><small>MAIOR CARRASCO</small><strong>${esc(carrasco.opp)}</strong><span>${carrasco.k}–${carrasco.d} (${carrasco.diff > 0 ? "+" : ""}${carrasco.diff})</span></a>` : ""}
+          ${fregues ? `
+            <a class="ds-rival-card is-good" href="#jogador/${encodeURIComponent(fregues.opp)}">
+              ${avatarCircleHtml(fregues.opp, helpers, "lg")}
+              <div class="ds-rival-copy">
+                <small>MAIOR FREGUÊS</small>
+                <strong>${esc(fregues.opp)}</strong>
+                <span>${fregues.k}–${fregues.d} (${fregues.diff > 0 ? "+" : ""}${fregues.diff})</span>
+              </div>
+            </a>` : ""}
+          ${carrasco ? `
+            <a class="ds-rival-card is-bad" href="#jogador/${encodeURIComponent(carrasco.opp)}">
+              ${avatarCircleHtml(carrasco.opp, helpers, "lg")}
+              <div class="ds-rival-copy">
+                <small>MAIOR CARRASCO</small>
+                <strong>${esc(carrasco.opp)}</strong>
+                <span>${carrasco.k}–${carrasco.d} (${carrasco.diff > 0 ? "+" : ""}${carrasco.diff})</span>
+              </div>
+            </a>` : ""}
         </div>
         <div class="ds-h2h-chips">
           ${topRivals.map((r) => `
             <a class="ds-h2h-chip ${r.diff > 0 ? "is-good" : r.diff < 0 ? "is-bad" : ""}" href="#jogador/${encodeURIComponent(r.opp)}">
+              ${avatarCircleHtml(r.opp, helpers, "sm")}
               <span>${esc(r.opp)}</span>
               <b>${r.k}–${r.d}</b>
             </a>`).join("")}
@@ -564,17 +731,17 @@
         </div></div>
       </section>` : "";
 
-    container.innerHTML = `<div class="ds-stack">${radarBlock}${combatDetailsBlock}${tradesBlock}${sideSplitBlock}${clutchesAndWeaponsBlock}${rivalriesBlock}${mapPoolBlock}</div>`;
+    container.innerHTML = `<div class="ds-stack">${hltvCardBlock}${combatDetailsBlock}${tradesBlock}${sideSplitBlock}${clutchesAndWeaponsBlock}${rivalriesBlock}${mapPoolBlock}</div>`;
 
     container.querySelectorAll("[data-ds-moment]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const type = btn.dataset.dsMoment;
         const titles = {
-          tradeKills: `Trades feitos por ${player}`,
-          missedTrades: `Baits / Trades perdidos de ${player}`,
-          clutches: `Clutches 1vX de ${player}`,
-          openings: `Opening Kills de ${player}`,
-          multiKills: `Multi-Kills de ${player}`
+          tradeKills: `Trades feitos · ${player}`,
+          missedTrades: `Baits / Sem trade · ${player}`,
+          clutches: `Clutches 1vX · ${player}`,
+          openings: `Opening Kills · ${player}`,
+          multiKills: `Multi-Kills · ${player}`
         };
         const moments = collectPlayerMoments(bundle, player, type);
         openMomentsModal({ title: titles[type] || "Momentos", playerName: player, momentType: type, moments });
@@ -583,7 +750,7 @@
   }
 
   // ============================================================================
-  // 2. MATCH PAGE — DEEP DIVE PANEL (Trades/Baiters, 5v5 Matrix, Rounds, Sides)
+  // 2. MATCH PAGE — DEEP DIVE PANEL (sincronizado com o seletor único de mapa!)
   // ============================================================================
   function mergeReplaysForMatch(replays, teamA, teamB, teamAPlayers, teamBPlayers) {
     const teamASet = new Set(teamAPlayers.map((n) => n.toLowerCase()));
@@ -669,33 +836,157 @@
     return { players, teamSides, mapSideToTeam };
   }
 
-  async function mountMatchDeepStats(container, { match, teamA, teamB, teamAPlayers, teamBPlayers, savedReplays, eventName, helpers }) {
-    if (!container || !savedReplays?.length) return;
+  function buildRoundHistoryMarkup(selected, agg, teamA, teamB) {
+    const reasonIcon = (r) => ({ bomb_exploded: "💥", bomb_defused: "🔧", time_ran_out: "⏱", ct_killed: "☠", t_killed: "☠" }[r] || "●");
+    const reasonText = (r) => ({ bomb_exploded: "Bomba explodiu", bomb_defused: "Bomba desarmada", time_ran_out: "Tempo esgotou", ct_killed: "Eliminação dos CTs", t_killed: "Eliminação dos TRs" }[r] || "Round vencido");
+
+    const blocks = selected.map((sr, mapIdx) => {
+      const rep = sr.data;
+      const mapName = String(rep.meta?.mapName || sr.mapKey || "").toLowerCase();
+      const hasMapArt = mapName.startsWith("de_");
+      const { teamAKey } = agg.mapSideToTeam(rep);
+      const rounds = rep.rounds || [];
+      const scoreA = rounds.filter((r) => r.wt === teamAKey).length;
+      const scoreB = rounds.length - scoreA;
+      const scoreLabel = sr.score || `${scoreA} – ${scoreB}`;
+      const clutches = [];
+      for (const [pName, p] of Object.entries(rep.players || {})) {
+        for (const c of (p.moments?.clutches || [])) {
+          if (c.won) clutches.push({ ...c, player: pName, replayId: sr.id, map: sr.label });
+        }
+      }
+      const topSwings = rounds
+        .filter((r) => r.topSwing && Math.abs(r.topSwing.pp) >= 20)
+        .sort((a, b) => Math.abs(b.topSwing.pp) - Math.abs(a.topSwing.pp))
+        .slice(0, 4);
+
+      const renderTeamRow = (teamLabel, isTeamA) => `
+        <div class="ds-hr-row">
+          <span class="ds-hr-team">${esc(teamLabel)}</span>
+          <div class="ds-hr-track">
+            ${rounds.map((rd, idx) => {
+              const wonByThisTeam = isTeamA ? (rd.wt === teamAKey) : (rd.wt !== teamAKey);
+              const halfBreak = idx === 12 || (idx > 23 && (idx - 24) % 3 === 0);
+              const sideCls = rd.w === "CT" ? "win-ct" : "win-t";
+              const tip = `Round ${rd.d} (${rd.ct}:${rd.t}) · ${wonByThisTeam ? esc(teamLabel) : esc(isTeamA ? teamB : teamA)} venceu como ${rd.w} (${reasonText(rd.r)}) · First Kill: ${esc(rd.fk?.a || "—")}`;
+              return `${halfBreak ? `<span class="ds-hr-sep" aria-hidden="true"></span>` : ""}
+                <button type="button" class="ds-hr-cell ${wonByThisTeam ? sideCls : "is-empty"}"
+                  data-jump-replay="${esc(sr.id)}" data-jump-round="${rd.n}" data-jump-sec="0" title="${tip}">
+                  ${wonByThisTeam ? `<b>${reasonIcon(rd.r)}</b>${rd.clutch ? `<em>1v${rd.clutch.vs}</em>` : ""}` : `<i></i>`}
+                </button>`;
+            }).join("")}
+          </div>
+        </div>`;
+
+      return `
+        <article class="ds-round-map-block">
+          <header class="ds-round-map-banner${hasMapArt ? " has-art" : ""}" ${hasMapArt ? `style="--map-bg: url('./assets/maps/bg-${esc(mapName)}.jpg')"` : ""}>
+            <div class="ds-rmb-left">
+              ${hasMapArt ? `<img class="ds-rmb-icon" src="./assets/maps/icon-${esc(mapName)}.png" alt="" />` : ""}
+              <div>
+                <span class="ds-rmb-kicker">${selected.length > 1 ? `MAPA ${mapIdx + 1}` : "HISTÓRICO DE ROUNDS"}</span>
+                <strong>${esc(sr.label)}</strong>
+              </div>
+            </div>
+            <div class="ds-rmb-right">
+              <span class="ds-rmb-score">${esc(scoreLabel)}</span>
+              <button type="button" class="ds-rmb-replay" data-jump-replay="${esc(sr.id)}" data-jump-round="1" data-jump-sec="0">${SIDE_ICONS.play}<span>Replay</span></button>
+            </div>
+          </header>
+          <div class="ds-round-map-body">
+            <div class="ds-hltv-rounds">
+              <div class="ds-hr-row is-head">
+                <span class="ds-hr-team">ROUND</span>
+                <div class="ds-hr-track">
+                  ${rounds.map((rd, idx) => {
+                    const halfBreak = idx === 12 || (idx > 23 && (idx - 24) % 3 === 0);
+                    return `${halfBreak ? `<span class="ds-hr-sep is-label" title="Troca de lados">⇄</span>` : ""}
+                      <span class="ds-hr-num ${rd.pistol ? "is-pistol" : ""}" title="${rd.pistol ? "Pistol Round" : `Round ${rd.d}`}">${rd.d}</span>`;
+                  }).join("")}
+                </div>
+              </div>
+              ${renderTeamRow(teamA, true)}
+              ${renderTeamRow(teamB, false)}
+            </div>
+            ${(clutches.length || topSwings.length) ? `
+              <div class="ds-decisive-box">
+                <span class="ds-decisive-title">LANCES DECISIVOS</span>
+                <div class="ds-highlights-mini">
+                  ${clutches.map((c) => `
+                    <button type="button" class="ds-hl-pill is-gold" data-jump-replay="${esc(sr.id)}" data-jump-round="${c.r}" data-jump-sec="${Math.max(0, c.sec - 3)}" data-jump-player="${esc(c.player)}">
+                      ${SIDE_ICONS.play}<span>Clutch 1v${c.vs} · <b>${esc(c.player)}</b> (R${c.r})</span>
+                    </button>`).join("")}
+                  ${topSwings.map((rd) => `
+                    <button type="button" class="ds-hl-pill" data-jump-replay="${esc(sr.id)}" data-jump-round="${rd.n}" data-jump-sec="${Math.max(0, (rd.topSwing.sec || 0) - 3)}" data-jump-player="${esc(rd.topSwing.a)}">
+                      ${SIDE_ICONS.play}<span>R${rd.d} · <b>${esc(rd.topSwing.a)}</b> (+${Math.abs(rd.topSwing.pp).toFixed(0)}%)</span>
+                    </button>`).join("")}
+                </div>
+              </div>` : ""}
+          </div>
+        </article>`;
+    }).join("");
+
+    return `${blocks}
+      <div class="ds-round-legend is-shared">
+        <span><i class="dot ct"></i> CT</span>
+        <span><i class="dot t"></i> TR</span>
+        <span>⇄ Intervalo</span>
+        <span>☠ Eliminação · 💥 Bomba · 🔧 Defuse · ⏱ Tempo</span>
+      </div>`;
+  }
+
+  async function mountMatchDeepStats(container, { match, teamA, teamB, teamAPlayers, teamBPlayers, savedReplays, eventName, helpers, externalScope = "all", hideScopePills = false, mode = "full" }) {
+    if (!container || !savedReplays?.length) return null;
     const bundle = await loadBundle();
-    if (!bundle?.replays) return;
+    if (!bundle?.replays) return null;
 
     const matchedReplays = savedReplays
       .map((sr) => ({ ...sr, data: bundle.replays[sr.id] }))
       .filter((sr) => Boolean(sr.data));
-    if (!matchedReplays.length) return;
+    if (!matchedReplays.length) return null;
 
-    let activeScope = "all"; // "all" or replayId
-    let activeSubtab = "trades"; // "trades" | "matrix" | "rounds" | "tactics"
+    let activeScope = externalScope || "all";
+    let activeSubtab = "trades"; // "trades" | "matrix" | "tactics" | "rounds"
 
     const matchContextByReplay = {};
     matchedReplays.forEach((sr) => {
       matchContextByReplay[sr.id] = { teamA, teamB, teamAPlayers, teamBPlayers, eventName: `${eventName} · ${sr.label}` };
     });
 
+    const bindJumpButtons = () => {
+      container.querySelectorAll("[data-jump-replay]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!window.HLTPCDemoAnalyzer?.openHighlight) return;
+          const rid = b.dataset.jumpReplay;
+          await window.HLTPCDemoAnalyzer.openHighlight({
+            replayId: rid,
+            roundNumber: Number(b.dataset.jumpRound || 1),
+            focusPlayer: b.dataset.jumpPlayer || "",
+            startSec: Number(b.dataset.jumpSec || 0),
+            matchContext: matchContextByReplay[rid] || { teamA, teamB, teamAPlayers, teamBPlayers, eventName }
+          });
+        });
+      });
+    };
+
     const render = () => {
-      const selected = activeScope === "all" ? matchedReplays : matchedReplays.filter((sr) => sr.id === activeScope);
+      const selected = activeScope === "all" || !matchedReplays.some((sr) => sr.id === activeScope)
+        ? matchedReplays
+        : matchedReplays.filter((sr) => sr.id === activeScope);
       const replayIds = selected.map((sr) => sr.id);
       const agg = mergeReplaysForMatch(selected.map((sr) => sr.data), teamA, teamB, teamAPlayers, teamBPlayers);
+
+      if (mode === "rounds-only") {
+        container.innerHTML = `<section class="ds-rounds-inline">${buildRoundHistoryMarkup(selected, agg, teamA, teamB)}</section>`;
+        bindJumpButtons();
+        return;
+      }
+
       const allPlayers = Object.values(agg.players);
       const topBaiter = [...allPlayers].sort((a, b) => b.missedTrades - a.missedTrades || b.tradeOpps - a.tradeOpps)[0];
       const topTrader = [...allPlayers].filter((p) => p.tradeOpps >= 4).sort((a, b) => (b.tradeKills / b.tradeOpps) - (a.tradeKills / a.tradeOpps) || b.tradeKills - a.tradeKills)[0];
 
-      const scopePills = matchedReplays.length > 1 ? `
+      const scopePills = !hideScopePills && matchedReplays.length > 1 ? `
         <div class="ds-scope-pills">
           <button type="button" class="${activeScope === "all" ? "active" : ""}" data-ds-scope="all">Série completa (${matchedReplays.length} mapas)</button>
           ${matchedReplays.map((sr) => `<button type="button" class="${activeScope === sr.id ? "active" : ""}" data-ds-scope="${esc(sr.id)}">${esc(sr.label)}${sr.score ? ` · ${esc(sr.score)}` : ""}</button>`).join("")}
@@ -705,8 +996,8 @@
         <nav class="ds-subtabs" role="tablist">
           <button type="button" role="tab" class="${activeSubtab === "trades" ? "active" : ""}" data-ds-tab="trades">Trades &amp; Baiters</button>
           <button type="button" role="tab" class="${activeSubtab === "matrix" ? "active" : ""}" data-ds-tab="matrix">Duelos 5v5 (H2H)</button>
-          <button type="button" role="tab" class="${activeSubtab === "rounds" ? "active" : ""}" data-ds-tab="rounds">Histórico de Rounds</button>
           <button type="button" role="tab" class="${activeSubtab === "tactics" ? "active" : ""}" data-ds-tab="tactics">Tático &amp; CT/TR</button>
+          <button type="button" role="tab" class="${activeSubtab === "rounds" ? "active" : ""}" data-ds-tab="rounds">Histórico de Rounds</button>
         </nav>`;
 
       let panel = "";
@@ -717,20 +1008,18 @@
           <div class="ds-spotlights">
             ${topBaiter ? `
               <div class="ds-spotlight is-bad">
-                <span>🎯 MAIOR BAITER DO SERVIDOR</span>
-                <strong>${esc(topBaiter.name)} <small>(${esc(topBaiter.team)})</small></strong>
+                <div class="ds-spot-top">${avatarCircleHtml(topBaiter.name, helpers, "md")}<div><span>MAIOR BAITER</span><strong>${esc(topBaiter.name)} <small>(${esc(topBaiter.team)})</small></strong></div></div>
                 <p>${topBaiter.missedTrades} trades perdidos em ${topBaiter.tradeOpps} oportunidades · ${topBaiter.lastAliveLosses}× último vivo na derrota</p>
               </div>` : ""}
             ${topTrader ? `
               <div class="ds-spotlight is-good">
-                <span>⚡ MELHOR TRADER DA PARTIDA</span>
-                <strong>${esc(topTrader.name)} <small>(${esc(topTrader.team)})</small></strong>
+                <div class="ds-spot-top">${avatarCircleHtml(topTrader.name, helpers, "md")}<div><span>MELHOR TRADER</span><strong>${esc(topTrader.name)} <small>(${esc(topTrader.team)})</small></strong></div></div>
                 <p>${topTrader.tradeKills}/${topTrader.tradeOpps} trades convertidos (${pct(topTrader.tradeKills, topTrader.tradeOpps)})${topTrader.avgTradeSec ? ` · ${topTrader.avgTradeSec}s de reação` : ""}</p>
               </div>` : ""}
           </div>
-          <p class="ds-hint-bar">Clique em qualquer número destacado em <b>Trades</b> ou <b>Baits</b> para abrir a compilação dos lances direto no Replay 2D / 3D.</p>
+          <p class="ds-hint-bar">Clique nos valores de <b>Trades</b> ou <b>Baits</b> para abrir os lances direto no Replay.</p>
           <div class="ds-table-wrap"><div class="ds-table ds-cols-trades">
-            <header><span>Jogador</span><span>Oport.</span><span>Trades ▶</span><span>Taxa</span><span>Baits ▶</span><span>Trocado%</span><span>Tempo</span><span>Últ. Vivo</span></header>
+            <header><span>Jogador</span><span>Oport.</span><span>Trades</span><span>Taxa</span><span>Baits</span><span>Trocado%</span><span>Tempo</span><span>Últ. Vivo</span></header>
             ${sorted.map((p) => `
               <div class="ds-row ${p.name === topBaiter?.name && p.missedTrades > 0 ? "is-bait-highlight" : ""}">
                 <a class="ds-player-cell" href="#jogador/${encodeURIComponent(p.name)}"><b>${esc(p.name)}</b><small>${esc(p.team)}</small></a>
@@ -770,107 +1059,13 @@
             </table>
           </div>`;
       } else if (activeSubtab === "rounds") {
-        const reasonIcon = (r) => ({ bomb_exploded: "💥", bomb_defused: "🔧", time_ran_out: "⏱", ct_killed: "☠", t_killed: "☠" }[r] || "●");
-        const reasonText = (r) => ({ bomb_exploded: "Bomba explodiu", bomb_defused: "Bomba desarmada", time_ran_out: "Tempo esgotou", ct_killed: "Eliminação dos CTs", t_killed: "Eliminação dos TRs" }[r] || "Round vencido");
-        const blocks = selected.map((sr, mapIdx) => {
-          const rep = sr.data;
-          const mapName = String(rep.meta?.mapName || sr.mapKey || "").toLowerCase();
-          const hasMapArt = mapName.startsWith("de_");
-          const { teamAKey } = agg.mapSideToTeam(rep);
-          const rounds = rep.rounds || [];
-          const scoreA = rounds.filter((r) => r.wt === teamAKey).length;
-          const scoreB = rounds.length - scoreA;
-          const scoreLabel = sr.score || `${scoreA} – ${scoreB}`;
-          const clutches = [];
-          for (const [pName, p] of Object.entries(rep.players || {})) {
-            for (const c of (p.moments?.clutches || [])) {
-              if (c.won) clutches.push({ ...c, player: pName, replayId: sr.id, map: sr.label });
-            }
-          }
-          const topSwings = rounds
-            .filter((r) => r.topSwing && Math.abs(r.topSwing.pp) >= 20)
-            .sort((a, b) => Math.abs(b.topSwing.pp) - Math.abs(a.topSwing.pp))
-            .slice(0, 4);
-
-          const renderTeamRow = (teamLabel, isTeamA) => `
-            <div class="ds-hr-row">
-              <span class="ds-hr-team">${esc(teamLabel)}</span>
-              <div class="ds-hr-track">
-                ${rounds.map((rd, idx) => {
-                  const wonByThisTeam = isTeamA ? (rd.wt === teamAKey) : (rd.wt !== teamAKey);
-                  const halfBreak = idx === 12 || (idx > 23 && (idx - 24) % 3 === 0);
-                  const sideCls = rd.w === "CT" ? "win-ct" : "win-t";
-                  const tip = `Round ${rd.d} (${rd.ct}:${rd.t}) · ${wonByThisTeam ? esc(teamLabel) : esc(isTeamA ? teamB : teamA)} venceu como ${rd.w} (${reasonText(rd.r)}) · First Kill: ${esc(rd.fk?.a || "—")}`;
-                  return `${halfBreak ? `<span class="ds-hr-sep" aria-hidden="true"></span>` : ""}
-                    <button type="button" class="ds-hr-cell ${wonByThisTeam ? sideCls : "is-empty"}"
-                      data-jump-replay="${esc(sr.id)}" data-jump-round="${rd.n}" data-jump-sec="0" title="${tip}">
-                      ${wonByThisTeam ? `<b>${reasonIcon(rd.r)}</b>${rd.clutch ? `<em>1v${rd.clutch.vs}</em>` : ""}` : `<i></i>`}
-                    </button>`;
-                }).join("")}
-              </div>
-            </div>`;
-
-          return `
-            <article class="ds-round-map-block">
-              <header class="ds-round-map-banner${hasMapArt ? " has-art" : ""}" ${hasMapArt ? `style="--map-bg: url('./assets/maps/bg-${esc(mapName)}.jpg')"` : ""}>
-                <div class="ds-rmb-left">
-                  ${hasMapArt ? `<img class="ds-rmb-icon" src="./assets/maps/icon-${esc(mapName)}.png" alt="" />` : ""}
-                  <div>
-                    <span class="ds-rmb-kicker">${selected.length > 1 ? `MAPA ${mapIdx + 1}` : "MAPA"}</span>
-                    <strong>${esc(sr.label)}</strong>
-                  </div>
-                </div>
-                <div class="ds-rmb-right">
-                  <span class="ds-rmb-score">${esc(scoreLabel)}</span>
-                  <button type="button" class="ds-rmb-replay" data-jump-replay="${esc(sr.id)}" data-jump-round="1" data-jump-sec="0">▶ Replay</button>
-                </div>
-              </header>
-              <div class="ds-round-map-body">
-                <div class="ds-hltv-rounds">
-                  <div class="ds-hr-row is-head">
-                    <span class="ds-hr-team">ROUND</span>
-                    <div class="ds-hr-track">
-                      ${rounds.map((rd, idx) => {
-                        const halfBreak = idx === 12 || (idx > 23 && (idx - 24) % 3 === 0);
-                        return `${halfBreak ? `<span class="ds-hr-sep is-label" title="Troca de lados">⇄</span>` : ""}
-                          <span class="ds-hr-num ${rd.pistol ? "is-pistol" : ""}" title="${rd.pistol ? "Pistol Round" : `Round ${rd.d}`}">${rd.d}</span>`;
-                      }).join("")}
-                    </div>
-                  </div>
-                  ${renderTeamRow(teamA, true)}
-                  ${renderTeamRow(teamB, false)}
-                </div>
-                ${(clutches.length || topSwings.length) ? `
-                  <div class="ds-decisive-box">
-                    <span class="ds-decisive-title">LANCES DECISIVOS</span>
-                    <div class="ds-highlights-mini">
-                      ${clutches.map((c) => `
-                        <button type="button" class="ds-hl-pill is-gold" data-jump-replay="${esc(sr.id)}" data-jump-round="${c.r}" data-jump-sec="${Math.max(0, c.sec - 3)}" data-jump-player="${esc(c.player)}">
-                          ▶ CLUTCH 1v${c.vs} · <b>${esc(c.player)}</b> (R${c.r})
-                        </button>`).join("")}
-                      ${topSwings.map((rd) => `
-                        <button type="button" class="ds-hl-pill" data-jump-replay="${esc(sr.id)}" data-jump-round="${rd.n}" data-jump-sec="${Math.max(0, (rd.topSwing.sec || 0) - 3)}" data-jump-player="${esc(rd.topSwing.a)}">
-                          ▶ R${rd.d} · <b>${esc(rd.topSwing.a)}</b> (+${Math.abs(rd.topSwing.pp).toFixed(0)}%)
-                        </button>`).join("")}
-                    </div>
-                  </div>` : ""}
-              </div>
-            </article>`;
-        }).join("");
-
-        panel = `${blocks}
-          <div class="ds-round-legend is-shared">
-            <span><i class="dot ct"></i> CT</span>
-            <span><i class="dot t"></i> TR</span>
-            <span>⇄ Intervalo</span>
-            <span>☠ Eliminação · 💥 Bomba · 🔧 Defuse · ⏱ Tempo</span>
-          </div>`;
+        panel = buildRoundHistoryMarkup(selected, agg, teamA, teamB);
       } else {
         const A = agg.teamSides.A;
         const B = agg.teamSides.B;
         const rows = [
-          ["Vitórias CT (Defesa)", `${A.ctWins}/${A.ctRounds} (${pct(A.ctWins, A.ctRounds)})`, `${B.ctWins}/${B.ctRounds} (${pct(B.ctWins, B.ctRounds)})`, pctNum(A.ctWins, A.ctRounds), pctNum(B.ctWins, B.ctRounds)],
-          ["Vitórias TR (Ataque)", `${A.tWins}/${A.tRounds} (${pct(A.tWins, A.tRounds)})`, `${B.tWins}/${B.tRounds} (${pct(B.tWins, B.tRounds)})`, pctNum(A.tWins, A.tRounds), pctNum(B.tWins, B.tRounds)],
+          [`${SIDE_ICONS.CT} Vitórias CT (Defesa)`, `${A.ctWins}/${A.ctRounds} (${pct(A.ctWins, A.ctRounds)})`, `${B.ctWins}/${B.ctRounds} (${pct(B.ctWins, B.ctRounds)})`, pctNum(A.ctWins, A.ctRounds), pctNum(B.ctWins, B.ctRounds)],
+          [`${SIDE_ICONS.T} Vitórias TR (Ataque)`, `${A.tWins}/${A.tRounds} (${pct(A.tWins, A.tRounds)})`, `${B.tWins}/${B.tRounds} (${pct(B.tWins, B.tRounds)})`, pctNum(A.tWins, A.tRounds), pctNum(B.tWins, B.tRounds)],
           ["Pistol Rounds", `${A.pistolWins}/${A.pistolPlayed} (${pct(A.pistolWins, A.pistolPlayed)})`, `${B.pistolWins}/${B.pistolPlayed} (${pct(B.pistolWins, B.pistolPlayed)})`, pctNum(A.pistolWins, A.pistolPlayed), pctNum(B.pistolWins, B.pistolPlayed)],
           ["Conversão 5v4 (pós-FK)", `${A.fk5v4Wins}/${A.fk5v4Opps} (${pct(A.fk5v4Wins, A.fk5v4Opps)})`, `${B.fk5v4Wins}/${B.fk5v4Opps} (${pct(B.fk5v4Wins, B.fk5v4Opps)})`, pctNum(A.fk5v4Wins, A.fk5v4Opps), pctNum(B.fk5v4Wins, B.fk5v4Opps)],
           ["Recuperação 4v5 (pós-FD)", `${A.fd4v5Wins}/${A.fd4v5Opps} (${pct(A.fd4v5Wins, A.fd4v5Opps)})`, `${B.fd4v5Wins}/${B.fd4v5Opps} (${pct(B.fd4v5Wins, B.fd4v5Opps)})`, pctNum(A.fd4v5Wins, A.fd4v5Opps), pctNum(B.fd4v5Wins, B.fd4v5Opps)],
@@ -886,7 +1081,7 @@
               <div class="ds-tac-row">
                 <span class="ds-tac-val a ${pA > pB ? "is-lead" : ""}">${valA}</span>
                 <div class="ds-tac-mid">
-                  <small>${label}</small>
+                  <small class="ds-tac-lbl">${label}</small>
                   <div class="ds-dual-bar">
                     <i class="left"><em style="width:${pA.toFixed(0)}%"></em></i>
                     <i class="right"><em style="width:${pB.toFixed(0)}%"></em></i>
@@ -897,7 +1092,7 @@
           </div>
           <h4 class="ds-sub-title">CT vs TR &amp; Win Probability Added (WPA) por Jogador</h4>
           <div class="ds-table-wrap"><div class="ds-table ds-cols-sides">
-            <header><span>Jogador</span><span>CT K–D</span><span>TR K–D</span><span>Openings</span><span>Clutches</span><span>WPA</span></header>
+            <header><span>Jogador</span><span class="ds-th-side">${SIDE_ICONS.CT} CT K–D</span><span class="ds-th-side">${SIDE_ICONS.T} TR K–D</span><span>Openings</span><span>Clutches</span><span>WPA</span></header>
             ${sortedCtT.map((p) => `
               <div class="ds-row">
                 <a class="ds-player-cell" href="#jogador/${encodeURIComponent(p.name)}"><b>${esc(p.name)}</b><small>${esc(p.team)}</small></a>
@@ -910,12 +1105,16 @@
           </div></div>`;
       }
 
+      const scopeBadge = selected.length === 1
+        ? `${esc(selected[0].label)}${selected[0].score ? ` · ${esc(selected[0].score)}` : ""}`
+        : `Série completa (${selected.length} mapas)`;
+
       container.innerHTML = `
         <section class="lt-panel ds-match-panel">
           <header class="ds-sec-head">
             <div>
-              <span class="ds-kicker">DEEP ANALYTICS · DEMOS PROCESSADAS</span>
-              <h2>Análise Profunda da Partida</h2>
+              <span class="ds-kicker">ANÁLISE PROFUNDA · ${scopeBadge}</span>
+              <h2>Métricas Táticas &amp; Duelos</h2>
             </div>
             ${scopePills}
           </header>
@@ -931,7 +1130,7 @@
           const mType = b.dataset.mType;
           const moments = collectPlayerMoments(bundle, pName, mType, replayIds);
           openMomentsModal({
-            title: mType === "missedTrades" ? `Baits / Trades perdidos · ${pName}` : `Trades feitos · ${pName}`,
+            title: mType === "missedTrades" ? `Baits / Sem trade · ${pName}` : `Trades feitos · ${pName}`,
             playerName: pName,
             momentType: mType,
             moments,
@@ -939,22 +1138,16 @@
           });
         });
       });
-      container.querySelectorAll("[data-jump-replay]").forEach((b) => {
-        b.addEventListener("click", async () => {
-          if (!window.HLTPCDemoAnalyzer?.openHighlight) return;
-          const rid = b.dataset.jumpReplay;
-          await window.HLTPCDemoAnalyzer.openHighlight({
-            replayId: rid,
-            roundNumber: Number(b.dataset.jumpRound || 1),
-            focusPlayer: b.dataset.jumpPlayer || "",
-            startSec: Number(b.dataset.jumpSec || 0),
-            matchContext: matchContextByReplay[rid] || { teamA, teamB, teamAPlayers, teamBPlayers, eventName }
-          });
-        });
-      });
+      bindJumpButtons();
     };
 
     render();
+    return {
+      setScope(nextScope) {
+        activeScope = nextScope || "all";
+        render();
+      }
+    };
   }
 
   // ============================================================================
@@ -965,7 +1158,6 @@
     container.innerHTML = `<div class="ds-loading">Calculando estatísticas táticas da equipe…</div>`;
     const bundle = await loadBundle();
 
-    // 1. Map Pool & H2H from ALL Supabase matches of this team
     const mapPool = new Map();
     const h2h = new Map();
     let seriesW = 0;
@@ -1034,8 +1226,8 @@
           <div><span class="ds-kicker">DNA TÁTICO · ${replaySideAgg.maps} MAPAS COM DEMO (${replaySideAgg.rounds} ROUNDS)</span><h3>Eficiência Coletiva de ${esc(team)}</h3></div>
         </header>
         <div class="ds-kpi-grid four">
-          <article class="ds-kpi is-ct"><small>WIN% CT (DEFESA)</small><b>${pct(replaySideAgg.ctWins, replaySideAgg.ctRounds)}</b><span>${replaySideAgg.ctWins}/${replaySideAgg.ctRounds} rounds</span></article>
-          <article class="ds-kpi is-t"><small>WIN% TR (ATAQUE)</small><b>${pct(replaySideAgg.tWins, replaySideAgg.tRounds)}</b><span>${replaySideAgg.tWins}/${replaySideAgg.tRounds} rounds</span></article>
+          <article class="ds-kpi is-ct"><small class="ds-kpi-side">${SIDE_ICONS.CT} WIN% CT (DEFESA)</small><b>${pct(replaySideAgg.ctWins, replaySideAgg.ctRounds)}</b><span>${replaySideAgg.ctWins}/${replaySideAgg.ctRounds} rounds</span></article>
+          <article class="ds-kpi is-t"><small class="ds-kpi-side">${SIDE_ICONS.T} WIN% TR (ATAQUE)</small><b>${pct(replaySideAgg.tWins, replaySideAgg.tRounds)}</b><span>${replaySideAgg.tWins}/${replaySideAgg.tRounds} rounds</span></article>
           <article class="ds-kpi is-gold"><small>PISTOL ROUNDS</small><b>${pct(replaySideAgg.pistolWins, replaySideAgg.pistolPlayed)}</b><span>${replaySideAgg.pistolWins}/${replaySideAgg.pistolPlayed} pistols · Pós: ${pct(replaySideAgg.postPistolConv, replaySideAgg.postPistolOpps)}</span></article>
           <article class="ds-kpi"><small>TAXA DE TRADE</small><b>${pct(replaySideAgg.tradedDeaths, replaySideAgg.totalDeaths)}</b><span>${replaySideAgg.tradedDeaths}/${replaySideAgg.totalDeaths} mortes vingadas</span></article>
           <article class="ds-kpi is-good"><small>CONVERSÃO 5v4</small><b>${pct(replaySideAgg.fk5v4Wins, replaySideAgg.fk5v4Opps)}</b><span>${replaySideAgg.fk5v4Wins}/${replaySideAgg.fk5v4Opps} após First Kill</span></article>
@@ -1113,7 +1305,7 @@
   }
 
   // ============================================================================
-  // 4. HALL DA FAMA — RANKING DE TRADES, BAITERS & CLUTCHES (Server-wide!)
+  // 4. HALL DA FAMA — RANKING DE TRADES, BAITERS & CLUTCHES
   // ============================================================================
   async function mountRankingsBaitersBoard(container, { playerAvatar, latestTeamName }) {
     if (!container) return;
@@ -1124,7 +1316,7 @@
       return;
     }
 
-    let sortBy = "missedTrades"; // missedTrades | tradeRate | tradeKills | clutches | wpa
+    let sortBy = "missedTrades";
 
     const render = () => {
       const rows = Object.values(bundle.careerPlayers).map((p) => {
@@ -1146,12 +1338,14 @@
       const bestTrader = [...rows].filter((r) => r.tradeOpps >= 20).sort((a, b) => b.tradeRate - a.tradeRate)[0];
       const bestClutcher = [...rows].sort((a, b) => b.clWon - a.clWon || (b.clWon / Math.max(1, b.clAtt)) - (a.clWon / Math.max(1, a.clAtt)))[0];
 
+      const helpers = { playerAvatar };
+
       container.innerHTML = `
-        <div class="rk-banner"><strong>Análise das Demos (${bundle.replayCount} mapas):</strong><span>Métricas inspiradas no FiveStack/Leetify. <b>Clique em qualquer número de Trades, Baits ou Clutches</b> para abrir a compilação dos lances direto no Replay 2D / 3D!</span></div>
+        <div class="rk-banner"><strong>Análise das Demos (${bundle.replayCount} mapas):</strong><span>Clique nos números de <b>Trades</b>, <b>Baits</b> ou <b>Clutches</b> para abrir a compilação dos lances direto no Replay.</span></div>
         <div class="ds-spotlights three">
-          ${biggestBaiter ? `<div class="ds-spotlight is-bad"><span>🎯 MAIOR BAITER DO SERVIDOR</span><strong>${esc(biggestBaiter.name)}</strong><p>${biggestBaiter.missedTrades} trades perdidos em ${biggestBaiter.tradeOpps} oportunidades (${biggestBaiter.baitRate.toFixed(0)}%)</p></div>` : ""}
-          ${bestTrader ? `<div class="ds-spotlight is-good"><span>⚡ MELHOR TRADER</span><strong>${esc(bestTrader.name)}</strong><p>${bestTrader.tradeKills}/${bestTrader.tradeOpps} trades (${bestTrader.tradeRate.toFixed(0)}%) · ${bestTrader.avgTradeSec}s médio</p></div>` : ""}
-          ${bestClutcher ? `<div class="ds-spotlight is-gold"><span>🧊 CLUTCH MASTER</span><strong>${esc(bestClutcher.name)}</strong><p>${bestClutcher.clWon} clutches vencidos de ${bestClutcher.clAtt} (${pct(bestClutcher.clWon, bestClutcher.clAtt)})</p></div>` : ""}
+          ${biggestBaiter ? `<div class="ds-spotlight is-bad"><div class="ds-spot-top">${avatarCircleHtml(biggestBaiter.name, helpers, "md")}<div><span>MAIOR BAITER</span><strong>${esc(biggestBaiter.name)}</strong></div></div><p>${biggestBaiter.missedTrades} trades perdidos em ${biggestBaiter.tradeOpps} oportunidades (${biggestBaiter.baitRate.toFixed(0)}%)</p></div>` : ""}
+          ${bestTrader ? `<div class="ds-spotlight is-good"><div class="ds-spot-top">${avatarCircleHtml(bestTrader.name, helpers, "md")}<div><span>MELHOR TRADER</span><strong>${esc(bestTrader.name)}</strong></div></div><p>${bestTrader.tradeKills}/${bestTrader.tradeOpps} trades (${bestTrader.tradeRate.toFixed(0)}%) · ${bestTrader.avgTradeSec}s médio</p></div>` : ""}
+          ${bestClutcher ? `<div class="ds-spotlight is-gold"><div class="ds-spot-top">${avatarCircleHtml(bestClutcher.name, helpers, "md")}<div><span>CLUTCH MASTER</span><strong>${esc(bestClutcher.name)}</strong></div></div><p>${bestClutcher.clWon} clutches vencidos de ${bestClutcher.clAtt} (${pct(bestClutcher.clWon, bestClutcher.clAtt)})</p></div>` : ""}
         </div>
         <div class="ds-scope-pills" style="margin-bottom:14px">
           ${[
@@ -1163,7 +1357,7 @@
           ].map(([k, lbl]) => `<button type="button" class="${sortBy === k ? "active" : ""}" data-rk-ds-sort="${k}">${lbl}</button>`).join("")}
         </div>
         <div class="rk-table-wrap"><div class="ds-table ds-cols-rk-bait">
-          <header><span>#</span><span>Jogador</span><span>Mapas</span><span>Oport.</span><span>Trades ▶</span><span>Taxa</span><span>Baits ▶</span><span>Clutches ▶</span><span>WPA</span></header>
+          <header><span>#</span><span>Jogador</span><span>Mapas</span><span>Oport.</span><span>Trades</span><span>Taxa</span><span>Baits</span><span>Clutches</span><span>WPA</span></header>
           ${rows.map((r, i) => `
             <div class="ds-row ${i === 0 ? "is-bait-highlight" : ""}">
               <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
@@ -1184,7 +1378,7 @@
           const pName = b.dataset.rkPlayer;
           const mType = b.dataset.rkType;
           const moments = collectPlayerMoments(bundle, pName, mType);
-          const labels = { tradeKills: `Trades feitos · ${pName}`, missedTrades: `Baits / Trades perdidos · ${pName}`, clutches: `Clutches 1vX · ${pName}` };
+          const labels = { tradeKills: `Trades feitos · ${pName}`, missedTrades: `Baits / Sem trade · ${pName}`, clutches: `Clutches 1vX · ${pName}` };
           openMomentsModal({ title: labels[mType] || pName, playerName: pName, momentType: mType, moments });
         });
       });
