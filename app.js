@@ -158,6 +158,11 @@
   const escapeHtml = (value) => String(value).replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[character]));
   const entityInitials = (value, fallback = "HLT") => String(value || fallback).replace(/gaming|e-sports/ig, "").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 3).toUpperCase();
   const mediaImage = (src, alt, fallback, className = "") => src ? `<img ${className ? `class="${className}"` : ""} data-media-image src="${escapeHtml(src)}" alt="${escapeHtml(alt || "")}" /><b class="media-image-fallback" hidden>${escapeHtml(fallback)}</b>` : `<b class="media-image-fallback">${escapeHtml(fallback)}</b>`;
+  const playerAvatar = (player) => {
+    const canon = canonicalPublicPlayer(player);
+    const meta = playerMeta.get(canon) || playerMeta.get(player) || {};
+    return meta.photo ? `<img src="${escapeHtml(meta.photo)}" alt="${escapeHtml(canon)}" loading="lazy" />` : `<b>${escapeHtml(canon.slice(0, 2).toUpperCase())}</b>`;
+  };
   document.addEventListener("error", (event) => {
     const image = event.target;
     if (!(image instanceof HTMLImageElement) || !image.matches("[data-media-image]")) return;
@@ -2444,11 +2449,6 @@
       ["trades", "Trades & Baiters", "aim"]
     ];
 
-    const playerAvatar = (player) => {
-      const canon = canonicalPublicPlayer(player);
-      const meta = playerMeta.get(canon) || playerMeta.get(player) || {};
-      return meta.photo ? `<img src="${escapeHtml(meta.photo)}" alt="${escapeHtml(canon)}" loading="lazy" />` : `<b>${escapeHtml(canon.slice(0, 2).toUpperCase())}</b>`;
-    };
     const latestTeamName = (player, categoryFilter = null) => {
       const canon = canonicalPublicPlayer(player);
       const raw = (playerHistory.get(canon) || playerHistory.get(player) || []).filter((item) => item.team);
@@ -3083,7 +3083,7 @@
     // Recortes unificados (UMA ÚNICA barra de mapas no topo controla placar, tabela, rounds, deep analytics e replay!)
     const views = [{
       key: "overall",
-      label: playedMaps.length > 1 ? "Série Completa" : (mapLabel(match.leetifyInfo?.mapName || match.demoInfo?.mapName || playedMaps[0]?.mapName || playedMaps[0]?.name) || "Mapa único"),
+      label: playedMaps.length > 1 ? "Série" : (mapLabel(match.leetifyInfo?.mapName || match.demoInfo?.mapName || playedMaps[0]?.mapName || playedMaps[0]?.name) || "Mapa único"),
       mapRaw: playedMaps.length > 1 ? "" : (match.leetifyInfo?.mapName || match.demoInfo?.mapName || playedMaps[0]?.mapName || playedMaps[0]?.name || ""),
       statistics: stats,
       score: scores.length >= 2 ? `${scores[0]} : ${scores[1]}` : "",
