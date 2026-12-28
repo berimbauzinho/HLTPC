@@ -4912,10 +4912,10 @@ body.demo-theater-open {
   font-weight: 700;
 }
 
-/* Toast de atalho no palco */
+/* Toast de atalho no palco (sempre acima do card de POV) */
 .dt-stage-hint {
   position: absolute;
-  bottom: 16px;
+  bottom: 88px;
   left: 50%;
   transform: translateX(-50%) translateY(6px);
   padding: 7px 14px;
@@ -6731,5 +6731,734 @@ body.demo-theater-open {
   }
   .public-site .aw-roles-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+   DEMO THEATER 3D + MULTI-POV + ANALYTICS AVANÇADOS (HLTPC)
+   ============================================================================ */
+
+.demo-instant-modes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.demo-mode-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px !important;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 20, 29, 0.84);
+  color: #f1f5f9;
+  font: 700 12.5px "Chakra Petch", Barlow, sans-serif;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+
+.demo-mode-launch svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.demo-mode-launch.is-3d {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.demo-mode-launch.is-multi {
+  border-color: rgba(245, 185, 53, 0.45);
+  color: #fde68a;
+}
+
+.demo-mode-launch:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: rgba(24, 32, 46, 0.96);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+/* Switcher [ 2D | 3D | Multi-POV ] na Topbar */
+.dt-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.dt-mode-switch button {
+  min-height: 28px !important;
+  padding: 4px 11px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  font: 700 12px "Chakra Petch", Barlow, sans-serif;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+
+.dt-mode-switch button:hover {
+  color: #f8fafc;
+}
+
+.dt-mode-switch button.active {
+  background: linear-gradient(135deg, #efb449, #f59e0b);
+  color: #0b0e14;
+  box-shadow: 0 2px 10px rgba(239, 180, 73, 0.35);
+}
+
+/* Sub-barra flutuante do modo 3D / Multi-POV */
+.dt-3d-subbar {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: 11px;
+  background: rgba(15, 18, 24, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.dt-3d-subbar[hidden] {
+  display: none !important;
+}
+
+.dt-3d-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.dt-3d-pill-group button,
+.dt-3d-chip {
+  min-height: 28px !important;
+  padding: 4px 11px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  font: 600 12px Barlow, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .14s ease, color .14s ease, border-color .14s ease;
+}
+
+.dt-3d-pill-group button:hover,
+.dt-3d-chip:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.dt-3d-pill-group button.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.dt-3d-chip {
+  border-color: rgba(255, 255, 255, 0.14);
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 11.5px;
+}
+
+.dt-3d-chip.active {
+  background: rgba(74, 222, 128, 0.18);
+  border-color: rgba(74, 222, 128, 0.5);
+  color: #86efac;
+}
+
+/* Palco 3D WebGL */
+.dt-stage-3d {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: #0c111a;
+}
+
+.dt-stage-3d[hidden],
+.dt-canvas[hidden] {
+  display: none !important;
+}
+
+.dt3d-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.dt3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.dt3d-canvas:active {
+  cursor: grabbing;
+}
+
+.dt3d-status {
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  z-index: 18;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: rgba(15, 20, 29, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #e2e8f0;
+  font: 600 12px Barlow, sans-serif;
+  backdrop-filter: blur(8px);
+}
+
+.dt3d-status[hidden] {
+  display: none !important;
+}
+
+.dt3d-spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.25);
+  border-top-color: #38bdf8;
+  animation: dt3dSpin 0.8s linear infinite;
+}
+
+@keyframes dt3dSpin {
+  to { transform: rotate(360deg); }
+}
+
+.dt3d-free-hint {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(12, 16, 24, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #94a3b8;
+  font: 500 11.5px Barlow, sans-serif;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.dt3d-free-hint[hidden] {
+  display: none !important;
+}
+
+.dt3d-free-hint kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  margin: 0 1px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+  font: 700 10.5px "Chakra Petch", monospace;
+}
+
+/* Overlay 1ª Pessoa (POV): Crosshair + Mini-Radar + Card do Jogador */
+.dt3d-pov-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.dt3d-pov-overlay[hidden] {
+  display: none !important;
+}
+
+.dt3d-crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.dt3d-crosshair i,
+.dt3d-crosshair b {
+  position: absolute;
+  background: rgba(74, 222, 128, 0.92);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+}
+
+.dt3d-crosshair i {
+  left: 11px;
+  top: 3px;
+  width: 2px;
+  height: 18px;
+}
+
+.dt3d-crosshair b {
+  top: 11px;
+  left: 3px;
+  height: 2px;
+  width: 18px;
+}
+
+.dt3d-crosshair.is-mini {
+  transform: translate(-50%, -50%) scale(0.76);
+  opacity: 0.85;
+}
+
+.dt3d-minimap-wrap {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 168px;
+  height: 168px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(14, 18, 24, 0.88);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.dt3d-minimap-wrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dt3d-pov-card {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: rgba(15, 19, 27, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.dt3d-pov-badge {
+  padding: 5px 9px;
+  border-radius: 7px;
+  font: 700 12px "Chakra Petch", sans-serif;
+  letter-spacing: 0.06em;
+}
+
+.dt3d-pov-badge.side-ct {
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+.dt3d-pov-badge.side-t {
+  background: rgba(245, 185, 53, 0.22);
+  color: #fde68a;
+  border: 1px solid rgba(245, 185, 53, 0.4);
+}
+
+.dt3d-pov-meta strong {
+  display: block;
+  font: 700 15px "Chakra Petch", sans-serif;
+  color: #ffffff;
+}
+
+.dt3d-pov-stats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 2px;
+  font: 600 12px "Chakra Petch", sans-serif;
+}
+
+.dt3d-pov-stats .hp { color: #86efac; }
+.dt3d-pov-stats .money { color: #cbd5e1; }
+.dt3d-pov-stats .wpn { display: inline-flex; align-items: center; }
+
+/* Grade Multi-POV Split-Screen (2x2 e 2x1) */
+.dt3d-multi-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  pointer-events: none;
+}
+
+/* Move a sub-barra do Multi-POV para a base central para nunca sobrepor o cabeçalho do CAM 1/2 */
+.dt-3d-subbar.is-multi {
+  top: auto;
+  bottom: 12px;
+}
+
+.dt3d-multi-grid[hidden] {
+  display: none !important;
+}
+
+.dt3d-multi-grid.layout-2x2 {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.dt3d-multi-grid.layout-2x1 {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr;
+}
+
+.dt3d-multi-cell {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 12px;
+  overflow: hidden;
+}
+
+.dt3d-multi-cell.side-ct {
+  box-shadow: inset 0 2px 0 rgba(56, 189, 248, 0.55);
+}
+
+.dt3d-multi-cell.side-t {
+  box-shadow: inset 0 2px 0 rgba(245, 185, 53, 0.55);
+}
+
+.dt3d-multi-cell.is-dead {
+  background: rgba(10, 12, 18, 0.45);
+}
+
+.dt3d-multi-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  max-width: calc(100% - 8px);
+}
+
+.dt3d-multi-cam-badge {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(15, 19, 27, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #efb449;
+  font: 700 10.5px "Chakra Petch", sans-serif;
+  letter-spacing: 0.05em;
+  flex: none;
+}
+
+.dt3d-multi-select {
+  min-height: 26px !important;
+  max-width: 195px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 19, 27, 0.9);
+  color: #f8fafc;
+  font: 600 11.5px Barlow, sans-serif;
+  cursor: pointer;
+}
+
+.dt3d-multi-expand {
+  width: 26px;
+  height: 26px;
+  min-height: 26px !important;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 19, 27, 0.88);
+  color: #e2e8f0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+}
+
+.dt3d-multi-expand:hover {
+  background: rgba(239, 180, 73, 0.24);
+  border-color: rgba(239, 180, 73, 0.6);
+  color: #ffffff;
+}
+
+.dt3d-multi-bot {
+  align-self: stretch;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(13, 17, 24, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(6px);
+}
+
+.dt3d-multi-pinfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dt3d-multi-name {
+  font: 700 12.5px Barlow, sans-serif;
+  color: #f8fafc;
+}
+
+.dt3d-multi-hp {
+  font: 700 11.5px "Chakra Petch", sans-serif;
+  color: #86efac;
+}
+
+.dt3d-multi-wpn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+}
+
+.dt-wpn-icon.is-mini {
+  height: 14px;
+  max-width: 48px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+  opacity: 0.9;
+}
+
+.dt3d-multi-hpbar {
+  margin-top: 5px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.dt3d-multi-hpbar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+}
+
+.dt3d-multi-cell.side-ct .dt3d-multi-hpbar i { background: #38bdf8; }
+.dt3d-multi-cell.side-t .dt3d-multi-hpbar i { background: #f59e0b; }
+
+/* Jogadores clicáveis no HUD direito com tecla de atalho 1-0 */
+button.dt-p-row {
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 5px 6px;
+  margin: -3px -6px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: inherit;
+  transition: background .14s ease, border-color .14s ease;
+}
+
+button.dt-p-row:hover {
+  background: rgba(255, 255, 255, 0.055);
+}
+
+button.dt-p-row.is-focused {
+  background: rgba(239, 180, 73, 0.14);
+  border-color: rgba(239, 180, 73, 0.42);
+}
+
+.dt-p-kbd {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
+  font: 700 10px/1 "Chakra Petch", monospace;
+  vertical-align: middle;
+}
+
+/* Botões Kill Anterior / Próxima na barra inferior */
+.dt-kill-nav-btn {
+  min-height: 28px !important;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font: 600 11.5px "Chakra Petch", sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dt-kill-nav-btn:hover {
+  background: rgba(239, 180, 73, 0.18);
+  border-color: rgba(239, 180, 73, 0.45);
+  color: #fde68a;
+}
+
+/* Drawer Expandido de Análises (Trades, Clutches, Viradas, Economia, Journal) */
+.dt-drawer {
+  width: min(390px, calc(100% - 28px));
+}
+
+.dt-drawer-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.dt-drawer-tabs button {
+  min-height: 26px !important;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: #94a3b8;
+  font: 600 11.5px Barlow, sans-serif;
+  cursor: pointer;
+}
+
+.dt-drawer-tabs button.active {
+  background: rgba(239, 180, 73, 0.2);
+  border-color: rgba(239, 180, 73, 0.5);
+  color: #fde68a;
+}
+
+.dt-drawer-note {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #94a3b8;
+  font-size: 11.5px;
+  line-height: 1.35;
+  margin-bottom: 4px;
+}
+
+.dt-sub-title {
+  margin: 10px 4px 4px;
+  font: 700 10.5px Barlow, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #efb449;
+}
+
+.dt-stats-head.is-trade,
+.dt-stats-row.is-trade {
+  grid-template-columns: minmax(0, 1.45fr) 54px 58px 54px;
+}
+
+.dt-side-pip {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+.dt-side-pip.ct { background: #38bdf8; }
+.dt-side-pip.t { background: #f59e0b; }
+
+.dt-swing-top em.is-win { color: #4ade80; }
+.dt-swing-top em.is-loss { color: #f87171; }
+
+.dt-econ-card {
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dt-econ-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+}
+
+.dt-econ-card.side-ct header strong { color: #60a5fa; }
+.dt-econ-card.side-t header strong { color: #f5b935; }
+.dt-econ-card header span { color: #8b98ae; font-size: 11px; }
+
+.dt-econ-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) 74px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.dt-econ-row span { color: #cbd5e1; }
+.dt-econ-row b { text-align: right; font-family: "Chakra Petch", sans-serif; color: #f8fafc; }
+.dt-econ-row b small { color: #8b98ae; font-weight: 500; }
+
+.dt-econ-bar {
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.dt-econ-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+}
+
+.dt-econ-card.side-ct .dt-econ-bar i { background: #3b82f6; }
+.dt-econ-card.side-t .dt-econ-bar i { background: #eab308; }
+
+.dt-journal-filters {
+  display: flex;
+  gap: 4px;
+  padding: 8px 10px 2px;
+  flex-wrap: wrap;
+}
+
+.dt-journal-filters button {
+  min-height: 24px !important;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  color: #94a3b8;
+  font: 600 11px Barlow, sans-serif;
+  cursor: pointer;
+}
+
+.dt-journal-filters button.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+@media (max-width: 780px) {
+  .dt-kill-nav-btn,
+  .dt-wp-mini {
+    display: none;
   }
 }

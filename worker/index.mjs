@@ -96,7 +96,41 @@ function jsonResponse(status, payload) {
   });
 }
 
-async function handleApi(request, pathname) {
+async function handleApi(request, pathname, env) {
+  // 3D CS2 Map GLB streaming: Cloudflare R2 first, Static Assets fallback
+  const map3dMatch = pathname.match(/^\/api\/maps-3d\/([a-z0-9_-]{3,40}\.glb)$/i);
+  if (map3dMatch) {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new Response(null, { status: 405 });
+    }
+    const key = map3dMatch[1].toLowerCase();
+    if (env?.MAPS_3D) {
+      const obj = await env.MAPS_3D.get(key);
+      if (obj) {
+        const headers = new Headers();
+        obj.writeHttpMetadata(headers);
+        headers.set("Content-Type", "model/gltf-binary");
+        headers.set("ETag", obj.httpEtag);
+        headers.set("Cache-Control", "public, max-age=31536000, immutable");
+        headers.set("X-Content-Type-Options", "nosniff");
+        if (Number.isFinite(obj.size)) headers.set("Content-Length", String(obj.size));
+        return new Response(request.method === "HEAD" ? null : obj.body, { status: 200, headers });
+      }
+    }
+    if (env?.ASSETS) {
+      const assetUrl = new URL(`/assets/maps-3d/${key}`, request.url);
+      const assetRes = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: request.method }));
+      if (assetRes.ok) {
+        const headers = new Headers(assetRes.headers);
+        headers.set("Content-Type", "model/gltf-binary");
+        headers.set("Cache-Control", "public, max-age=31536000, immutable");
+        headers.set("X-Content-Type-Options", "nosniff");
+        return new Response(request.method === "HEAD" ? null : assetRes.body, { status: 200, headers });
+      }
+    }
+    return jsonResponse(404, { error: "Mapa 3D ainda não disponível." });
+  }
+
   // Public APIs
   if (pathname === "/api/content" || pathname === "/.netlify/functions/content-v2" || pathname === "/.netlify/functions/content") {
     return contentV2(request);
@@ -159,7 +193,7 @@ export default {
 
     if (pathname.startsWith("/api/") || pathname.startsWith("/.netlify/functions/")) {
       try {
-        const apiResponse = await handleApi(request, pathname);
+        const apiResponse = await handleApi(request, pathname, env);
         if (apiResponse) return apiResponse;
         return jsonResponse(404, { error: "Endpoint não encontrado." });
       } catch (error) {

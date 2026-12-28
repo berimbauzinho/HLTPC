@@ -3,6 +3,7 @@
 
   const TICK_RATE = 64;
   const MAP_SPACE = 1024;
+  const TRADE_WINDOW_TICKS = 5 * TICK_RATE;
   const radarCache = new Map();
 
   const esc = (v) => String(v ?? "").replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
@@ -130,7 +131,6 @@
     return `<img class="dt-wpn-icon ${cls}" src="${src}" alt="${esc(weaponName)}" title="${esc(weaponName)}" />`;
   }
 
-  // Projeta coordenadas do mundo CS2 para espaço normalizado 0..1024
   function worldToMap(x, y, mapMeta, useOfficialRadar) {
     if (useOfficialRadar && mapMeta && !mapMeta.autoBounds) {
       return {
@@ -155,7 +155,6 @@
     return { mx: pad + px * usable, my: pad + py * usable };
   }
 
-  // Classificação automática de economia (pistol / eco / force / full buy)
   function classifyBuy(players, roundNumber) {
     if (roundNumber === 1 || roundNumber === 13) return "pistol";
     let rifles = 0;
@@ -170,10 +169,201 @@
     if (rifles >= 4) return "full buy";
     if (rifles >= 2 || smgs >= 3) return "force buy";
     if (totalMoney / Math.max(1, players.length) < 1500 && rifles === 0) return "eco";
-    return rifles >= 1 ? "half buy" : "eco";
+    return rifles >= 1 ? "force buy" : "eco";
   }
 
-  // Descobre qual equipe do confronto (teamA / teamB) está no lado CT e no lado TR no round
+  // Motor de Analytics Avançado (Trades 5s, Clutches 1vX, Viradas / Rounds para Revisar, Economia e Journal)
+  function computeAdvancedAnalytics(analysis) {
+    const rounds = analysis?.rounds || [];
+    const tradeStats = new Map();
+    const ensureTrade = (name, side) => {
+      const key = String(name || "").trim();
+      if (!key) return null;
+      if (!tradeStats.has(key)) {
+        tradeStats.set(key, { name: key, side: side || "", tradeKills: 0, tradedDeaths: 0, tradeMissed: 0, deaths: 0, kills: 0 });
+      }
+      const entry = tradeStats.get(key);
+      if (side && !entry.side) entry.side = side;
+      return entry;
+    };
+
+    const clutches = [];
+    const reviewRounds = [];
+    const tradeEvents = [];
+    const economy = {
+      CT: { pistol: { w: 0, n: 0 }, "full buy": { w: 0, n: 0 }, "force buy": { w: 0, n: 0 }, eco: { w: 0, n: 0 } },
+      T: { pistol: { w: 0, n: 0 }, "full buy": { w: 0, n: 0 }, "force buy": { w: 0, n: 0 }, eco: { w: 0, n: 0 } }
+    };
+
+    for (let rIdx = 0; rIdx < rounds.length; rIdx += 1) {
+      const r = rounds[rIdx];
+      const frames = r.frames || [];
+      const events = r.timelineEvents || [];
+      const kills = events.filter((e) => e.type === "kill").sort((a, b) => (a.tick || 0) - (b.tick || 0));
+      const winSide = r.winnerSide || r.winner || "";
+
+      // 1) Economia por tipo de compra
+      const startPlayers = frames[0]?.players || [];
+      const ctStart = startPlayers.filter((p) => p.side === "CT");
+      const tStart = startPlayers.filter((p) => p.side === "T");
+      if (ctStart.length && (winSide === "CT" || winSide === "T")) {
+        const ctBuy = classifyBuy(ctStart, r.number);
+        const tBuy = classifyBuy(tStart, r.number);
+        if (economy.CT[ctBuy]) {
+          economy.CT[ctBuy].n += 1;
+          if (winSide === "CT") economy.CT[ctBuy].w += 1;
+        }
+        if (economy.T[tBuy]) {
+          economy.T[tBuy].n += 1;
+          if (winSide === "T") economy.T[tBuy].w += 1;
+        }
+      }
+
+      // 2) Trades em janela de 5s
+      for (let i = 0; i < kills.length; i += 1) {
+        const k = kills[i];
+        const aEntry = ensureTrade(k.actor, k.side);
+        const victimSide = k.side === "CT" ? "T" : k.side === "T" ? "CT" : "";
+        const vEntry = ensureTrade(k.target, victimSide);
+        if (aEntry) aEntry.kills += 1;
+        if (vEntry) vEntry.deaths += 1;
+
+        let wasTraded = false;
+        for (let j = i + 1; j < kills.length; j += 1) {
+          const next = kills[j];
+          const dtTicks = (next.tick || 0) - (k.tick || 0);
+          if (dtTicks > TRADE_WINDOW_TICKS) break;
+          if (next.target && next.target === k.actor && next.side === victimSide) {
+            wasTraded = true;
+            const trader = ensureTrade(next.actor, next.side);
+            if (trader) trader.tradeKills += 1;
+            if (vEntry) vEntry.tradedDeaths += 1;
+            tradeEvents.push({
+              round: r.number,
+              roundIdx: rIdx,
+              tick: next.tick,
+              sec: next.sec || 0,
+              trader: next.actor,
+              killed: k.actor,
+              avenged: k.target,
+              side: next.side,
+              delaySec: +(dtTicks / TICK_RATE).toFixed(1)
+            });
+            break;
+          }
+        }
+        if (!wasTraded && vEntry && frames.length) {
+          // Verifica se havia aliado próximo vivo que não trocou em 5s
+          const frameAtDeath = frames.find((f) => f.tick >= k.tick) || frames[frames.length - 1];
+          const victimPos = k.x || k.y ? { x: k.x, y: k.y } : null;
+          if (frameAtDeath && victimPos) {
+            const nearbyAllies = frameAtDeath.players.filter((p) => {
+              if (!p.alive || p.side !== victimSide || p.name === k.target) return false;
+              const d = Math.hypot((p.x || 0) - victimPos.x, (p.y || 0) - victimPos.y);
+              return d <= 900;
+            });
+            for (const ally of nearbyAllies) {
+              const allyEntry = ensureTrade(ally.name, ally.side);
+              if (allyEntry) allyEntry.tradeMissed += 1;
+            }
+          }
+        }
+      }
+
+      // 3) Detecção de Clutches (1v1 .. 1v5)
+      if (frames.length) {
+        const seenSideClutch = new Set();
+        for (const f of frames) {
+          const aliveCt = f.players.filter((p) => p.alive && p.side === "CT");
+          const aliveT = f.players.filter((p) => p.alive && p.side === "T");
+          if (aliveCt.length === 1 && aliveT.length >= 1 && !seenSideClutch.has("CT")) {
+            seenSideClutch.add("CT");
+            clutches.push({
+              round: r.number,
+              roundIdx: rIdx,
+              tick: f.tick,
+              sec: f.elapsedSec || 0,
+              player: aliveCt[0].name,
+              side: "CT",
+              vsCount: aliveT.length,
+              won: winSide === "CT"
+            });
+          }
+          if (aliveT.length === 1 && aliveCt.length >= 1 && !seenSideClutch.has("T")) {
+            seenSideClutch.add("T");
+            clutches.push({
+              round: r.number,
+              roundIdx: rIdx,
+              tick: f.tick,
+              sec: f.elapsedSec || 0,
+              player: aliveT[0].name,
+              side: "T",
+              vsCount: aliveCt.length,
+              won: winSide === "T"
+            });
+          }
+        }
+      }
+
+      // 4) Rounds para Revisar (Viradas / Advantage Thrown: lado perdeu após atingir >= 70% de chance)
+      if (frames.length > 2 && (winSide === "CT" || winSide === "T")) {
+        const loserSide = winSide === "CT" ? "T" : "CT";
+        let peakLoserProb = 0;
+        let peakSec = 0;
+        let peakTick = r.startTick || 0;
+        let peakScoreline = "";
+        for (const f of frames) {
+          const loserProb = loserSide === "CT" ? (f.ctProb || 0.5) : (1 - (f.ctProb || 0.5));
+          if (loserProb > peakLoserProb) {
+            peakLoserProb = loserProb;
+            peakSec = f.elapsedSec || 0;
+            peakTick = f.tick || 0;
+            const ctA = f.players.filter((p) => p.alive && p.side === "CT").length;
+            const tA = f.players.filter((p) => p.alive && p.side === "T").length;
+            peakScoreline = loserSide === "CT" ? `${ctA}v${tA}` : `${tA}v${ctA}`;
+          }
+        }
+        if (peakLoserProb >= 0.7) {
+          reviewRounds.push({
+            round: r.number,
+            roundIdx: rIdx,
+            sec: peakSec,
+            tick: peakTick,
+            loserSide,
+            winnerSide: winSide,
+            peakPct: Math.round(peakLoserProb * 100),
+            manAdv: peakScoreline,
+            ctScore: r.ctScore,
+            tScore: r.tScore
+          });
+        }
+      }
+    }
+
+    const tradeLeaderboard = [...tradeStats.values()]
+      .map((p) => {
+        const ops = p.tradeKills + p.tradeMissed;
+        return {
+          ...p,
+          tradeOps: ops,
+          tradePct: ops > 0 ? Math.round((p.tradeKills / ops) * 100) : 0,
+          tradedPct: p.deaths > 0 ? Math.round((p.tradedDeaths / p.deaths) * 100) : 0
+        };
+      })
+      .sort((a, b) => (b.tradeKills - a.tradeKills) || (b.tradePct - a.tradePct));
+
+    clutches.sort((a, b) => (Number(b.won) - Number(a.won)) || (b.vsCount - a.vsCount) || (a.round - b.round));
+    reviewRounds.sort((a, b) => (b.peakPct - a.peakPct) || (a.round - b.round));
+
+    return {
+      tradeLeaderboard,
+      tradeEvents,
+      clutches,
+      reviewRounds,
+      economy
+    };
+  }
+
   function resolveSideIdentities(round, matchContext) {
     const teamA = matchContext?.teamA || "Counter-Terrorists";
     const teamB = matchContext?.teamB || "Terrorists";
@@ -198,18 +388,12 @@
     }
 
     if (ctMatchesB > ctMatchesA) {
-      return {
-        ct: { name: teamB, logo: logoB },
-        t: { name: teamA, logo: logoA }
-      };
+      return { ct: { name: teamB, logo: logoB }, t: { name: teamA, logo: logoA } };
     }
-    return {
-      ct: { name: teamA, logo: logoA },
-      t: { name: teamB, logo: logoB }
-    };
+    return { ct: { name: teamA, logo: logoA }, t: { name: teamB, logo: logoB } };
   }
 
-  // Interpolação contínua a 60 FPS entre keyframes do round
+  // Interpolação contínua a 60 FPS entre keyframes (incluindo z e pitch para 3D / POV!)
   function sampleRoundState(round, playSec) {
     const frames = round?.frames || [];
     if (!frames.length) {
@@ -225,7 +409,6 @@
       return { keyIndex: lastIdx, tick: f.tick, elapsedSec: f.elapsedSec, ctProb: f.ctProb, planted: f.planted, players: f.players };
     }
 
-    // Busca binária para localizar [idx, idx + 1]
     let lo = 0;
     let hi = lastIdx;
     while (lo + 1 < hi) {
@@ -249,13 +432,16 @@
       if (!pb || !pa.alive || !pb.alive) return pa;
       const dx = pb.x - pa.x;
       const dy = pb.y - pa.y;
-      // Evita interpolação linear em teleporte/respawn longo
       if (dx * dx + dy * dy > 450 * 450) return pa;
+      const hasZ = Number.isFinite(Number(pa.z)) && Number.isFinite(Number(pb.z));
+      const hasPitch = Number.isFinite(Number(pa.pitch)) && Number.isFinite(Number(pb.pitch));
       return {
         ...pa,
         x: lerp(pa.x, pb.x, alpha),
         y: lerp(pa.y, pb.y, alpha),
+        z: hasZ ? lerp(Number(pa.z), Number(pb.z), alpha) : pa.z,
         yaw: lerpAngle(pa.yaw, pb.yaw, alpha),
+        pitch: hasPitch ? lerp(Number(pa.pitch), Number(pb.pitch), alpha) : (pa.pitch || 0),
         hp: alpha > 0.5 ? pb.hp : pa.hp,
         weapon: alpha > 0.5 ? pb.weapon : pa.weapon,
         money: alpha > 0.5 ? pb.money : pa.money
@@ -278,7 +464,6 @@
     return { ct: prev?.ctScore || 0, t: prev?.tScore || 0 };
   }
 
-  // Ícones minimalistas estilo Firegames para a barra lateral esquerda
   const TOOL_ICONS = {
     back: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
     autoZoom: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><line x1="20" y1="20" x2="15.5" y2="15.5"/><path d="M11 8v6M8 11h6"/></svg>`,
@@ -290,6 +475,8 @@
     names: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg>`,
     utils: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c2.8 3.6 6 6.7 6 11a6 6 0 1 1-12 0c0-4.3 3.2-7.4 6-11z"/></svg>`,
     stats: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
+    xray: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>`,
+    killSkip: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>`,
     shot: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
     fullscreen: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
     play: `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"/></svg>`,
@@ -300,6 +487,17 @@
   };
 
   let activeCleanup = null;
+  let engine3DModulePromise = null;
+
+  async function load3DModule() {
+    if (!engine3DModulePromise) {
+      engine3DModulePromise = import("./demo-3d.js?v=1").catch((err) => {
+        engine3DModulePromise = null;
+        throw err;
+      });
+    }
+    return engine3DModulePromise;
+  }
 
   function openTheater(options) {
     if (activeCleanup) activeCleanup();
@@ -310,7 +508,9 @@
     let selectedSavedIdx = options.selectedSavedIdx || 0;
     const onSwitchSaved = options.onSwitchSaved;
 
-    // Estado de reprodução contínua (60 FPS)
+    // Pré-computa analytics avançados uma única vez (Trades 5s, Clutches, Viradas, Economia)
+    const analytics = computeAdvancedAnalytics(analysis);
+
     const firstRealIdx = (analysis.rounds || []).findIndex((r) => (r.durationSec || 0) >= 4 && (r.frames?.length || 0) > 2);
     const requestedRoundIdx = Number.isInteger(options.initialRound) && options.initialRound >= 1
       ? Math.max(0, Math.min((analysis.rounds || []).length - 1, options.initialRound - 1))
@@ -319,22 +519,33 @@
     let playSec = Number.isFinite(Number(options.initialSec)) ? Math.max(0, Number(options.initialSec)) : 0;
     let playing = options.autoPlay !== false;
     let speed = 1;
+    let viewMode = ["2d", "3d", "multi"].includes(options.initialMode) ? options.initialMode : "2d";
+    let cam3DMode = options.initialCam || "pov"; // "free" | "pov" | "orbit"
+    let multiLayout = "2x2";
+    let xray3D = true;
+    let skipBetweenKills = false;
+    let focusedPlayerKey = "";
+    let engine3D = null;
+    let loading3D = false;
+
     let autoZoom = Boolean(options.autoZoom);
     let focusMode = false;
     let drawMode = false;
     let showTrails = true;
     let showNames = true;
     let showAllUtils = false;
-    let activeDrawer = null; // null | "highlights" | "stats"
+    let activeDrawer = null; // null | "analytics"
+    let analyticsTab = "swings"; // "swings" | "trades" | "clutches" | "review" | "economy" | "journal" | "stats"
+    let journalFilter = "all"; // "all" | "kill" | "trade" | "util" | "bomb"
     let lastRenderedKeyIdx = -1;
     let lastRenderedRoundIdx = -1;
     let lastKillFeedSig = "";
+    let lastHudPlayers = [];
     let rafId = null;
     let lastTs = 0;
 
-    // Câmera suave (em coordenadas normalizadas 0..1024)
     const cam = { x: 512, y: 512, zoom: 1, targetX: 512, targetY: 512, targetZoom: 1 };
-    const drawings = []; // [{ points: [{mx, my}] }]
+    const drawings = [];
     let currentStroke = null;
     let draggingPan = false;
     let panStart = { x: 0, y: 0, camX: 512, camY: 512 };
@@ -344,7 +555,7 @@
     overlay.className = "dt-overlay";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-label", `Replay 2D · ${analysis.mapLabel}`);
+    overlay.setAttribute("aria-label", `Replay · ${analysis.mapLabel}`);
 
     const renderShell = () => {
       const currentSaved = savedReplays[selectedSavedIdx];
@@ -352,7 +563,7 @@
         ? `<div class="dt-map-pills">${savedReplays.map((r, i) => `<button type="button" class="${i === selectedSavedIdx ? "active" : ""}" data-dt-map="${i}">${r.mapKey ? `<img src="./assets/maps/icon-${r.mapKey}.png" alt="" />` : ""}<span>${esc(r.label)}</span></button>`).join("")}</div>`
         : "";
       const dlBtn = currentSaved?.demoUrl
-        ? `<a class="dt-top-btn" href="${esc(currentSaved.demoUrl)}" target="_blank" rel="noopener noreferrer" title="Baixar arquivo .dem">${TOOL_ICONS.download}<span>Baixar .dem</span></a>`
+        ? `<a class="dt-top-btn" href="${esc(currentSaved.demoUrl)}" target="_blank" rel="noopener noreferrer" title="Baixar arquivo .dem">${TOOL_ICONS.download}<span>.dem</span></a>`
         : "";
       const logoA = matchContext.teamALogo ? `<img class="dt-top-logo" src="${esc(matchContext.teamALogo)}" alt="" />` : "";
       const logoB = matchContext.teamBLogo ? `<img class="dt-top-logo" src="${esc(matchContext.teamBLogo)}" alt="" />` : "";
@@ -382,6 +593,11 @@
           </div>
 
           <div class="dt-top-right">
+            <div class="dt-mode-switch" role="tablist" aria-label="Modo de visualização">
+              <button type="button" class="${viewMode === "2d" ? "active" : ""}" data-dt-mode="2d" title="Radar tático 2D (V)">2D</button>
+              <button type="button" class="${viewMode === "3d" ? "active" : ""}" data-dt-mode="3d" title="Visualizador 3D com mapa real do CS2 (V)">3D</button>
+              <button type="button" class="${viewMode === "multi" ? "active" : ""}" data-dt-mode="multi" title="Multi-telas POV simultâneas (V)">Multi-POV</button>
+            </div>
             <div class="dt-wp-mini" title="Probabilidade estimada do round">
               <span class="ct" data-dt-wp-ct-lbl>50%</span>
               <div class="dt-wp-track"><i class="ct" data-dt-wp-ct style="width:50%"></i><i class="t" data-dt-wp-t style="width:50%"></i></div>
@@ -394,28 +610,32 @@
         <div class="dt-body">
           <aside class="dt-rail" aria-label="Ferramentas do replay">
             <div class="dt-rail-group">
-              <button type="button" class="dt-tool" data-dt-tool="autoZoom" data-tip="Zoom automático (Z)">${TOOL_ICONS.autoZoom}</button>
+              <button type="button" class="dt-tool" data-dt-tool="autoZoom" data-tip="Zoom automático 2D (Z)">${TOOL_ICONS.autoZoom}</button>
               <button type="button" class="dt-tool" data-dt-tool="focus" data-tip="Modo foco (F)">${TOOL_ICONS.focus}</button>
-              <button type="button" class="dt-tool" data-dt-tool="draw" data-tip="Desenhar tática (D)">${TOOL_ICONS.draw}</button>
+              <button type="button" class="dt-tool" data-dt-tool="draw" data-tip="Desenhar tática 2D (D)">${TOOL_ICONS.draw}</button>
               <button type="button" class="dt-tool is-hidden" data-dt-tool="clearDraw" data-tip="Limpar desenhos (Backspace)">${TOOL_ICONS.clearDraw}</button>
             </div>
             <div class="dt-rail-sep"></div>
             <div class="dt-rail-group">
-              <button type="button" class="dt-tool" data-dt-tool="highlights" data-tip="Lances decisivos (H)">${TOOL_ICONS.highlights}</button>
-              <button type="button" class="dt-tool active" data-dt-tool="trails" data-tip="Rastros de movimento (T)">${TOOL_ICONS.trails}</button>
+              <button type="button" class="dt-tool" data-dt-tool="highlights" data-tip="Lances & Viradas (H)">${TOOL_ICONS.highlights}</button>
+              <button type="button" class="dt-tool" data-dt-tool="stats" data-tip="Análises · Trades · Clutches (A)">${TOOL_ICONS.stats}</button>
+              <button type="button" class="dt-tool" data-dt-tool="killSkip" data-tip="Pular entre kills (L)">${TOOL_ICONS.killSkip}</button>
+              <button type="button" class="dt-tool active" data-dt-tool="xray" data-tip="X-Ray 3D (X)">${TOOL_ICONS.xray}</button>
+              <button type="button" class="dt-tool active" data-dt-tool="trails" data-tip="Rastros 2D (T)">${TOOL_ICONS.trails}</button>
               <button type="button" class="dt-tool active" data-dt-tool="names" data-tip="Nomes dos jogadores (N)">${TOOL_ICONS.names}</button>
               <button type="button" class="dt-tool" data-dt-tool="utils" data-tip="Todas as utilitárias (G)">${TOOL_ICONS.utils}</button>
-              <button type="button" class="dt-tool" data-dt-tool="stats" data-tip="WPA & Estatísticas (A)">${TOOL_ICONS.stats}</button>
             </div>
             <div class="dt-rail-sep"></div>
             <div class="dt-rail-group">
-              <button type="button" class="dt-tool" data-dt-tool="shot" data-tip="Salvar imagem do momento">${TOOL_ICONS.shot}</button>
-              <button type="button" class="dt-tool" data-dt-tool="fullscreen" data-tip="Tela cheia do navegador">${TOOL_ICONS.fullscreen}</button>
+              <button type="button" class="dt-tool" data-dt-tool="shot" data-tip="Salvar captura do momento">${TOOL_ICONS.shot}</button>
+              <button type="button" class="dt-tool" data-dt-tool="fullscreen" data-tip="Tela cheia">${TOOL_ICONS.fullscreen}</button>
             </div>
           </aside>
 
           <main class="dt-stage" data-dt-stage>
             <canvas class="dt-canvas" data-dt-canvas></canvas>
+            <div class="dt-stage-3d" data-dt-stage-3d hidden></div>
+            <div class="dt-3d-subbar" data-dt-3d-bar hidden></div>
             <div class="dt-killfeed" data-dt-killfeed></div>
             <div class="dt-stage-hint" data-dt-hint></div>
             <div class="dt-drawer" data-dt-drawer hidden></div>
@@ -429,6 +649,8 @@
             <button type="button" class="dt-play-circle" data-dt-play aria-label="Reproduzir ou pausar (Espaço)">${TOOL_ICONS.pause}</button>
             <button type="button" class="dt-step-btn" data-dt-prev title="Round anterior (Shift + ←)">${TOOL_ICONS.prev}</button>
             <button type="button" class="dt-step-btn" data-dt-next title="Próximo round (Shift + →)">${TOOL_ICONS.next}</button>
+            <button type="button" class="dt-kill-nav-btn" data-dt-prev-kill title="Kill anterior (J)">‹ Kill</button>
+            <button type="button" class="dt-kill-nav-btn" data-dt-next-kill title="Próxima kill (K)">Kill ›</button>
             <select class="dt-speed-select" data-dt-speed aria-label="Velocidade">
               <option value="0.5">0.5x</option>
               <option value="1" selected>1x</option>
@@ -448,6 +670,8 @@
     const stageEl = overlay.querySelector("[data-dt-stage]");
     const canvas = overlay.querySelector("[data-dt-canvas]");
     const ctx = canvas.getContext("2d");
+    const stage3DEl = overlay.querySelector("[data-dt-stage-3d]");
+    const bar3DEl = overlay.querySelector("[data-dt-3d-bar]");
     const hudEl = overlay.querySelector("[data-dt-hud]");
     const killfeedEl = overlay.querySelector("[data-dt-killfeed]");
     const roundsStripEl = overlay.querySelector("[data-dt-rounds]");
@@ -481,6 +705,7 @@
       canvasDpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(canvasW * canvasDpr);
       canvas.height = Math.round(canvasH * canvasDpr);
+      engine3D?.resize();
     };
     resizeCanvas();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => resizeCanvas()) : null;
@@ -494,18 +719,136 @@
       showHint._t = setTimeout(() => hintEl.classList.remove("visible"), 1900);
     };
 
+    const render3DSubbar = () => {
+      if (!bar3DEl) return;
+      if (viewMode === "2d") {
+        bar3DEl.hidden = true;
+        return;
+      }
+      bar3DEl.hidden = false;
+      bar3DEl.classList.toggle("is-multi", viewMode === "multi");
+      if (viewMode === "3d") {
+        bar3DEl.innerHTML = `
+          <div class="dt-3d-pill-group">
+            <button type="button" class="${cam3DMode === "pov" ? "active" : ""}" data-cam3d="pov">1ª Pessoa (POV)</button>
+            <button type="button" class="${cam3DMode === "free" ? "active" : ""}" data-cam3d="free">Câmera Livre</button>
+            <button type="button" class="${cam3DMode === "orbit" ? "active" : ""}" data-cam3d="orbit">Órbita 3ª Pessoa</button>
+          </div>
+          <button type="button" class="dt-3d-chip ${xray3D ? "active" : ""}" data-3d-xray>X-Ray ${xray3D ? "ON" : "OFF"}</button>`;
+        bar3DEl.querySelectorAll("[data-cam3d]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            cam3DMode = btn.dataset.cam3d;
+            engine3D?.setCamMode(cam3DMode);
+            render3DSubbar();
+            showHint(cam3DMode === "pov" ? "1ª Pessoa · clique em um jogador ou use 1–0" : cam3DMode === "free" ? "Câmera Livre · arraste e use WASD" : "Órbita 3ª Pessoa");
+          });
+        });
+      } else {
+        bar3DEl.innerHTML = `
+          <div class="dt-3d-pill-group">
+            <button type="button" class="${multiLayout === "2x2" ? "active" : ""}" data-mlayout="2x2">4 Telas (2×2)</button>
+            <button type="button" class="${multiLayout === "2x1" ? "active" : ""}" data-mlayout="2x1">2 Telas (2×1)</button>
+          </div>
+          <button type="button" class="dt-3d-chip ${xray3D ? "active" : ""}" data-3d-xray>X-Ray ${xray3D ? "ON" : "OFF"}</button>`;
+        bar3DEl.querySelectorAll("[data-mlayout]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            multiLayout = btn.dataset.mlayout;
+            engine3D?.setMultiLayout(multiLayout);
+            render3DSubbar();
+          });
+        });
+      }
+      bar3DEl.querySelector("[data-3d-xray]")?.addEventListener("click", () => {
+        xray3D = !xray3D;
+        engine3D?.setXRay(xray3D);
+        syncToolButtons();
+        render3DSubbar();
+      });
+    };
+
+    const ensure3DEngine = async () => {
+      if (engine3D || loading3D) return engine3D;
+      loading3D = true;
+      try {
+        const mod = await load3DModule();
+        if (!overlay.isConnected) return null;
+        const Engine = mod.Demo3DEngine || window.HLTPCDemo3DEngine;
+        engine3D = new Engine({
+          container: stage3DEl,
+          mapName: analysis.mapName,
+          mapMeta: analysis.mapMeta,
+          weaponIconMarkup,
+          onSelectPlayer: (key, name) => {
+            focusedPlayerKey = key;
+            lastRenderedKeyIdx = -1;
+            if (name) showHint(`POV · ${name}`);
+          },
+          onMultiChange: ({ viewMode: nextVm, camMode: nextCam }) => {
+            if (nextVm) viewMode = nextVm;
+            if (nextCam) cam3DMode = nextCam;
+            syncModeUI();
+          }
+        });
+        engine3D.setXRay(xray3D);
+        engine3D.setShowNames(showNames);
+        engine3D.setMultiLayout(multiLayout);
+        engine3D.setViewMode(viewMode === "multi" ? "multi" : "3d");
+        engine3D.setCamMode(cam3DMode);
+        if (focusedPlayerKey) engine3D.focusPlayer(focusedPlayerKey, cam3DMode);
+        engine3D.resize();
+      } catch (err) {
+        showHint(`Erro ao iniciar motor 3D: ${err?.message || "WebGL indisponível"}`);
+        viewMode = "2d";
+        syncModeUI();
+      } finally {
+        loading3D = false;
+      }
+      return engine3D;
+    };
+
+    const syncModeUI = () => {
+      const is3D = viewMode !== "2d";
+      overlay.querySelectorAll("[data-dt-mode]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.dtMode === viewMode);
+      });
+      if (canvas) canvas.hidden = is3D;
+      if (stage3DEl) stage3DEl.hidden = !is3D;
+      render3DSubbar();
+      syncToolButtons();
+      if (is3D) {
+        if (engine3D) {
+          engine3D.setViewMode(viewMode === "multi" ? "multi" : "3d");
+          engine3D.setCamMode(cam3DMode);
+          engine3D.resize();
+        } else {
+          ensure3DEngine();
+        }
+      } else {
+        resizeCanvas();
+      }
+    };
+
+    const switchViewMode = (nextMode) => {
+      if (!["2d", "3d", "multi"].includes(nextMode)) return;
+      viewMode = nextMode;
+      syncModeUI();
+      showHint(nextMode === "2d" ? "Radar 2D" : nextMode === "3d" ? "Modo 3D" : "Multi-POV sincronizado");
+    };
+
     const syncToolButtons = () => {
       overlay.classList.toggle("is-focus", focusMode);
-      overlay.classList.toggle("is-drawing", drawMode);
+      overlay.classList.toggle("is-drawing", drawMode && viewMode === "2d");
       const states = {
         autoZoom,
         focus: focusMode,
         draw: drawMode,
-        highlights: activeDrawer === "highlights",
+        highlights: activeDrawer === "analytics" && (analyticsTab === "swings" || analyticsTab === "review"),
+        stats: activeDrawer === "analytics" && !["swings", "review"].includes(analyticsTab),
+        killSkip: skipBetweenKills,
+        xray: xray3D,
         trails: showTrails,
         names: showNames,
-        utils: showAllUtils,
-        stats: activeDrawer === "stats"
+        utils: showAllUtils
       };
       Object.entries(states).forEach(([k, val]) => {
         overlay.querySelector(`[data-dt-tool="${k}"]`)?.classList.toggle("active", Boolean(val));
@@ -517,6 +860,41 @@
       if (playBtn) playBtn.innerHTML = playing ? TOOL_ICONS.pause : TOOL_ICONS.play;
     };
 
+    // Navegação rápida entre kills (J / K)
+    const jumpToAdjacentKill = (dir) => {
+      const round = analysis.rounds[roundIdx] || analysis.rounds[0];
+      const kills = (round.timelineEvents || []).filter((e) => e.type === "kill").sort((a, b) => (a.sec || 0) - (b.sec || 0));
+      if (dir > 0) {
+        const nextK = kills.find((k) => (k.sec || 0) > playSec + 0.6);
+        if (nextK) {
+          playSec = Math.max(0, (nextK.sec || 0) - 2.0);
+          lastRenderedKeyIdx = -1;
+          showHint(`Próxima kill · ${nextK.actor} → ${nextK.target}`);
+          return;
+        }
+        if (roundIdx + 1 < analysis.rounds.length) {
+          selectRound(roundIdx + 1, 0, playing);
+          const nextRoundKills = (analysis.rounds[roundIdx].timelineEvents || []).filter((e) => e.type === "kill").sort((a, b) => (a.sec || 0) - (b.sec || 0));
+          if (nextRoundKills[0]) playSec = Math.max(0, (nextRoundKills[0].sec || 0) - 2.0);
+          showHint(`Round ${analysis.rounds[roundIdx].number}`);
+        }
+      } else {
+        const prevK = [...kills].reverse().find((k) => (k.sec || 0) < playSec - 2.4);
+        if (prevK) {
+          playSec = Math.max(0, (prevK.sec || 0) - 2.0);
+          lastRenderedKeyIdx = -1;
+          showHint(`Kill anterior · ${prevK.actor} → ${prevK.target}`);
+          return;
+        }
+        if (roundIdx > 0) {
+          selectRound(roundIdx - 1, 0, playing);
+          const prevRoundKills = (analysis.rounds[roundIdx].timelineEvents || []).filter((e) => e.type === "kill").sort((a, b) => (a.sec || 0) - (b.sec || 0));
+          if (prevRoundKills.length) playSec = Math.max(0, (prevRoundKills[prevRoundKills.length - 1].sec || 0) - 2.0);
+          showHint(`Round ${analysis.rounds[roundIdx].number}`);
+        }
+      }
+    };
+
     const renderDrawer = () => {
       if (!drawerEl) return;
       if (!activeDrawer) {
@@ -525,35 +903,124 @@
         return;
       }
       drawerEl.hidden = false;
-      if (activeDrawer === "highlights") {
+
+      const tabs = [
+        { id: "swings", label: `Lances (${(analysis.swings || []).length})` },
+        { id: "trades", label: `Trades · 5s` },
+        { id: "clutches", label: `Clutches (${analytics.clutches.length})` },
+        { id: "review", label: `Viradas (${analytics.reviewRounds.length})` },
+        { id: "economy", label: `Economia` },
+        { id: "journal", label: `Eventos` },
+        { id: "stats", label: `WPA` }
+      ];
+
+      let contentHtml = "";
+      if (analyticsTab === "swings") {
         const swings = analysis.swings || [];
-        drawerEl.innerHTML = `
-          <header class="dt-drawer-head">
-            <div><span>MOMENTOS DECISIVOS</span><h4>Lances de maior impacto (${swings.length})</h4></div>
-            <button type="button" data-dt-close-drawer aria-label="Fechar">✕</button>
-          </header>
-          <div class="dt-drawer-list">
-            ${swings.length ? swings.map((s) => `
-              <button type="button" class="dt-swing-item side-${String(s.side || "ct").toLowerCase()}" data-dt-jump-round="${s.round}" data-dt-jump-sec="${Math.max(0, (s.sec || 0) - 2.2)}">
-                <div class="dt-swing-top"><b>R${s.round} · ${formatClock(s.sec)}</b><em>+${Number(s.swingPp || 0).toFixed(1)} pp</em></div>
-                <p>${esc(s.label)}</p>
-                <small>${Math.round((s.beforeProb || 0.5) * 100)}% → ${Math.round((s.afterProb || 0.5) * 100)}%</small>
-              </button>`).join("") : `<div class="dt-drawer-empty">Nenhum lance decisivo registrado neste mapa.</div>`}
+        contentHtml = `<div class="dt-drawer-list">
+          ${swings.length ? swings.map((s) => `
+            <button type="button" class="dt-swing-item side-${String(s.side || "ct").toLowerCase()}" data-dt-jump-round="${s.round}" data-dt-jump-sec="${Math.max(0, (s.sec || 0) - 2.2)}">
+              <div class="dt-swing-top"><b>R${s.round} · ${formatClock(s.sec)}</b><em>+${Number(s.swingPp || 0).toFixed(1)} pp</em></div>
+              <p>${esc(s.label)}</p>
+              <small>${Math.round((s.beforeProb || 0.5) * 100)}% → ${Math.round((s.afterProb || 0.5) * 100)}%</small>
+            </button>`).join("") : `<div class="dt-drawer-empty">Nenhum lance decisivo registrado neste mapa.</div>`}
+        </div>`;
+      } else if (analyticsTab === "trades") {
+        const rows = analytics.tradeLeaderboard;
+        contentHtml = `
+          <div class="dt-stats-list">
+            <div class="dt-drawer-note">Janela de 5 segundos após a morte de um aliado próximo.</div>
+            <div class="dt-stats-head is-trade"><span>Jogador</span><span>Trade K</span><span>Traded</span><span>% Troca</span></div>
+            ${rows.map((p) => `
+              <div class="dt-stats-row is-trade">
+                <b><i class="dt-side-pip ${p.side === "CT" ? "ct" : "t"}"></i>${esc(p.name)}</b>
+                <strong class="${p.tradeKills > 0 ? "pos" : ""}">${p.tradeKills}</strong>
+                <span>${p.tradedDeaths}/${p.deaths}</span>
+                <strong>${p.tradeOps > 0 ? `${p.tradePct}%` : "—"}</strong>
+              </div>`).join("")}
+            ${analytics.tradeEvents.length ? `
+              <div class="dt-sub-title">Trocas recentes (${analytics.tradeEvents.length})</div>
+              ${analytics.tradeEvents.slice(0, 14).map((t) => `
+                <button type="button" class="dt-swing-item side-${String(t.side || "ct").toLowerCase()}" data-dt-jump-round="${t.round}" data-dt-jump-sec="${Math.max(0, t.sec - 2.4)}">
+                  <div class="dt-swing-top"><b>R${t.round} · ${formatClock(t.sec)}</b><em>${t.delaySec}s</em></div>
+                  <p><strong>${esc(t.trader)}</strong> vingou ${esc(t.avenged)} em ${esc(t.killed)}</p>
+                </button>`).join("")}` : ""}
           </div>`;
-        drawerEl.querySelectorAll("[data-dt-jump-round]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const targetRound = Number(btn.dataset.dtJumpRound) - 1;
-            const targetSec = Number(btn.dataset.dtJumpSec);
-            selectRound(clamp(targetRound, 0, analysis.rounds.length - 1), targetSec, true);
-          });
+      } else if (analyticsTab === "clutches") {
+        const list = analytics.clutches;
+        contentHtml = `<div class="dt-drawer-list">
+          ${list.length ? list.map((c) => `
+            <button type="button" class="dt-swing-item side-${String(c.side || "ct").toLowerCase()}" data-dt-jump-round="${c.round}" data-dt-jump-sec="${Math.max(0, c.sec - 2)}">
+              <div class="dt-swing-top">
+                <b>R${c.round} · 1v${c.vsCount} (${c.side})</b>
+                <em class="${c.won ? "is-win" : "is-loss"}">${c.won ? "VENCEU" : "TENTOU"}</em>
+              </div>
+              <p><strong>${esc(c.player)}</strong> em clutch 1v${c.vsCount} aos ${formatClock(c.sec)}</p>
+            </button>`).join("") : `<div class="dt-drawer-empty">Nenhuma situação de clutch 1vX detectada neste mapa.</div>`}
+        </div>`;
+      } else if (analyticsTab === "review") {
+        const list = analytics.reviewRounds;
+        contentHtml = `<div class="dt-drawer-list">
+          <div class="dt-drawer-note">Rounds em que uma equipe atingiu 70%+ de chance de vitória e sofreu a virada.</div>
+          ${list.length ? list.map((rv) => `
+            <button type="button" class="dt-swing-item side-${String(rv.winnerSide || "ct").toLowerCase()}" data-dt-jump-round="${rv.round}" data-dt-jump-sec="${Math.max(0, rv.sec - 2.5)}">
+              <div class="dt-swing-top"><b>R${rv.round} · Virada ${rv.winnerSide}</b><em class="is-loss">${rv.loserSide} tinha ${rv.peakPct}%</em></div>
+              <p>${rv.loserSide} perdeu vantagem (${rv.manAdv}) aos ${formatClock(rv.sec)}</p>
+              <small>Placar após o round: CT ${rv.ctScore} × ${rv.tScore} TR</small>
+            </button>`).join("") : `<div class="dt-drawer-empty">Nenhuma virada acima de 70% registrada neste mapa.</div>`}
+        </div>`;
+      } else if (analyticsTab === "economy") {
+        const cats = [
+          { key: "pistol", label: "Pistol" },
+          { key: "full buy", label: "Full Buy" },
+          { key: "force buy", label: "Force / Half" },
+          { key: "eco", label: "Eco" }
+        ];
+        const renderEconSide = (sideKey, label, cls) => `
+          <div class="dt-econ-card side-${cls}">
+            <header><strong>${label}</strong><span>Taxa de vitória por compra</span></header>
+            ${cats.map((c) => {
+              const d = analytics.economy[sideKey][c.key];
+              const pct = d.n > 0 ? Math.round((d.w / d.n) * 100) : 0;
+              return `
+                <div class="dt-econ-row">
+                  <span>${c.label}</span>
+                  <div class="dt-econ-bar"><i style="width:${pct}%"></i></div>
+                  <b>${d.n > 0 ? `${pct}%` : "—"} <small>(${d.w}/${d.n})</small></b>
+                </div>`;
+            }).join("")}
+          </div>`;
+        contentHtml = `<div class="dt-drawer-list">${renderEconSide("CT", "Counter-Terrorists", "ct")}${renderEconSide("T", "Terrorists", "t")}</div>`;
+      } else if (analyticsTab === "journal") {
+        const curRound = analysis.rounds[roundIdx] || analysis.rounds[0];
+        const rawEvents = (curRound.timelineEvents || []).filter((e) => {
+          if (journalFilter === "all") return true;
+          if (journalFilter === "kill") return e.type === "kill";
+          if (journalFilter === "util") return ["smoke", "fire", "he", "flash"].includes(e.type);
+          if (journalFilter === "bomb") return ["bomb_planted", "bomb_defused", "bomb_exploded"].includes(e.type);
+          return true;
         });
-      } else if (activeDrawer === "stats") {
+        const list = journalFilter === "trade"
+          ? analytics.tradeEvents.filter((t) => t.round === curRound.number).map((t) => ({
+              type: "trade", sec: t.sec, side: t.side, label: `${t.trader} trocou ${t.killed} (${t.delaySec}s)`
+            }))
+          : rawEvents;
+        contentHtml = `
+          <div class="dt-journal-filters">
+            ${[
+              ["all", "Todos"], ["kill", "Kills"], ["trade", "Trades"], ["util", "Utilitárias"], ["bomb", "C4"]
+            ].map(([id, lbl]) => `<button type="button" class="${journalFilter === id ? "active" : ""}" data-jfilter="${id}">${lbl}</button>`).join("")}
+          </div>
+          <div class="dt-drawer-list">
+            ${list.length ? list.map((ev) => `
+              <button type="button" class="dt-swing-item side-${String(ev.side || "ct").toLowerCase()}" data-dt-jump-round="${curRound.number}" data-dt-jump-sec="${Math.max(0, (ev.sec || 0) - 1.5)}">
+                <div class="dt-swing-top"><b>R${curRound.number} · ${formatClock(ev.sec || 0)}</b><em>${esc(ev.type.toUpperCase())}</em></div>
+                <p>${esc(ev.label || (ev.type === "kill" ? `${ev.actor} eliminou ${ev.target}` : ev.type))}</p>
+              </button>`).join("") : `<div class="dt-drawer-empty">Nenhum evento deste tipo no Round ${curRound.number}.</div>`}
+          </div>`;
+      } else {
         const players = analysis.players || [];
-        drawerEl.innerHTML = `
-          <header class="dt-drawer-head">
-            <div><span>IMPACTO NA DEMO</span><h4>WPA & Estatísticas</h4></div>
-            <button type="button" data-dt-close-drawer aria-label="Fechar">✕</button>
-          </header>
+        contentHtml = `
           <div class="dt-stats-list">
             <div class="dt-stats-head"><span>Jogador</span><span>K–D</span><span>HS%</span><span>FK</span><span>WPA</span></div>
             ${players.map((p) => `
@@ -566,14 +1033,44 @@
               </div>`).join("")}
           </div>`;
       }
+
+      drawerEl.innerHTML = `
+        <header class="dt-drawer-head">
+          <div><span>CENTRAL TÁTICA HLTPC</span><h4>Análises da Partida</h4></div>
+          <button type="button" data-dt-close-drawer aria-label="Fechar">✕</button>
+        </header>
+        <div class="dt-drawer-tabs" role="tablist">
+          ${tabs.map((t) => `<button type="button" class="${analyticsTab === t.id ? "active" : ""}" data-atab="${t.id}">${t.label}</button>`).join("")}
+        </div>
+        ${contentHtml}`;
+
       drawerEl.querySelector("[data-dt-close-drawer]")?.addEventListener("click", () => {
         activeDrawer = null;
         renderDrawer();
         syncToolButtons();
       });
+      drawerEl.querySelectorAll("[data-atab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          analyticsTab = btn.dataset.atab;
+          renderDrawer();
+          syncToolButtons();
+        });
+      });
+      drawerEl.querySelectorAll("[data-jfilter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          journalFilter = btn.dataset.jfilter;
+          renderDrawer();
+        });
+      });
+      drawerEl.querySelectorAll("[data-dt-jump-round]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetRound = Number(btn.dataset.dtJumpRound) - 1;
+          const targetSec = Number(btn.dataset.dtJumpSec);
+          selectRound(clamp(targetRound, 0, analysis.rounds.length - 1), targetSec, true);
+        });
+      });
     };
 
-    // Reconstrói a faixa de rounds inferior (estilo Firegames: todos os rounds + round atual expandido com marcadores de kills!)
     const renderRoundsStrip = () => {
       if (!roundsStripEl) return;
       const round = analysis.rounds[roundIdx] || analysis.rounds[0];
@@ -642,13 +1139,44 @@
       }
     };
 
-    // Atualiza o HUD lateral direito (apenas quando muda de keyframe ~4x/s, sem travar 60 FPS!)
+    const focusPlayerByKey = (playerKey, nameHint = "") => {
+      if (!playerKey) return;
+      focusedPlayerKey = playerKey;
+      lastRenderedKeyIdx = -1;
+      if (viewMode === "3d") {
+        cam3DMode = "pov";
+        engine3D?.focusPlayer(playerKey, "pov");
+        render3DSubbar();
+        showHint(`POV 1ª pessoa · ${nameHint || "Jogador"}`);
+      } else if (viewMode === "multi") {
+        engine3D?.focusPlayer(playerKey, "pov");
+        showHint(`CAM 1 → ${nameHint || "Jogador"}`);
+      } else {
+        // No modo 2D, centraliza suavemente no jogador clicado!
+        const round = analysis.rounds[roundIdx] || analysis.rounds[0];
+        const state = sampleRoundState(round, playSec);
+        const target = state.players.find((p) => (p.steamid || p.name) === playerKey);
+        if (target) {
+          const radarImg = getRadarImage(analysis.mapName);
+          const useOfficial = Boolean(radarImg && !analysis.mapMeta?.autoBounds);
+          const { mx, my } = worldToMap(target.x, target.y, analysis.mapMeta, useOfficial);
+          autoZoom = false;
+          cam.targetX = clamp(mx, 120, MAP_SPACE - 120);
+          cam.targetY = clamp(my, 120, MAP_SPACE - 120);
+          cam.targetZoom = Math.max(cam.targetZoom, 1.75);
+          syncToolButtons();
+          showHint(`Focando ${target.name} · clique em 3D para POV`);
+        }
+      }
+    };
+
     const renderRightHud = (round, state) => {
       if (!hudEl) return;
       const sides = resolveSideIdentities(round, matchContext);
       const scores = roundScoresBefore(analysis, roundIdx);
       const cts = state.players.filter((p) => p.side === "CT").sort((a, b) => (b.alive - a.alive) || a.name.localeCompare(b.name));
       const ts = state.players.filter((p) => p.side === "T").sort((a, b) => (b.alive - a.alive) || a.name.localeCompare(b.name));
+      lastHudPlayers = [...cts, ...ts];
       const ctBuy = classifyBuy(cts, round.number);
       const tBuy = classifyBuy(ts, round.number);
 
@@ -658,6 +1186,7 @@
       if (topTScore) topTScore.textContent = String(scores.t);
       if (roundLblEl) roundLblEl.textContent = `R${round.number} · ${analysis.mapLabel}`;
 
+      let slotNum = 0;
       const renderTeamBox = (sideCls, info, score, buyLabel, list) => `
         <section class="dt-team-card side-${sideCls}">
           <header class="dt-team-head">
@@ -669,10 +1198,15 @@
             <strong>${score}</strong>
           </header>
           <div class="dt-team-rows">
-            ${list.map((p) => `
-              <div class="dt-p-row ${p.alive ? "" : "is-dead"}">
+            ${list.map((p) => {
+              slotNum += 1;
+              const numKey = slotNum === 10 ? "0" : String(slotNum);
+              const pKey = p.steamid || p.name;
+              const isFocused = focusedPlayerKey && focusedPlayerKey === pKey;
+              return `
+              <button type="button" class="dt-p-row ${p.alive ? "" : "is-dead"} ${isFocused ? "is-focused" : ""}" data-dt-focus-player="${esc(pKey)}" data-dt-focus-name="${esc(p.name)}" title="Clique ou pressione ${numKey} para focar ${esc(p.name)}">
                 <div class="dt-p-top">
-                  <span class="dt-p-name">${esc(p.name)}</span>
+                  <span class="dt-p-name"><kbd class="dt-p-kbd">${numKey}</kbd>${esc(p.name)}</span>
                   <span class="dt-p-money">${formatMoney(p.money)}</span>
                 </div>
                 <div class="dt-p-hpbar"><i style="width:${p.alive ? clamp(p.hp, 0, 100) : 0}%"></i></div>
@@ -680,13 +1214,20 @@
                   <span class="dt-p-weapon">${p.alive ? weaponIconMarkup(p.weapon || "—", "is-hud") : '<span class="dt-p-dead-lbl">Eliminado</span>'}</span>
                   <span class="dt-p-hpnum">${p.alive ? `${p.hp} HP` : "✕"}</span>
                 </div>
-              </div>`).join("")}
+              </button>`;
+            }).join("")}
           </div>
         </section>`;
 
       hudEl.innerHTML =
         renderTeamBox("ct", sides.ct, scores.ct, ctBuy, cts) +
         renderTeamBox("t", sides.t, scores.t, tBuy, ts);
+
+      hudEl.querySelectorAll("[data-dt-focus-player]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          focusPlayerByKey(btn.dataset.dtFocusPlayer, btn.dataset.dtFocusName);
+        });
+      });
     };
 
     const renderKillFeed = (round, currentTick) => {
@@ -706,7 +1247,6 @@
       }).join("");
     };
 
-    // Transformação entre espaço do mapa (0..1024) e pixels do canvas
     const computeViewTransform = () => {
       const baseScale = Math.min(canvasW, canvasH) / MAP_SPACE;
       const scale = baseScale * cam.zoom;
@@ -720,12 +1260,10 @@
       return { mx: (sx - offsetX) / scale, my: (sy - offsetY) / scale };
     };
 
-    // Desenho 60 FPS no canvas HiDPI
     const drawFrame = (round, state, dt) => {
       const radarImg = getRadarImage(analysis.mapName, () => {});
       const useOfficialRadar = Boolean(radarImg && !analysis.mapMeta?.autoBounds);
 
-      // Atualiza câmera suave (Auto Zoom ou manual)
       if (autoZoom) {
         const alive = state.players.filter((p) => p.alive);
         if (alive.length) {
@@ -759,7 +1297,6 @@
       ctx.save();
       ctx.scale(canvasDpr, canvasDpr);
 
-      // Fundo cinema escuro
       ctx.fillStyle = "#111317";
       ctx.fillRect(0, 0, canvasW, canvasH);
 
@@ -783,7 +1320,6 @@
         }
       }
 
-      // 1) Rastros de movimento dos últimos ~4s
       if (showTrails && round.frames.length > 1) {
         const startIdx = Math.max(0, state.keyIndex - 16);
         const byPlayer = new Map();
@@ -818,7 +1354,6 @@
         }
       }
 
-      // 2) Utilitárias (ativas no instante ou todas do round quando [G] está ligado)
       for (const ev of (round.timelineEvents || [])) {
         if (!["smoke", "fire", "he", "flash"].includes(ev.type)) continue;
         if (!ev.x && !ev.y) continue;
@@ -863,7 +1398,6 @@
         }
       }
 
-      // 3) Marcas de eliminação (X elegante + flash no instante da morte)
       for (const ev of (round.timelineEvents || [])) {
         if (ev.type !== "kill" || ev.tick > state.tick || (!ev.x && !ev.y)) continue;
         const { mx, my } = worldToMap(ev.x, ev.y, analysis.mapMeta, useOfficialRadar);
@@ -883,7 +1417,6 @@
         ctx.stroke();
       }
 
-      // 4) C4 plantada com pulso animado
       const plantEv = (round.timelineEvents || []).find((e) => e.type === "bomb_planted" && e.tick <= state.tick);
       if (plantEv && (plantEv.x || plantEv.y)) {
         const { mx, my } = worldToMap(plantEv.x, plantEv.y, analysis.mapMeta, useOfficialRadar);
@@ -898,7 +1431,6 @@
         ctx.stroke();
       }
 
-      // 5) Jogadores vivos (interpolados a 60 FPS)
       const invZ = 1 / cam.zoom;
       for (const p of state.players) {
         if (!p.alive) continue;
@@ -907,7 +1439,6 @@
         const isCt = p.side === "CT";
         const mainColor = isCt ? "#4aa3ff" : "#f5b935";
 
-        // Cone de visão suave
         ctx.save();
         ctx.translate(mx, my);
         ctx.rotate(rad);
@@ -923,7 +1454,6 @@
         ctx.fill();
         ctx.restore();
 
-        // Ponto central do jogador
         const radius = 10.5 * invZ;
         ctx.fillStyle = mainColor;
         ctx.beginPath(); ctx.arc(mx, my, radius, 0, Math.PI * 2); ctx.fill();
@@ -931,13 +1461,11 @@
         ctx.lineWidth = 2 * invZ;
         ctx.stroke();
 
-        // Indicador direcional branco na borda do token
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
         ctx.arc(mx + Math.cos(rad) * (radius * 0.62), my + Math.sin(rad) * (radius * 0.62), 2.3 * invZ, 0, Math.PI * 2);
         ctx.fill();
 
-        // Arco de HP se ferido
         if (p.hp < 100 && p.hp > 0) {
           ctx.strokeStyle = p.hp > 40 ? "#4ade80" : "#ef4444";
           ctx.lineWidth = 2.6 * invZ;
@@ -946,7 +1474,6 @@
           ctx.stroke();
         }
 
-        // Tag de nome estilo Firegames (pill translúcida na cor do time acima do ponto)
         if (showNames) {
           const label = p.name.slice(0, 14);
           const fontSize = Math.round(12.5 * invZ);
@@ -966,7 +1493,6 @@
         }
       }
 
-      // 6) Desenhos táticos livres do usuário
       if (drawings.length) {
         ctx.save();
         ctx.strokeStyle = "#fde047";
@@ -998,9 +1524,9 @@
       lastKillFeedSig = "";
       renderRoundsStrip();
       syncPlayIcon();
+      if (activeDrawer === "analytics" && analyticsTab === "journal") renderDrawer();
     };
 
-    // Loop principal de 60 FPS
     const tickLoop = (ts) => {
       const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
       lastTs = ts;
@@ -1012,6 +1538,15 @@
 
       if (playing && !scrubbing) {
         playSec += dt * speed;
+        // Modo Pular entre Kills [L]: se a próxima kill está a mais de 4s de distância e nenhuma aconteceu nos últimos 2.5s, salta direto!
+        if (skipBetweenKills) {
+          const kills = (round.timelineEvents || []).filter((e) => e.type === "kill").sort((a, b) => (a.sec || 0) - (b.sec || 0));
+          const recentKill = kills.some((k) => Math.abs((k.sec || 0) - playSec) <= 2.6);
+          if (!recentKill) {
+            const upcoming = kills.find((k) => (k.sec || 0) > playSec + 3.2);
+            if (upcoming) playSec = Math.max(playSec, (upcoming.sec || 0) - 2.3);
+          }
+        }
         if (playSec >= maxSec) {
           if (roundIdx + 1 < analysis.rounds.length) {
             selectRound(roundIdx + 1, 0, true);
@@ -1029,10 +1564,12 @@
         : Math.max(1, activeRound.durationSec || 1);
       const state = sampleRoundState(activeRound, playSec);
 
-      // Desenha o radar interpolado em 60 FPS
-      drawFrame(activeRound, state, dt);
+      if (viewMode === "2d") {
+        drawFrame(activeRound, state, dt);
+      } else if (engine3D) {
+        engine3D.render(activeRound, state, dt);
+      }
 
-      // Atualiza barra de progresso contínua + relógio (super leve, sem innerHTML!)
       const pct = clamp((playSec / activeMaxSec) * 100, 0, 100);
       if (activeBarFill) activeBarFill.style.width = `${pct.toFixed(2)}%`;
       if (activeBarThumb) activeBarThumb.style.left = `${pct.toFixed(2)}%`;
@@ -1058,7 +1595,6 @@
       if (wpCtLbl) wpCtLbl.textContent = `${ctPct}%`;
       if (wpTLbl) wpTLbl.textContent = `${tPct}%`;
 
-      // Atualiza HUD dos 10 jogadores apenas quando o keyframe ou round mudar (~4x/s)
       if (state.keyIndex !== lastRenderedKeyIdx || roundIdx !== lastRenderedRoundIdx) {
         lastRenderedKeyIdx = state.keyIndex;
         lastRenderedRoundIdx = roundIdx;
@@ -1069,8 +1605,9 @@
       rafId = requestAnimationFrame(tickLoop);
     };
 
-    // Interações do Canvas (Zoom com roda, Pan ao arrastar, Desenho tático em modo [D])
+    // Eventos do Canvas 2D
     canvas.addEventListener("wheel", (e) => {
+      if (viewMode !== "2d") return;
       e.preventDefault();
       autoZoom = false;
       syncToolButtons();
@@ -1084,6 +1621,7 @@
     }, { passive: false });
 
     canvas.addEventListener("dblclick", () => {
+      if (viewMode !== "2d") return;
       autoZoom = false;
       cam.targetZoom = 1;
       cam.targetX = 512;
@@ -1093,6 +1631,7 @@
     });
 
     canvas.addEventListener("pointerdown", (e) => {
+      if (viewMode !== "2d") return;
       const rect = canvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
@@ -1110,6 +1649,7 @@
     });
 
     canvas.addEventListener("pointermove", (e) => {
+      if (viewMode !== "2d") return;
       const rect = canvas.getBoundingClientRect();
       if (drawMode && currentStroke) {
         currentStroke.points.push(screenToMap(e.clientX - rect.left, e.clientY - rect.top));
@@ -1124,10 +1664,11 @@
     canvas.addEventListener("pointerup", endPointer);
     canvas.addEventListener("pointercancel", endPointer);
 
-    // Eventos de controles
     const closeTheater = () => {
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
       ro?.disconnect();
+      engine3D?.dispose();
+      engine3D = null;
       document.removeEventListener("keydown", onKeyDown);
       if (document.fullscreenElement === overlay) document.exitFullscreen?.().catch(() => {});
       overlay.remove();
@@ -1137,6 +1678,9 @@
     activeCleanup = closeTheater;
 
     overlay.querySelector("[data-dt-close]")?.addEventListener("click", closeTheater);
+    overlay.querySelectorAll("[data-dt-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => switchViewMode(btn.dataset.dtMode));
+    });
     playBtn?.addEventListener("click", () => {
       playing = !playing;
       syncPlayIcon();
@@ -1148,6 +1692,8 @@
     overlay.querySelector("[data-dt-next]")?.addEventListener("click", () => {
       selectRound(Math.min(analysis.rounds.length - 1, roundIdx + 1), 0, playing);
     });
+    overlay.querySelector("[data-dt-prev-kill]")?.addEventListener("click", () => jumpToAdjacentKill(-1));
+    overlay.querySelector("[data-dt-next-kill]")?.addEventListener("click", () => jumpToAdjacentKill(1));
     overlay.querySelector("[data-dt-speed]")?.addEventListener("change", (e) => {
       speed = Number(e.target.value) || 1;
       showHint(`Velocidade ${speed}x`);
@@ -1172,22 +1718,42 @@
         showHint(focusMode ? "Modo foco ativado" : "Modo foco desativado");
         setTimeout(resizeCanvas, 40);
       } else if (tool === "draw") {
+        if (viewMode !== "2d") { showHint("Desenho tático disponível no modo 2D"); return; }
         drawMode = !drawMode;
         showHint(drawMode ? "Modo desenho: arraste no mapa para riscar" : "Modo desenho desativado");
       } else if (tool === "clearDraw") {
         drawings.length = 0;
         showHint("Desenhos limpos");
       } else if (tool === "highlights") {
-        activeDrawer = activeDrawer === "highlights" ? null : "highlights";
+        if (activeDrawer === "analytics" && analyticsTab === "swings") {
+          activeDrawer = null;
+        } else {
+          activeDrawer = "analytics";
+          analyticsTab = "swings";
+        }
         renderDrawer();
       } else if (tool === "stats") {
-        activeDrawer = activeDrawer === "stats" ? null : "stats";
+        if (activeDrawer === "analytics" && analyticsTab !== "swings") {
+          activeDrawer = null;
+        } else {
+          activeDrawer = "analytics";
+          analyticsTab = "trades";
+        }
         renderDrawer();
+      } else if (tool === "killSkip") {
+        skipBetweenKills = !skipBetweenKills;
+        showHint(skipBetweenKills ? "Pular entre kills ativado (L)" : "Reprodução contínua");
+      } else if (tool === "xray") {
+        xray3D = !xray3D;
+        engine3D?.setXRay(xray3D);
+        render3DSubbar();
+        showHint(xray3D ? "X-Ray 3D ativado" : "X-Ray 3D desativado");
       } else if (tool === "trails") {
         showTrails = !showTrails;
         showHint(showTrails ? "Rastros ativados" : "Rastros ocultos");
       } else if (tool === "names") {
         showNames = !showNames;
+        engine3D?.setShowNames(showNames);
         showHint(showNames ? "Nomes visíveis" : "Nomes ocultos");
       } else if (tool === "utils") {
         showAllUtils = !showAllUtils;
@@ -1195,10 +1761,9 @@
       } else if (tool === "shot") {
         try {
           const link = document.createElement("a");
-          link.download = `hltpc-replay-${analysis.mapName}-R${analysis.rounds[roundIdx]?.number || 1}.png`;
-          link.href = canvas.toDataURL("image/png");
-          link.click();
-          showHint("Imagem salva!");
+          link.download = `hltpc-replay-${analysis.mapName}-${viewMode}-R${analysis.rounds[roundIdx]?.number || 1}.png`;
+          link.href = viewMode === "2d" ? canvas.toDataURL("image/png") : (engine3D?.getDataURL() || "");
+          if (link.href) { link.click(); showHint("Imagem salva!"); }
         } catch {
           showHint("Não foi possível exportar a imagem");
         }
@@ -1230,8 +1795,30 @@
         return;
       }
       if (e.key === "Backspace" && drawings.length) { e.preventDefault(); triggerTool("clearDraw"); return; }
+
+      // Teclas 1..9 e 0 para alternar POV instantaneamente!
+      if (/^[0-9]$/.test(e.key) && lastHudPlayers.length) {
+        const idx = e.key === "0" ? 9 : Number(e.key) - 1;
+        const p = lastHudPlayers[idx];
+        if (p) {
+          if (viewMode === "2d") switchViewMode("3d");
+          focusPlayerByKey(p.steamid || p.name, p.name);
+        }
+        return;
+      }
+
       const lower = e.key.toLowerCase();
-      if (lower === "z") triggerTool("autoZoom");
+      // Em 3D Câmera Livre, WASD/QE pertencem ao voo da câmera!
+      if (viewMode === "3d" && cam3DMode === "free" && ["w", "a", "s", "d", "q", "e"].includes(lower)) return;
+
+      if (lower === "v") {
+        const order = ["2d", "3d", "multi"];
+        switchViewMode(order[(order.indexOf(viewMode) + 1) % order.length]);
+      } else if (lower === "x") triggerTool("xray");
+      else if (lower === "j") jumpToAdjacentKill(-1);
+      else if (lower === "k") jumpToAdjacentKill(1);
+      else if (lower === "l") triggerTool("killSkip");
+      else if (lower === "z") triggerTool("autoZoom");
       else if (lower === "f") triggerTool("focus");
       else if (lower === "d") triggerTool("draw");
       else if (lower === "h") triggerTool("highlights");
@@ -1242,12 +1829,11 @@
     };
     document.addEventListener("keydown", onKeyDown);
 
-    // Inicia reprodução imediata a 60 FPS!
     renderRoundsStrip();
-    syncToolButtons();
+    syncModeUI();
     syncPlayIcon();
     rafId = requestAnimationFrame(tickLoop);
   }
 
-  window.HLTPCDemoTheater = { open: openTheater };
+  window.HLTPCDemoTheater = { open: openTheater, computeAnalytics: computeAdvancedAnalytics };
 })();

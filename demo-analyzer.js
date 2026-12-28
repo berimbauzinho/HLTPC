@@ -771,7 +771,7 @@
     const savedReplays = Array.isArray(matchContext?.savedReplays) ? matchContext.savedReplays.filter((r) => r && r.id) : [];
     let selectedSavedIdx = 0;
 
-    const loadSavedReplay = async (item) => {
+    const loadSavedReplay = async (item, initialMode = "2d") => {
       if (!item?.id) return;
       try {
         renderStartView(`Carregando replay de ${item.label}…`, 35);
@@ -790,7 +790,7 @@
             payload = JSON.parse(new TextDecoder().decode(bytes));
           }
         } else {
-          const fnRes = await fetch(`/.netlify/functions/replay?id=${encodeURIComponent(item.id)}`);
+          const fnRes = await fetch(`/api/replay?id=${encodeURIComponent(item.id)}`);
           if (!fnRes.ok) throw new Error(`HTTP ${fnRes.status}`);
           payload = await fnRes.json();
         }
@@ -802,10 +802,11 @@
             matchContext,
             savedReplays,
             selectedSavedIdx,
+            initialMode,
             autoPlay: true,
             onSwitchSaved: (nextIdx) => {
               selectedSavedIdx = nextIdx;
-              loadSavedReplay(savedReplays[nextIdx]);
+              loadSavedReplay(savedReplays[nextIdx], initialMode);
             }
           });
           return;
@@ -866,10 +867,20 @@
           <div class="demo-instant-hero" ${radarUrl ? `style="--demo-radar:url('${esc(radarUrl)}')"` : ""}>
             ${mapTabs}
             <div class="demo-instant-center">
-              <button type="button" class="demo-big-play" data-play-saved ${statusText ? "disabled" : ""}>
+              <button type="button" class="demo-big-play" data-play-saved="2d" ${statusText ? "disabled" : ""}>
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
                 <span>${statusText ? "Carregando…" : `Assistir ${esc(currentItem.label)}`}</span>
               </button>
+              <div class="demo-instant-modes">
+                <button type="button" class="demo-mode-launch is-3d" data-play-saved="3d" ${statusText ? "disabled" : ""}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                  <span>Abrir em 3D (POV)</span>
+                </button>
+                <button type="button" class="demo-mode-launch is-multi" data-play-saved="multi" ${statusText ? "disabled" : ""}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                  <span>Multi-POV (4 telas)</span>
+                </button>
+              </div>
               <div class="demo-instant-secondary">
                 ${currentItem.demoUrl ? `<a class="lt-btn lt-btn-ghost lt-btn-mini" href="${esc(currentItem.demoUrl)}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Baixar .dem</span></a>` : ""}
                 <label class="lt-btn lt-btn-ghost lt-btn-mini">
@@ -888,7 +899,9 @@
             renderStartView();
           });
         });
-        container.querySelector("[data-play-saved]")?.addEventListener("click", () => loadSavedReplay(currentItem));
+        container.querySelectorAll("[data-play-saved]").forEach((btn) => {
+          btn.addEventListener("click", () => loadSavedReplay(currentItem, btn.dataset.playSaved || "2d"));
+        });
         bindLocalFileInput(container);
         return;
       }

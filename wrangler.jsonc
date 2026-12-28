@@ -11,6 +11,12 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*", "/.netlify/functions/*"]
   },
+  "r2_buckets": [
+    {
+      "binding": "MAPS_3D",
+      "bucket_name": "hltpc-3d-maps"
+    }
+  ],
   "placement": {
     "mode": "smart"
   },

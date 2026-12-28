@@ -2,12 +2,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const output = path.resolve('dist');
 fs.mkdirSync(output, { recursive: true });
-for (const name of ['index.html', 'styles.css', 'refinements.css', 'viewer.css', 'leetify-ui.css', 'app.js', 'demo-theater.js', 'demo-analyzer.js', 'community.js', 'community.css', 'data.js', 'data-2025.js', 'assets', 'admin']) {
+for (const name of ['index.html', 'styles.css', 'refinements.css', 'viewer.css', 'leetify-ui.css', 'app.js', 'demo-theater.js', 'demo-3d.js', 'demo-analyzer.js', 'community.js', 'community.css', 'data.js', 'data-2025.js', 'assets', 'admin']) {
   fs.cpSync(path.resolve(name), path.join(output, name), { recursive: true });
 }
 fs.copyFileSync('netlify/functions/demo-series.mjs', path.join(output, 'admin/demo-series.mjs'));
 
 const cloudflareHeaders = `/assets/replays/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/maps-3d/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/vendor/*
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/stickers/*
