@@ -308,6 +308,98 @@
     return normalizeLeetifyMatch(match, await response.json());
   }
 
+  const HLTPC_ANNUAL_AWARDS_META = [
+    { key: "player", label: "Player of the Year", short: "Melhor Jogador", kind: "player", tier: "hero", trophy: "./assets/awards/player-of-the-year.png", desc: "O jogador mais dominante e decisivo da temporada no HLTPC." },
+    { key: "team", label: "Team of the Year", short: "Melhor Time", kind: "team", tier: "hero", trophy: "./assets/awards/team-of-the-year.png", desc: "A equipe que ditou o ritmo e conquistou os maiores resultados do ano." },
+    { key: "igl", label: "IGL of the Year", short: "Melhor Capitão", kind: "player", tier: "role", trophy: "./assets/awards/igl-of-the-year.png", desc: "Leitura tática, liderança de rodada e comando dentro do servidor." },
+    { key: "opener", label: "Opener of the Year", short: "Melhor Entry", kind: "player", tier: "role", trophy: "./assets/awards/opener-of-the-year.png", desc: "Abertura de bombsite e impacto nos primeiros duelos do round." },
+    { key: "awper", label: "AWPer of the Year", short: "Melhor AWPer", kind: "player", tier: "role", trophy: "./assets/awards/awper-of-the-year.png", desc: "Precisão de longa distância, domínio de ângulos e impacto com a AWP." },
+    { key: "support", label: "Support of the Year", short: "Melhor Suporte", kind: "player", tier: "role", trophy: "./assets/awards/support-of-the-year.png", desc: "Utilitárias, flash assists, trades e sacrifício tático pelo coletivo." },
+    { key: "closer", label: "Closer of the Year", short: "Melhor Closer", kind: "player", tier: "role", trophy: "./assets/awards/closer-of-the-year.png", desc: "Sangue frio no late-round, clutches e fechamento de mapas decisivos." },
+    { key: "highlight", label: "Highlight of the Year", short: "Lance do Ano", kind: "highlight", tier: "highlight", trophy: "./assets/awards/highlight-of-the-year.png", desc: "A jogada mais marcante e inesquecível registrada na temporada." }
+  ];
+
+  const HLTPC_ANNUAL_AWARDS = {
+    2026: {
+      player: { name: "LnW" },
+      team: { name: "RED PILL Gaming" },
+      igl: { name: "190" },
+      opener: { name: "cerex" },
+      awper: { name: "190" },
+      support: { name: "fancy" },
+      closer: { name: "LnW" },
+      highlight: {
+        name: "PIRUVATO",
+        detail: "ACE (Dust II R2)",
+        eventName: "PGL Major Abadia 2026 · Final MD3",
+        teamA: "BOCA DE FUMO Gaming",
+        teamB: "RED PILL Gaming",
+        matchId: "pgl-abadia-2026-final",
+        replayId: "pgl-2026-final-m2-dust2",
+        roundNumber: 2
+      }
+    },
+    2025: {
+      player: { name: "190" },
+      team: { name: "PROCEDER Gaming" },
+      igl: { name: "hhh" },
+      opener: { name: "LnW" },
+      awper: { name: "PIRUVATO" },
+      support: { name: "fancy" },
+      closer: { name: "lanches" },
+      highlight: {
+        name: "ice greg",
+        detail: "ACE (Mirage R12)",
+        eventName: "ESL Major Gramadão 2025 · Final MD3",
+        teamA: "TWICE E-sports",
+        teamB: "PROCEDER Gaming",
+        matchId: "esl-gramadao-2025-final",
+        replayId: "esl-2025-final-m1-mirage",
+        roundNumber: 12
+      }
+    },
+    2024: {
+      player: { name: "lanches" },
+      team: { name: "TAMPRIMES Club" },
+      igl: { name: "Cuazzi", note: "Biaze" },
+      opener: { name: "Cuazzi", note: "Biaze" },
+      awper: { name: "Downey" },
+      support: { name: "fancy" },
+      closer: { name: "lanches" },
+      highlight: null
+    }
+  };
+
+  function annualAwardsForPlayer(player) {
+    const out = [];
+    const target = normalizedNick(player);
+    Object.keys(HLTPC_ANNUAL_AWARDS).map(Number).sort((a, b) => b - a).forEach((year) => {
+      const yearMap = HLTPC_ANNUAL_AWARDS[year];
+      HLTPC_ANNUAL_AWARDS_META.forEach((meta) => {
+        if (meta.kind === "team") return;
+        const entry = yearMap?.[meta.key];
+        if (!entry?.name) return;
+        if (normalizedNick(entry.name) === target) {
+          out.push({ year, meta, entry });
+        }
+      });
+    });
+    return out;
+  }
+
+  function annualAwardsForTeam(team) {
+    const out = [];
+    const target = normalizedTeam(team);
+    const meta = HLTPC_ANNUAL_AWARDS_META.find((m) => m.key === "team");
+    Object.keys(HLTPC_ANNUAL_AWARDS).map(Number).sort((a, b) => b - a).forEach((year) => {
+      const entry = HLTPC_ANNUAL_AWARDS[year]?.team;
+      if (entry?.name && normalizedTeam(canonicalTeamName(entry.name)) === target) {
+        out.push({ year, meta, entry });
+      }
+    });
+    return out;
+  }
+
   function titleCount(player, category) {
     return data.tournaments.filter((event) => event.category === category && event.champion && event.entries.some((entry) => entry.team === event.champion && entry.players.includes(player))).length;
   }
@@ -454,7 +546,7 @@
         .map((player) => {
           const majors = titleCount(player, "major");
           const official = officialTitleCount(player);
-          return { player, primary: majors, secondary: official, sub: `${official} oficial${official === 1 ? "" : "is"}`, value: `${majors} Major${majors === 1 ? "" : "s"}`, tone: "gold" };
+          return { player, primary: majors, secondary: official, sub: `${official} ${official === 1 ? "oficial" : "oficiais"}`, value: `${majors} Major${majors === 1 ? "" : "s"}`, tone: "gold" };
         })
         .filter((r) => r.primary > 0)
         .sort((a, b) => b.primary - a.primary || b.secondary - a.secondary || a.player.localeCompare(b.player, "pt-BR"))
@@ -509,7 +601,7 @@
   }
 
   function renderTeamPowerRanking() {
-    const candidates = [...data.tournaments].sort((a, b) => (b.status === "ongoing") - (a.status === "ongoing") || compareEventsNewest(a, b));
+    const candidates = [...officialEvents].sort((a, b) => (b.status === "ongoing") - (a.status === "ongoing") || compareEventsNewest(a, b));
     const event = candidates.find((candidate) => orderedEventMatches(candidate).some((match) => match.score)) || candidates[0];
     const target = document.querySelector("#teamPowerRanking");
     const context = document.querySelector("#teamPowerContext");
@@ -1162,12 +1254,13 @@
     ].filter(Boolean).join("");
 
     // Abas estilo HLTV
+    const playerAnnualAwards = annualAwardsForPlayer(player);
     const tabItems = [
       ["info", "Info", "general"],
       ["teams", `Times (${teamGroups.length})`, "teams"],
       ["matches", `Partidas (${career.matches.length})`, "openings"],
       ["achievements", `Conquistas (${history.length})`, "timeline"],
-      ["trophies", `Troféus (${wins.length + awards.length})`, "trophy"],
+      ["trophies", `Troféus (${wins.length + awards.length + playerAnnualAwards.length})`, "trophy"],
       ["stickers", totalStickers ? `Stickers (${totalStickers})` : "Stickers", "stickers"],
       ["news", `Notícias (${relatedNews.length})`, "activity"],
       ["cs2", "CS2 / FACEIT", "aim"]
@@ -1314,6 +1407,17 @@
           </article>` : ""}
           ${otherAwards.map(({ event, details }) => `<a class="hltv-award-card ${details.className} ${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><span class="hltv-award-emblem">${awardMedalMarkup(details, event)}</span><div><b>${escapeHtml(details.label)}</b><small>${escapeHtml(event.name)} · ${event.year}</small></div></a>`).join("")}
         </div>` : `<div class="empty compact"><b>Nenhum prêmio individual registrado ainda</b></div>`}
+        ${playerAnnualAwards.length ? `
+          <div class="section-heading spaced"><div><span>PREMIAÇÃO ANUAL HLTPC</span><h2>HLTPC Annual Awards (${playerAnnualAwards.length})</h2></div><a href="#rankings/awards">Ver galeria Awards →</a></div>
+          <div class="hltv-annual-awards-grid">${playerAnnualAwards.map(({ year, meta, entry }) => `
+            <a class="hltv-annual-award-card" href="#rankings/awards">
+              <span class="hltv-annual-trophy"><img src="${escapeHtml(meta.trophy)}" alt="${escapeHtml(meta.label)}" loading="lazy" /></span>
+              <div>
+                <span class="lt-badge">${year}</span>
+                <b>${escapeHtml(meta.label)}</b>
+                <small>${entry.detail ? escapeHtml(entry.detail) : escapeHtml(meta.short)}</small>
+              </div>
+            </a>`).join("")}</div>` : ""}
       </section>`;
     } else if (validTab === "stickers") {
       tabBody = `<section class="hltv-tab-section"><div class="section-heading"><div><span>COLEÇÃO OFICIAL DE MAJOR</span><h2>Stickers de ${escapeHtml(player)}</h2></div></div>${stickerGalleryMarkup(playerStickers, player)}</section>`;
@@ -1397,11 +1501,12 @@
         return `<a class="lt-roster-card" href="#jogador/${encodeURIComponent(player)}"><div class="lt-roster-photo">${playerData.photo ? `<img src="${escapeHtml(playerData.photo)}" alt="${escapeHtml(player)}" loading="lazy" />` : `<span>${escapeHtml(player.slice(0, 2).toUpperCase())}</span>`}</div><div class="lt-roster-info"><b>${escapeHtml(player)}</b><small>${pEvents} ediç${pEvents === 1 ? "ão" : "ões"} · ${pTitles} título${pTitles === 1 ? "" : "s"}</small></div></a>`;
       }).join("")}</div>`
       : `<div class="empty compact"><b>Elenco ainda não cadastrado</b>Nenhum jogador foi vinculado à última edição desta equipe.</div>`;
-    const tabs = `<nav class="team-tabs lt-nav-tabs"><a class="${validTab === "overview" ? "active" : ""}" href="${base}/overview">${ltIcon("general")}<span>Visão geral</span></a><a class="${validTab === "matches" ? "active" : ""}" href="${base}/matches">${ltIcon("openings")}<span>Partidas (${teamMatches.length})</span></a><a class="${validTab === "events" ? "active" : ""}" href="${base}/events">${ltIcon("timeline")}<span>Eventos</span></a><a class="${validTab === "achievements" ? "active" : ""}" href="${base}/achievements">${ltIcon("trophy")}<span>Conquistas (${titles.length})</span></a>${totalTeamStickers ? `<a class="${validTab === "stickers" ? "active" : ""}" href="${base}/stickers">${ltIcon("stickers")}<span>Stickers (${totalTeamStickers})</span></a>` : ""}</nav>`;
+    const teamAnnualAwards = annualAwardsForTeam(team);
+    const tabs = `<nav class="team-tabs lt-nav-tabs"><a class="${validTab === "overview" ? "active" : ""}" href="${base}/overview">${ltIcon("general")}<span>Visão geral</span></a><a class="${validTab === "matches" ? "active" : ""}" href="${base}/matches">${ltIcon("openings")}<span>Partidas (${teamMatches.length})</span></a><a class="${validTab === "events" ? "active" : ""}" href="${base}/events">${ltIcon("timeline")}<span>Eventos</span></a><a class="${validTab === "achievements" ? "active" : ""}" href="${base}/achievements">${ltIcon("trophy")}<span>Conquistas (${titles.length + teamAnnualAwards.length})</span></a>${totalTeamStickers ? `<a class="${validTab === "stickers" ? "active" : ""}" href="${base}/stickers">${ltIcon("stickers")}<span>Stickers (${totalTeamStickers})</span></a>` : ""}</nav>`;
     let body;
     if (validTab === "matches") body = `<section class="team-tab-body"><div class="section-heading"><div><span>CONFRONTOS</span><h2>Partidas da equipe</h2></div></div>${teamMatches.length ? `<div class="event-matches">${teamMatches.map(matchMarkup).join("")}</div>` : `<div class="empty"><b>Nenhuma partida cadastrada</b>Os resultados não serão deduzidos a partir do campeão dos eventos.</div>`}</section>`;
     else if (validTab === "events") body = `<section class="team-tab-body"><div class="section-heading"><div><span>HISTÓRICO</span><h2>Campeonatos disputados</h2></div></div><div class="career-list">${appearances.map(({ event, players }) => `<article><time>${event.year}</time><div><b><a class="entity-link" href="#campeonato/${encodeURIComponent(event.id)}/overview">${escapeHtml(event.name)}</a></b><span>${players.map((player) => `<a class="entity-link" href="#jogador/${encodeURIComponent(player)}">${escapeHtml(player)}</a>`).join(" · ")}</span></div><em>${event.champion === team ? "CAMPEÃO" : event.status === "ongoing" ? "EM ANDAMENTO" : "PARTICIPANTE"}</em></article>`).join("")}</div></section>`;
-    else if (validTab === "achievements") body = `<section class="team-tab-body"><div class="section-heading"><div><span>GALERIA</span><h2>Conquistas da equipe</h2></div></div>${titles.length ? `<div class="team-achievements">${titles.map((event) => `<a class="${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><i>${event.category === "major" ? "♛" : "★"}</i><span><b>${escapeHtml(event.name)}</b><small>${event.year} · ${categoryLabel(event.category)}</small></span></a>`).join("")}</div>` : `<div class="empty"><b>Nenhum título registrado</b>A equipe ainda não possui conquistas confirmadas.</div>`}</section>`;
+    else if (validTab === "achievements") body = `<section class="team-tab-body"><div class="section-heading"><div><span>GALERIA</span><h2>Conquistas da equipe</h2></div></div>${titles.length ? `<div class="team-achievements">${titles.map((event) => `<a class="${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><i>${event.category === "major" ? "♛" : "★"}</i><span><b>${escapeHtml(event.name)}</b><small>${event.year} · ${categoryLabel(event.category)}</small></span></a>`).join("")}</div>` : `<div class="empty compact"><b>Nenhum título de campeonato oficial registrado</b></div>`}${teamAnnualAwards.length ? `<div class="section-heading spaced"><div><span>PREMIAÇÃO ANUAL HLTPC</span><h2>Team of the Year</h2></div><a href="#rankings/awards">Ver galeria Awards →</a></div><div class="hltv-annual-awards-grid">${teamAnnualAwards.map(({ year, meta }) => `<a class="hltv-annual-award-card" href="#rankings/awards"><span class="hltv-annual-trophy"><img src="${escapeHtml(meta.trophy)}" alt="${escapeHtml(meta.label)}" loading="lazy" /></span><div><span class="lt-badge">${year}</span><b>${escapeHtml(meta.label)}</b><small>Melhor equipe da temporada ${year}</small></div></a>`).join("")}</div>` : ""}</section>`;
     else if (validTab === "stickers") body = `<section class="team-tab-body"><div class="section-heading"><div><span>COLEÇÃO OFICIAL DE MAJOR</span><h2>Stickers de ${escapeHtml(team)}</h2></div></div>${stickerGalleryMarkup(teamStickers, team)}</section>`;
     else body = `<section class="team-tab-body"><div class="team-overview-grid"><article><small>PARTICIPAÇÕES</small><b>${appearances.length}</b><p>Edições com escalação registrada.</p></article><article><small>TÍTULOS OFICIAIS</small><b>${titles.length}</b><p>Inclui títulos Major e oficiais.</p></article><article class="major-stat"><small>MAJORS</small><b>${majors.length}</b><p>A conquista especial do HLTPC.</p></article></div><div class="section-heading spaced"><div><span>ELENCO · ÚLTIMA EDIÇÃO</span><h2>${escapeHtml(latest?.event.name || "Elenco")}</h2></div><a href="${base}/events">Ver histórico →</a></div>${rosterCards}</section>`;
     document.querySelector("#teamProfile").innerHTML = `<a class="profile-back" href="#times">← Voltar aos times</a><section class="team-page"><header class="team-identity lt-team-header"><div class="entity-mark">${teamBadge(team)}</div><div><span>ORGANIZAÇÃO HLTPC</span><h1>${escapeHtml(team)}</h1><p>${appearances.length} participação${appearances.length === 1 ? "" : "ões"} · ${titles.length} título${titles.length === 1 ? "" : "s"} oficia${titles.length === 1 ? "l" : "is"} · ${majors.length} Major${majors.length === 1 ? "" : "s"}</p></div></header>${tabs}${body}</section>`;
@@ -2205,9 +2310,10 @@
 
   let rankingsStatsScope = "all";
   let rankingsStatsSort = { key: "rating", dir: "desc" };
+  let activeAwardsYear = "2026";
 
   function renderRankingsPage(tab = "official") {
-    const validTab = ["official", "majors", "resenha", "mvps", "stats"].includes(tab) ? tab : "official";
+    const validTab = ["official", "majors", "resenha", "mvps", "awards", "stats"].includes(tab) ? tab : "official";
     const host = document.querySelector("#rankingsPage");
     if (!host) return;
 
@@ -2222,6 +2328,7 @@
       ["majors", "Majors", "multikills"],
       ["resenha", "Resenha", "stickers"],
       ["mvps", "MVPs", "openings"],
+      ["awards", "Awards", "teams"],
       ["stats", "Rating & Stats", "activity"]
     ];
 
@@ -2248,13 +2355,14 @@
         const part = officialEvents.filter((e) => e.entries.some((en) => en.players.includes(player))).length;
         return { player, wins, majors, offMvp, part };
       }).sort((a, b) => b.wins.length - a.wins.length || b.majors.length - a.majors.length || b.offMvp - a.offMvp || b.part - a.part || a.player.localeCompare(b.player, "pt-BR"));
+      const maxWins = rows.reduce((max, r) => Math.max(max, r.wins.length), 0);
 
       body = `
         <div class="rk-banner"><strong>Critério oficial:</strong><span>Contabiliza exclusivamente <b>Majors</b> e <b>Campeonatos Oficiais</b>. Torneios Resenha ficam na aba <b>Resenha</b>.</span></div>
         <div class="rk-table-wrap"><div class="rk-table rk-cols-titles">
           <header><span>#</span><span>Jogador</span><span>Último time</span><span>Troféus</span><span>Majors</span><span>Oficiais</span></header>
           ${rows.map((r, i) => `
-            <div class="rk-row ${i < 3 && r.wins.length ? `top-${i + 1}` : ""}">
+            <div class="rk-row ${maxWins > 0 && r.wins.length === maxWins ? "top-1" : ""}">
               <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
               <a class="rk-player" href="#jogador/${encodeURIComponent(r.player)}"><i class="rk-avatar">${playerAvatar(r.player)}</i><div><b>${escapeHtml(r.player)}</b><small>${r.part} ed. oficiais${r.offMvp ? ` · ${r.offMvp}× MVP` : ""}</small></div></a>
               <span class="rk-team">${escapeHtml(latestTeamName(r.player))}</span>
@@ -2271,13 +2379,14 @@
         return { player, majors, majorMvps, part };
       }).filter((r) => r.majors.length > 0 || r.part > 0)
         .sort((a, b) => b.majors.length - a.majors.length || b.majorMvps - a.majorMvps || b.part - a.part || a.player.localeCompare(b.player, "pt-BR"));
+      const maxMajors = rows.reduce((max, r) => Math.max(max, r.majors.length), 0);
 
       body = `
         <div class="rk-banner is-gold"><strong>Galeria de Majors:</strong><span>Os títulos máximos da história do TAMPICOUNTERS.</span></div>
         <div class="rk-table-wrap"><div class="rk-table rk-cols-titles">
           <header><span>#</span><span>Jogador</span><span>Último time</span><span>Majors conquistados</span><span>MVPs Major</span><span>Majors</span></header>
           ${rows.map((r, i) => `
-            <div class="rk-row ${i < 3 && r.majors.length ? `top-${i + 1}` : ""}">
+            <div class="rk-row ${maxMajors > 0 && r.majors.length === maxMajors ? "top-1" : ""}">
               <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
               <a class="rk-player" href="#jogador/${encodeURIComponent(r.player)}"><i class="rk-avatar">${playerAvatar(r.player)}</i><div><b>${escapeHtml(r.player)}</b><small>${r.part} Major${r.part === 1 ? "" : "s"} disputado${r.part === 1 ? "" : "s"}</small></div></a>
               <span class="rk-team">${escapeHtml(latestTeamName(r.player))}</span>
@@ -2294,13 +2403,14 @@
         return { player, wins, mvpRes, part };
       }).filter((r) => r.wins.length > 0 || r.mvpRes > 0 || r.part > 0)
         .sort((a, b) => b.wins.length - a.wins.length || b.mvpRes - a.mvpRes || b.part - a.part || a.player.localeCompare(b.player, "pt-BR"));
+      const maxResenha = rows.reduce((max, r) => Math.max(max, r.wins.length), 0);
 
       body = `
         <div class="rk-banner is-resenha"><strong>Ranking Resenha:</strong><span>Títulos e MVPs de campeonatos resenha, separados dos títulos oficiais. As estatísticas individuais seguem contando normalmente.</span></div>
         ${rows.length ? `<div class="rk-table-wrap"><div class="rk-table rk-cols-titles">
           <header><span>#</span><span>Jogador</span><span>Último time</span><span>Taças Resenha</span><span>MVP Resenha</span><span>Títulos</span></header>
           ${rows.map((r, i) => `
-            <div class="rk-row ${i < 3 && r.wins.length ? "top-resenha" : ""}">
+            <div class="rk-row ${maxResenha > 0 && r.wins.length === maxResenha ? "top-resenha" : ""}">
               <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
               <a class="rk-player" href="#jogador/${encodeURIComponent(r.player)}"><i class="rk-avatar">${playerAvatar(r.player)}</i><div><b>${escapeHtml(r.player)}</b><small>${r.part} ed. resenha</small></div></a>
               <span class="rk-team">${escapeHtml(latestTeamName(r.player))}</span>
@@ -2343,6 +2453,105 @@
               </a>`).join("")}</div>` : `<div class="empty compact"><b>Sem MVPs Resenha registrados</b></div>`}
           </section>
         </div>`;
+    } else if (validTab === "awards") {
+      const years = ["2026", "2025", "2024", "all"];
+      const yr = years.includes(activeAwardsYear) ? activeAwardsYear : "2026";
+      const yearBar = `<div class="aw-year-bar">
+        <div class="aw-year-pills" role="tablist" aria-label="Ano dos Prêmios HLTPC">
+          ${years.map((y) => `<button type="button" role="tab" aria-selected="${yr === y}" class="${yr === y ? "active" : ""}" data-aw-year="${y}">${y === "all" ? "Quadro Geral (2024–2026)" : `Awards ${y}`}</button>`).join("")}
+        </div>
+        <small>Premiação anual oficial do HLTPC · 8 categorias</small>
+      </div>`;
+
+      if (yr === "all") {
+        const displayYears = [2024, 2025, 2026];
+        body = `${yearBar}
+          <div class="rk-table-wrap"><div class="rk-table aw-matrix-table">
+            <header><span>Prêmio</span><span>2024</span><span>2025</span><span>2026</span></header>
+            ${HLTPC_ANNUAL_AWARDS_META.map((meta) => `
+              <div class="rk-row aw-matrix-row">
+                <div class="aw-matrix-cat"><img src="${escapeHtml(meta.trophy)}" alt="" loading="lazy" /><div><b>${escapeHtml(meta.label)}</b><small>${escapeHtml(meta.short)}</small></div></div>
+                ${displayYears.map((y) => {
+                  const e = HLTPC_ANNUAL_AWARDS[y]?.[meta.key];
+                  if (!e) return `<span class="aw-matrix-open">Em aberto</span>`;
+                  if (meta.kind === "team") {
+                    const canon = canonicalTeamName(e.name);
+                    return `<a class="aw-matrix-winner" href="#time/${encodeURIComponent(canon)}"><i>${teamBadge(canon)}</i><b>${escapeHtml(e.name)}</b></a>`;
+                  }
+                  const href = `#jogador/${encodeURIComponent(e.name)}`;
+                  return `<div class="aw-matrix-cell"><a class="aw-matrix-winner" href="${href}"><i class="rk-avatar sm">${playerAvatar(e.name)}</i><span><b>${escapeHtml(e.name)}${e.note ? ` <em>(${escapeHtml(e.note)})</em>` : ""}</b>${e.detail ? `<small>${escapeHtml(e.detail)}</small>` : ""}</span></a></div>`;
+                }).join("")}
+              </div>`).join("")}
+          </div></div>`;
+      } else {
+        const yearData = HLTPC_ANNUAL_AWARDS[Number(yr)] || {};
+        const renderWinnerLink = (meta, entry) => {
+          if (!entry) return `<div class="aw-open-state"><span>Em aberto</span><small>Nenhum lance premiado nesta edição</small></div>`;
+          if (meta.kind === "team") {
+            const canon = canonicalTeamName(entry.name);
+            return `<a class="aw-winner-identity is-team" href="#time/${encodeURIComponent(canon)}"><span class="aw-winner-logo">${teamBadge(canon)}</span><div><strong>${escapeHtml(entry.name)}</strong><small>Equipe do ano · ${yr}</small></div></a>`;
+          }
+          const canonP = canonicalPublicPlayer(entry.name);
+          const hist = [...(playerHistory.get(canonP) || [])].sort(byNewest);
+          const teamStr = hist[0]?.team || "Atleta HLTPC";
+          return `<a class="aw-winner-identity" href="#jogador/${encodeURIComponent(canonP)}"><span class="aw-winner-avatar">${playerAvatar(canonP)}</span><div><strong>${escapeHtml(canonP)}${entry.note ? ` <em>(${escapeHtml(entry.note)})</em>` : ""}</strong><small>${escapeHtml(teamStr)}</small></div></a>`;
+        };
+
+        const heroMetas = HLTPC_ANNUAL_AWARDS_META.filter((m) => m.tier === "hero");
+        const roleMetas = HLTPC_ANNUAL_AWARDS_META.filter((m) => m.tier === "role");
+        const hlMeta = HLTPC_ANNUAL_AWARDS_META.find((m) => m.key === "highlight");
+        const hlEntry = yearData.highlight;
+
+        const highlightBlock = `
+          <article class="aw-highlight-showcase ${hlEntry ? "" : "is-open"}">
+            <div class="aw-trophy-stage is-highlight"><img src="${escapeHtml(hlMeta.trophy)}" alt="${escapeHtml(hlMeta.label)}" /></div>
+            <div class="aw-highlight-copy">
+              <span class="aw-kicker">HLTPC ANNUAL AWARDS ${yr} · LANCE DO ANO</span>
+              <h3>${escapeHtml(hlMeta.label)}</h3>
+              ${hlEntry ? `
+                <div class="aw-hl-winner-row">
+                  <a class="aw-winner-identity" href="#jogador/${encodeURIComponent(hlEntry.name)}">
+                    <span class="aw-winner-avatar">${playerAvatar(hlEntry.name)}</span>
+                    <div><strong>${escapeHtml(hlEntry.name)}</strong><small>${escapeHtml(hlEntry.eventName)}</small></div>
+                  </a>
+                  <span class="aw-hl-tag">${escapeHtml(hlEntry.detail)}</span>
+                </div>
+                <p class="aw-desc">${escapeHtml(hlMeta.desc)}</p>
+                <div class="aw-hl-actions">
+                  ${hlEntry.replayId ? `<button type="button" class="aw-play-hl-btn" data-aw-play-hl="${yr}">▶ Assistir lance no Replay 2D</button>` : ""}
+                  ${hlEntry.matchId ? `<a class="lt-btn lt-btn-ghost" href="#partida/${encodeURIComponent(hlEntry.matchId)}/overview">Abrir página da partida →</a>` : ""}
+                </div>` : `<div class="aw-open-state large"><span>Em aberto</span><small>Sem demos completas gravadas na temporada ${yr} para eleição do Highlight.</small></div>`}
+            </div>
+          </article>`;
+
+        body = `${yearBar}
+          <div class="aw-hero-grid">
+            ${heroMetas.map((meta) => `
+              <article class="aw-card is-hero">
+                <div class="aw-trophy-stage"><img src="${escapeHtml(meta.trophy)}" alt="${escapeHtml(meta.label)}" /></div>
+                <div class="aw-card-body">
+                  <span class="aw-kicker">ANNUAL AWARDS ${yr}</span>
+                  <h3>${escapeHtml(meta.label)}</h3>
+                  <p class="aw-desc">${escapeHtml(meta.desc)}</p>
+                  ${renderWinnerLink(meta, yearData[meta.key])}
+                </div>
+              </article>`).join("")}
+          </div>
+          <div class="section-heading spaced"><div><span>FUNÇÕES DO ANO · ${yr}</span><h2>Prêmios por posição</h2></div></div>
+          <div class="aw-roles-grid">
+            ${roleMetas.map((meta) => `
+              <article class="aw-card is-role">
+                <div class="aw-trophy-stage is-role"><img src="${escapeHtml(meta.trophy)}" alt="${escapeHtml(meta.label)}" loading="lazy" /></div>
+                <div class="aw-card-body">
+                  <span class="aw-kicker">${escapeHtml(meta.short.toUpperCase())}</span>
+                  <h4>${escapeHtml(meta.label)}</h4>
+                  ${renderWinnerLink(meta, yearData[meta.key])}
+                </div>
+              </article>`).join("")}
+          </div>
+          <div class="section-heading spaced"><div><span>MOMENTO INESQUECÍVEL · ${yr}</span><h2>Highlight of the Year</h2></div></div>
+          ${highlightBlock}`;
+      }
     } else {
       const statRows = data.players.map((player) => {
         const s = playerCareerStatistics(player, rankingsStatsScope).summary;
@@ -2357,6 +2566,7 @@
         if (av !== bv) return (av - bv) * dir;
         return (b.rating - a.rating) || a.player.localeCompare(b.player, "pt-BR");
       });
+      const topStatVal = statRows.length ? (statRows[0][key] ?? null) : null;
 
       const sortHeader = (col, label) => {
         const active = rankingsStatsSort.key === col;
@@ -2386,7 +2596,7 @@
             ${sortHeader("rating", "Rating")}
           </header>
           ${statRows.map((r, i) => `
-            <div class="rk-row ${i < 3 ? `top-${i + 1}` : ""}">
+            <div class="rk-row ${topStatVal !== null && r[key] === topStatVal ? "top-1" : ""}">
               <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
               <a class="rk-player" href="#jogador/${encodeURIComponent(r.player)}"><i class="rk-avatar">${playerAvatar(r.player)}</i><div><b>${escapeHtml(r.player)}</b><small>${escapeHtml(latestTeamName(r.player))}</small></div></a>
               <span>${r.matches}</span>
@@ -2405,7 +2615,7 @@
       <header class="page-heading">
         <span>HALL DA FAMA HLTPC</span>
         <h1>Rankings & Títulos</h1>
-        <p>Títulos oficiais, Majors, torneios Resenha, medalhas MVP e lideranças individuais separados com clareza.</p>
+        <p>Títulos oficiais, Majors, torneios Resenha, medalhas MVP, premiação anual Awards e lideranças individuais.</p>
       </header>
       <div class="rk-kpi-strip">
         <article><small>TÍTULOS OFICIAIS</small><b>${finishedOfficialCount}</b><span>edições concluídas</span></article>
@@ -2427,6 +2637,43 @@
       if (rankingsStatsSort.key === col) rankingsStatsSort.dir = rankingsStatsSort.dir === "desc" ? "asc" : "desc";
       else rankingsStatsSort = { key: col, dir: "desc" };
       renderRankingsPage("stats");
+    }));
+    host.querySelectorAll("[data-aw-year]").forEach((btn) => btn.addEventListener("click", () => {
+      activeAwardsYear = btn.dataset.awYear;
+      renderRankingsPage("awards");
+    }));
+    host.querySelectorAll("[data-aw-play-hl]").forEach((btn) => btn.addEventListener("click", async () => {
+      const y = Number(btn.dataset.awPlayHl);
+      const hl = HLTPC_ANNUAL_AWARDS[y]?.highlight;
+      if (!hl?.replayId || !window.HLTPCDemoAnalyzer?.openHighlight) return;
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Carregando replay…";
+      try {
+        const matchObj = data.matches.find((m) => m.id === hl.matchId);
+        const teamA = matchObj?.teamA || hl.teamA || "";
+        const teamB = matchObj?.teamB || hl.teamB || "";
+        const eventObj = matchObj ? data.tournaments.find((ev) => ev.id === matchObj.tournamentId) : null;
+        await window.HLTPCDemoAnalyzer.openHighlight({
+          replayId: hl.replayId,
+          roundNumber: hl.roundNumber,
+          focusPlayer: hl.name,
+          matchContext: {
+            teamA,
+            teamB,
+            teamALogo: teamMeta.get(teamA)?.logo || "",
+            teamBLogo: teamMeta.get(teamB)?.logo || "",
+            teamAPlayers: eventObj?.entries?.find((e) => e.team === teamA)?.players || [],
+            teamBPlayers: eventObj?.entries?.find((e) => e.team === teamB)?.players || [],
+            eventName: `${hl.eventName} · ${hl.name} ${hl.detail}`
+          }
+        });
+      } catch (err) {
+        console.error("Erro ao abrir highlight", err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
     }));
   }
 

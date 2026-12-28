@@ -22,6 +22,9 @@ const cloudflareHeaders = `/assets/replays/*
 /assets/taca-henrique/*
   Cache-Control: public, max-age=31536000, immutable
 
+/assets/awards/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN

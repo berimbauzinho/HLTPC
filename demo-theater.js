@@ -312,11 +312,14 @@
 
     // Estado de reprodução contínua (60 FPS)
     const firstRealIdx = (analysis.rounds || []).findIndex((r) => (r.durationSec || 0) >= 4 && (r.frames?.length || 0) > 2);
-    let roundIdx = firstRealIdx >= 0 ? firstRealIdx : 0;
-    let playSec = 0;
+    const requestedRoundIdx = Number.isInteger(options.initialRound) && options.initialRound >= 1
+      ? Math.max(0, Math.min((analysis.rounds || []).length - 1, options.initialRound - 1))
+      : -1;
+    let roundIdx = requestedRoundIdx >= 0 ? requestedRoundIdx : (firstRealIdx >= 0 ? firstRealIdx : 0);
+    let playSec = Number.isFinite(Number(options.initialSec)) ? Math.max(0, Number(options.initialSec)) : 0;
     let playing = options.autoPlay !== false;
     let speed = 1;
-    let autoZoom = false;
+    let autoZoom = Boolean(options.autoZoom);
     let focusMode = false;
     let drawMode = false;
     let showTrails = true;

@@ -1199,5 +1199,47 @@
     renderStartView();
   }
 
-  window.HLTPCDemoAnalyzer = { mount: mountDemoAnalyzer };
+  async function openHighlightReplay({ replayId, roundNumber = 1, focusPlayer = "", matchContext = {} }) {
+    if (!replayId || !window.HLTPCDemoTheater?.open) return;
+    let payload;
+    const staticRes = await fetch(`./assets/replays/${encodeURIComponent(replayId)}.replay.gz`);
+    if (staticRes.ok) {
+      const buf = await staticRes.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b && typeof DecompressionStream !== "undefined") {
+        const ds = new DecompressionStream("gzip");
+        const stream = new Blob([bytes]).stream().pipeThrough(ds);
+        payload = JSON.parse(await new Response(stream).text());
+      } else {
+        payload = JSON.parse(new TextDecoder().decode(bytes));
+      }
+    } else {
+      const fnRes = await fetch(`/api/replay?id=${encodeURIComponent(replayId)}`);
+      if (!fnRes.ok) throw new Error(`HTTP ${fnRes.status}`);
+      payload = await fnRes.json();
+    }
+
+    const round = (payload.rounds || []).find((r) => Number(r.number) === Number(roundNumber)) || payload.rounds?.[Math.max(0, Number(roundNumber) - 1)];
+    let initialSec = 0;
+    if (round && focusPlayer) {
+      const target = String(focusPlayer).trim().toLowerCase();
+      const firstKill = (round.timelineEvents || []).find((ev) => ev.type === "kill" && String(ev.actor || "").trim().toLowerCase() === target);
+      if (firstKill && Number.isFinite(Number(firstKill.sec))) {
+        initialSec = Math.max(0, Number(firstKill.sec) - 3.5);
+      }
+    }
+
+    window.HLTPCDemoTheater.open({
+      analysis: payload,
+      matchContext,
+      savedReplays: [],
+      selectedSavedIdx: 0,
+      initialRound: Number(round?.number || roundNumber || 1),
+      initialSec,
+      autoZoom: true,
+      autoPlay: true
+    });
+  }
+
+  window.HLTPCDemoAnalyzer = { mount: mountDemoAnalyzer, openHighlight: openHighlightReplay };
 })();
