@@ -324,12 +324,14 @@
   // ============================================================================
   // 1. PLAYER PROFILE — DEEP DIVE TAB ("Análise Profunda")
   // ============================================================================
-  async function mountPlayerDeepStats(container, { player, careerSummary, matches, helpers }) {
+  async function mountPlayerDeepStats(container, { player, careerSummary, careerEvents = [], matches, helpers }) {
     if (!container) return;
     container.innerHTML = `<div class="ds-loading">Carregando análise profunda das demos…</div>`;
     const bundle = await loadBundle();
     const deep = bundle?.careerPlayers?.[player] || null;
     const breakdown = computePlayerMatchBreakdown(player, matches, helpers);
+    const s = careerSummary || {};
+    const hasCareerStats = (s.rounds || 0) > 0 || (s.matches || 0) > 0;
 
     const { axes, archetype } = computePlayerAxes(careerSummary, deep);
     const cl = sumClutches(deep?.clutches);
@@ -372,6 +374,38 @@
         </div>
         <div class="ds-radar-right">${radarSvgMarkup(axes)}</div>
       </section>`;
+
+    const combatDetailsBlock = hasCareerStats ? `
+      <section class="lt-panel ds-section">
+        <header class="ds-sec-head">
+          <div>
+            <span class="ds-kicker">NÚMEROS DETALHADOS · CARREIRA HLTPC</span>
+            <h3>Combate, Mira, Openings &amp; Multi-kills</h3>
+          </div>
+        </header>
+        <div class="hltv-stat-bars-grid">
+          <section>
+            <h4>Combate &amp; Mira</h4>
+            <div class="hltv-stat-line"><span>Kills / Mortes</span><b>${s.kills} – ${s.deaths}</b></div>
+            <div class="hltv-stat-line"><span>Saldo K–D</span><b class="${s.kills - s.deaths >= 0 ? "positive" : "negative"}">${s.kills - s.deaths > 0 ? "+" : ""}${s.kills - s.deaths}</b></div>
+            <div class="hltv-stat-line"><span>K/D Ratio</span><b>${Number(s.kd || 0).toFixed(2)}</b></div>
+            <div class="hltv-stat-line"><span>Assistências / round</span><b>${Number(s.apr || 0).toFixed(2)}</b></div>
+            <div class="hltv-stat-line"><span>Headshots</span><b>${Number(s.hs || 0).toFixed(1)}% (${s.headshots || 0})</b></div>
+            ${s.accuracy !== null && s.accuracy !== undefined ? `<div class="hltv-stat-line"><span>Precisão geral</span><b>${Number(s.accuracy).toFixed(1)}%</b></div>` : ""}
+            ${s.headAccuracy !== null && s.headAccuracy !== undefined ? `<div class="hltv-stat-line"><span>Precisão na cabeça</span><b>${Number(s.headAccuracy).toFixed(1)}%</b></div>` : ""}
+          </section>
+          <section>
+            <h4>Impacto, Openings &amp; Multi-kills</h4>
+            <div class="hltv-stat-line"><span>Opening Kills / Deaths</span><b>${s.openingKills || 0} – ${s.openingDeaths || 0}</b></div>
+            <div class="hltv-stat-line"><span>Sucesso em Openings</span><b>${s.openingSuccess !== null && s.openingSuccess !== undefined ? `${Number(s.openingSuccess).toFixed(1)}%` : "—"}</b></div>
+            <div class="hltv-stat-line"><span>Rounds Multi-kill</span><b>${s.multiKillRounds || 0}</b></div>
+            <div class="hltv-stat-line"><span>2K / 3K / 4K / Ace</span><b>${s.multiKill2 || 0} / ${s.multiKill3 || 0} / ${s.multiKill4 || 0} / ${s.multiKill5 || 0}</b></div>
+            <div class="hltv-stat-line"><span>Dano Utilitário</span><b>${Math.round(s.utilityDamage || 0).toLocaleString("pt-BR")} (${Number(s.utilityPerRound || 0).toFixed(1)}/r)</b></div>
+            <div class="hltv-stat-line"><span>Rounds registrados</span><b>${s.rounds || 0} (${s.matches || 0} partidas)</b></div>
+          </section>
+        </div>
+        ${careerEvents.length ? `<div class="section-heading spaced"><div><span>POR CAMPEONATO</span><h3>Desempenho em cada edição</h3></div></div><div class="player-event-stat-table"><header><span>Campeonato</span><span>Equipe</span><span>J</span><span>K–D</span><span>ADR</span><span>KAST</span><span>Rating</span></header>${careerEvents.map((row) => `<div><a href="#campeonato/${encodeURIComponent(row.event.id)}/statistics">${esc(row.event.name)}<small>${row.event.year}</small></a><span>${esc(row.team)}</span><span>${row.matches}</span><strong>${row.kills}–${row.deaths}</strong><span>${row.adr.toFixed(1)}</span><span>${row.kast === null ? "—" : `${row.kast.toFixed(1)}%`}</span><strong class="rating ${helpers.ratingTone(row.rating)}">${row.rating ? row.rating.toFixed(2) : "—"}</strong></div>`).join("")}</div>` : ""}
+      </section>` : "";
 
     const tradesBlock = deep ? `
       <section class="lt-panel ds-section">
@@ -530,7 +564,7 @@
         </div></div>
       </section>` : "";
 
-    container.innerHTML = `<div class="ds-stack">${radarBlock}${tradesBlock}${sideSplitBlock}${clutchesAndWeaponsBlock}${rivalriesBlock}${mapPoolBlock}</div>`;
+    container.innerHTML = `<div class="ds-stack">${radarBlock}${combatDetailsBlock}${tradesBlock}${sideSplitBlock}${clutchesAndWeaponsBlock}${rivalriesBlock}${mapPoolBlock}</div>`;
 
     container.querySelectorAll("[data-ds-moment]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -671,7 +705,7 @@
         <nav class="ds-subtabs" role="tablist">
           <button type="button" role="tab" class="${activeSubtab === "trades" ? "active" : ""}" data-ds-tab="trades">Trades &amp; Baiters</button>
           <button type="button" role="tab" class="${activeSubtab === "matrix" ? "active" : ""}" data-ds-tab="matrix">Duelos 5v5 (H2H)</button>
-          <button type="button" role="tab" class="${activeSubtab === "rounds" ? "active" : ""}" data-ds-tab="rounds">Linha do Tempo &amp; Swings</button>
+          <button type="button" role="tab" class="${activeSubtab === "rounds" ? "active" : ""}" data-ds-tab="rounds">Histórico de Rounds</button>
           <button type="button" role="tab" class="${activeSubtab === "tactics" ? "active" : ""}" data-ds-tab="tactics">Tático &amp; CT/TR</button>
         </nav>`;
 
@@ -736,7 +770,8 @@
             </table>
           </div>`;
       } else if (activeSubtab === "rounds") {
-        const reasonIcon = (r) => ({ bomb_exploded: "💥", bomb_defused: "🔧", time_ran_out: "⏱", ct_killed: "☠", t_killed: "☠" }[r] || "•");
+        const reasonIcon = (r) => ({ bomb_exploded: "💥", bomb_defused: "🔧", time_ran_out: "⏱", ct_killed: "☠", t_killed: "☠" }[r] || "●");
+        const reasonText = (r) => ({ bomb_exploded: "Bomba explodiu", bomb_defused: "Bomba desarmada", time_ran_out: "Tempo esgotou", ct_killed: "Eliminação dos CTs", t_killed: "Eliminação dos TRs" }[r] || "Round vencido");
         panel = selected.map((sr) => {
           const rep = sr.data;
           const { teamAKey } = agg.mapSideToTeam(rep);
@@ -748,46 +783,69 @@
             }
           }
           const topSwings = rounds
-            .filter((r) => r.topSwing && Math.abs(r.topSwing.pp) >= 18)
+            .filter((r) => r.topSwing && Math.abs(r.topSwing.pp) >= 20)
             .sort((a, b) => Math.abs(b.topSwing.pp) - Math.abs(a.topSwing.pp))
-            .slice(0, 5);
+            .slice(0, 4);
+
+          const renderTeamRow = (teamLabel, isTeamA) => `
+            <div class="ds-hr-row">
+              <span class="ds-hr-team">${esc(teamLabel)}</span>
+              <div class="ds-hr-track">
+                ${rounds.map((rd, idx) => {
+                  const wonByThisTeam = isTeamA ? (rd.wt === teamAKey) : (rd.wt !== teamAKey);
+                  const halfBreak = idx === 12 || (idx > 23 && (idx - 24) % 3 === 0);
+                  const sideCls = rd.w === "CT" ? "win-ct" : "win-t";
+                  const tip = `Round ${rd.d} (${rd.ct}:${rd.t}) · ${wonByThisTeam ? esc(teamLabel) : esc(isTeamA ? teamB : teamA)} venceu como ${rd.w} (${reasonText(rd.r)}) · First Kill: ${esc(rd.fk?.a || "—")}`;
+                  return `${halfBreak ? `<span class="ds-hr-sep" aria-hidden="true"></span>` : ""}
+                    <button type="button" class="ds-hr-cell ${wonByThisTeam ? sideCls : "is-empty"}"
+                      data-jump-replay="${esc(sr.id)}" data-jump-round="${rd.n}" data-jump-sec="0" title="${tip}">
+                      ${wonByThisTeam ? `<b>${reasonIcon(rd.r)}</b>${rd.clutch ? `<em>1v${rd.clutch.vs}</em>` : ""}` : `<i></i>`}
+                    </button>`;
+                }).join("")}
+              </div>
+            </div>`;
 
           return `
             <div class="ds-round-map-block">
               <header class="ds-round-map-head">
-                <strong>${esc(sr.label)}</strong>
-                <span>${esc(sr.score || "")} · Clique em qualquer round para abrir direto no Replay 2D / 3D</span>
+                <div>
+                  <strong>${esc(sr.label)}${sr.score ? ` · ${esc(sr.score)}` : ""}</strong>
+                  <small class="ds-hr-sub">Cada coluna é um round: ícone na linha de cima = ponto de <b>${esc(teamA)}</b>, linha de baixo = ponto de <b>${esc(teamB)}</b>. Clique em qualquer round para assistir no Replay 2D / 3D.</small>
+                </div>
               </header>
-              <div class="ds-round-strip">
-                ${rounds.map((rd, idx) => {
-                  const wonByA = rd.wt === teamAKey;
-                  const halfBreak = idx === 12 || (idx > 23 && (idx - 24) % 3 === 0);
-                  return `${halfBreak ? `<span class="ds-half-sep" aria-hidden="true"></span>` : ""}
-                    <button type="button" class="ds-round-cell ${rd.w === "CT" ? "is-ct" : "is-t"} ${wonByA ? "won-a" : "won-b"}"
-                      data-jump-replay="${esc(sr.id)}" data-jump-round="${rd.n}" data-jump-sec="0"
-                      title="Round ${rd.d} (${rd.ct}:${rd.t}) · ${wonByA ? esc(teamA) : esc(teamB)} venceu (${rd.w}) · First Kill: ${esc(rd.fk?.a || "—")}">
-                      <small>${rd.pistol ? "★" : ""}R${rd.d}</small>
-                      <b>${reasonIcon(rd.r)}</b>
-                      <em>${rd.clutch ? `1v${rd.clutch.vs}` : (wonByA ? "A" : "B")}</em>
-                    </button>`;
-                }).join("")}
+              <div class="ds-hltv-rounds">
+                <div class="ds-hr-row is-head">
+                  <span class="ds-hr-team">ROUND</span>
+                  <div class="ds-hr-track">
+                    ${rounds.map((rd, idx) => {
+                      const halfBreak = idx === 12 || (idx > 23 && (idx - 24) % 3 === 0);
+                      return `${halfBreak ? `<span class="ds-hr-sep is-label" title="Troca de lados">⇄</span>` : ""}
+                        <span class="ds-hr-num ${rd.pistol ? "is-pistol" : ""}" title="${rd.pistol ? "Pistol Round" : `Round ${rd.d}`}">${rd.d}</span>`;
+                    }).join("")}
+                  </div>
+                </div>
+                ${renderTeamRow(teamA, true)}
+                ${renderTeamRow(teamB, false)}
               </div>
               <div class="ds-round-legend">
-                <span><i class="dot a"></i> A = ${esc(teamA)}</span>
-                <span><i class="dot b"></i> B = ${esc(teamB)}</span>
-                <span>★ Pistol</span>
-                <span>💥 Explosão · 🔧 Defuse · ☠ Eliminação</span>
+                <span><i class="dot ct"></i> Azul = vitória de CT</span>
+                <span><i class="dot t"></i> Amarelo = vitória de TR</span>
+                <span>⇄ Troca de lados (Intervalo)</span>
+                <span>☠ Eliminação · 💥 Bomba explodiu · 🔧 Defuse · ⏱ Tempo</span>
               </div>
               ${(clutches.length || topSwings.length) ? `
-                <div class="ds-highlights-mini">
-                  ${clutches.map((c) => `
-                    <button type="button" class="ds-hl-pill is-gold" data-jump-replay="${esc(sr.id)}" data-jump-round="${c.r}" data-jump-sec="${Math.max(0, c.sec - 3)}" data-jump-player="${esc(c.player)}">
-                      ▶ CLUTCH 1v${c.vs} · <b>${esc(c.player)}</b> (R${c.r})
-                    </button>`).join("")}
-                  ${topSwings.map((rd) => `
-                    <button type="button" class="ds-hl-pill" data-jump-replay="${esc(sr.id)}" data-jump-round="${rd.n}" data-jump-sec="${Math.max(0, (rd.topSwing.sec || 0) - 3)}" data-jump-player="${esc(rd.topSwing.a)}">
-                      ▶ SWING +${Math.abs(rd.topSwing.pp).toFixed(0)}% · <b>${esc(rd.topSwing.a)}</b> (R${rd.d})
-                    </button>`).join("")}
+                <div class="ds-decisive-box">
+                  <span class="ds-decisive-title">LANCES DECISIVOS DO MAPA (CLIQUE PARA ASSISTIR NO REPLAY)</span>
+                  <div class="ds-highlights-mini">
+                    ${clutches.map((c) => `
+                      <button type="button" class="ds-hl-pill is-gold" data-jump-replay="${esc(sr.id)}" data-jump-round="${c.r}" data-jump-sec="${Math.max(0, c.sec - 3)}" data-jump-player="${esc(c.player)}">
+                        ▶ CLUTCH 1v${c.vs} · <b>${esc(c.player)}</b> (R${c.r})
+                      </button>`).join("")}
+                    ${topSwings.map((rd) => `
+                      <button type="button" class="ds-hl-pill" data-jump-replay="${esc(sr.id)}" data-jump-round="${rd.n}" data-jump-sec="${Math.max(0, (rd.topSwing.sec || 0) - 3)}" data-jump-player="${esc(rd.topSwing.a)}">
+                        ▶ R${rd.d} · <b>${esc(rd.topSwing.a)}</b> virou o round (+${Math.abs(rd.topSwing.pp).toFixed(0)}% chance de vitória)
+                      </button>`).join("")}
+                  </div>
                 </div>` : ""}
             </div>`;
         }).join("");

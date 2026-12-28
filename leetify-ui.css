@@ -8451,61 +8451,134 @@ button.dt-p-row.is-focused {
 .ds-kill-matrix td.is-loss { background: rgba(239, 68, 68, 0.13); border-color: rgba(248, 113, 113, 0.3); }
 .ds-kill-matrix td.is-loss em { color: #f87171; }
 
-/* Round Timeline */
+/* Round History (2-row HLTV layout) */
 .ds-round-map-block {
-  padding: 14px 16px;
+  padding: 16px 18px;
   border-radius: 12px;
   background: #181d29;
   border: 1px solid rgba(255, 255, 255, 0.075);
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 .ds-round-map-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
   margin-bottom: 12px;
 }
-.ds-round-map-head strong { font: 700 15px "Chakra Petch", sans-serif; color: #f8fafc; }
-.ds-round-map-head span { font-size: 12px; color: #94a3b8; }
+.ds-round-map-head strong { display: block; font: 700 16px "Chakra Petch", sans-serif; color: #f8fafc; }
+.ds-hr-sub { display: block; margin-top: 3px; font-size: 12px; color: #94a3b8; }
+.ds-hr-sub b { color: #e2e8f0; }
 
-.ds-round-strip {
-  display: flex;
-  flex-wrap: wrap;
+.ds-hltv-rounds {
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #12161f;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ds-hr-row {
+  display: grid;
+  grid-template-columns: 148px max-content;
   align-items: center;
-  gap: 5px;
+  gap: 10px;
+  padding: 4px 0;
 }
 
-.ds-half-sep {
+.ds-hr-row.is-head {
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ds-hr-team {
+  font: 700 12.5px "Chakra Petch", sans-serif;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ds-hr-row.is-head .ds-hr-team {
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  color: #64748b;
+}
+
+.ds-hr-track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ds-hr-num {
+  width: 32px;
+  text-align: center;
+  font: 700 10.5px "Chakra Petch", sans-serif;
+  color: #64748b;
+  flex: none;
+}
+.ds-hr-num.is-pistol {
+  color: #fde68a;
+}
+
+.ds-hr-sep {
   width: 2px;
-  height: 44px;
-  background: rgba(239, 180, 73, 0.45);
-  margin: 0 4px;
+  height: 28px;
+  margin: 0 5px;
+  background: rgba(239, 180, 73, 0.4);
   border-radius: 2px;
+  flex: none;
+}
+.ds-hr-sep.is-label {
+  width: 14px;
+  height: auto;
+  margin: 0 0;
+  background: none;
+  color: #efb449;
+  font-size: 11px;
+  text-align: center;
 }
 
-.ds-round-cell {
-  width: 44px;
-  padding: 5px 3px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #131720;
-  color: #e2e8f0;
+.ds-hr-cell {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
   cursor: pointer;
-  transition: transform .12s ease, border-color .12s ease;
+  flex: none;
+  transition: transform .12s ease, border-color .12s ease, background .12s ease;
 }
-.ds-round-cell:hover { transform: translateY(-2px); border-color: #efb449; }
-.ds-round-cell.is-ct { border-top: 3px solid #3b82f6; }
-.ds-round-cell.is-t { border-top: 3px solid #eab308; }
-.ds-round-cell.won-a { background: rgba(56, 189, 248, 0.1); }
-.ds-round-cell.won-b { background: rgba(239, 180, 73, 0.1); }
-.ds-round-cell small { font: 700 9.5px "Chakra Petch", sans-serif; color: #94a3b8; }
-.ds-round-cell b { font-size: 13px; line-height: 1; }
-.ds-round-cell em { font-style: normal; font: 700 9.5px "Chakra Petch", sans-serif; color: #fde68a; }
+
+.ds-hr-cell.is-empty i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ds-hr-cell.win-ct {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #93c5fd;
+}
+
+.ds-hr-cell.win-t {
+  background: rgba(234, 179, 8, 0.2);
+  border-color: rgba(250, 204, 21, 0.45);
+  color: #fde047;
+}
+
+.ds-hr-cell:hover {
+  transform: translateY(-2px);
+  border-color: #f8fafc;
+}
+
+.ds-hr-cell b { font-size: 13px; line-height: 1; }
+.ds-hr-cell em { font-style: normal; font: 700 8.5px/1 "Chakra Petch", sans-serif; color: #f8fafc; margin-top: 1px; }
 
 .ds-round-legend {
   display: flex;
@@ -8515,25 +8588,35 @@ button.dt-p-row.is-focused {
   font-size: 11.5px;
   color: #8f9bb0;
 }
-.ds-round-legend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
-.ds-round-legend .dot.a { background: #38bdf8; }
-.ds-round-legend .dot.b { background: #efb449; }
+.ds-round-legend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.ds-round-legend .dot.ct { background: #3b82f6; }
+.ds-round-legend .dot.t { background: #eab308; }
+
+.ds-decisive-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.ds-decisive-title {
+  display: block;
+  font: 700 10px "Chakra Petch", sans-serif;
+  letter-spacing: 0.08em;
+  color: #8f9bb0;
+  margin-bottom: 8px;
+}
 
 .ds-highlights-mini {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 .ds-hl-pill {
-  padding: 5px 11px;
+  padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: #131720;
   color: #cbd5e1;
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 .ds-hl-pill.is-gold { border-color: rgba(239, 180, 73, 0.45); background: rgba(239, 180, 73, 0.12); color: #fde68a; }

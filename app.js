@@ -574,18 +574,18 @@
     document.querySelector("#news").innerHTML = newsMarkup(sorted);
   }
 
-  let activeHomeRankingMode = "all";
+  let activeHomeRankingMode = "official";
 
   function renderRanking(mode = activeHomeRankingMode) {
-    activeHomeRankingMode = ["all", "official", "majors", "resenha", "mvps"].includes(mode) ? mode : "all";
+    activeHomeRankingMode = ["official", "majors", "all", "resenha", "mvps"].includes(mode) ? mode : "official";
     mode = activeHomeRankingMode;
     const tabsHost = document.querySelector("#homeRankingTabs");
     const target = document.querySelector("#titleRanking");
     if (!target) return;
     const modes = [
-      ["all", "Todos"],
       ["official", "Oficiais"],
       ["majors", "Majors"],
+      ["all", "Todos"],
       ["resenha", "Resenha"],
       ["mvps", "MVPs"]
     ];
@@ -1239,9 +1239,8 @@
     const resenhaTitles = resenhaTitleCount(player);
 
     // Compatibilidade com URLs antigas (#jogador/Nome/overview ou /statistics)
-    const normalizedTab = tab === "overview" || tab === "statistics" ? "info" : tab;
+    const normalizedTab = tab === "overview" ? "info" : (tab === "statistics" ? "deep" : tab);
     const validTab = ["info", "deep", "teams", "matches", "achievements", "trophies", "stickers", "news", "cs2"].includes(normalizedTab) ? normalizedTab : "info";
-    const startExpanded = tab === "statistics";
     const base = `#jogador/${encodeURIComponent(player)}`;
     const playerStickers = stickerSetsForPlayer(player);
     const totalStickers = playerStickers.reduce((sum, set) => sum + set.items.length, 0);
@@ -1344,37 +1343,11 @@
 
     if (validTab === "info") {
       const hasStats = s.rounds > 0 || s.matches > 0;
-      const expandedDetails = hasStats ? `
-        <div class="hltv-expanded-stats" id="playerExpandedStats" ${startExpanded ? "" : "hidden"}>
-          <div class="hltv-stat-bars-grid">
-            <section>
-              <h4>Combate & Mira</h4>
-              <div class="hltv-stat-line"><span>Kills / Mortes</span><b>${s.kills} – ${s.deaths}</b></div>
-              <div class="hltv-stat-line"><span>Saldo K–D</span><b class="${s.kills - s.deaths >= 0 ? "positive" : "negative"}">${s.kills - s.deaths > 0 ? "+" : ""}${s.kills - s.deaths}</b></div>
-              <div class="hltv-stat-line"><span>K/D Ratio</span><b>${s.kd.toFixed(2)}</b></div>
-              <div class="hltv-stat-line"><span>Assistências / round</span><b>${s.apr.toFixed(2)}</b></div>
-              <div class="hltv-stat-line"><span>Headshots</span><b>${s.hs.toFixed(1)}% (${s.headshots})</b></div>
-              ${s.accuracy !== null ? `<div class="hltv-stat-line"><span>Precisão geral</span><b>${s.accuracy.toFixed(1)}%</b></div>` : ""}
-              ${s.headAccuracy !== null ? `<div class="hltv-stat-line"><span>Precisão na cabeça</span><b>${s.headAccuracy.toFixed(1)}%</b></div>` : ""}
-            </section>
-            <section>
-              <h4>Impacto, Openings & Multi-kills</h4>
-              <div class="hltv-stat-line"><span>Opening Kills / Deaths</span><b>${s.openingKills} – ${s.openingDeaths}</b></div>
-              <div class="hltv-stat-line"><span>Sucesso em Openings</span><b>${s.openingSuccess !== null ? `${s.openingSuccess.toFixed(1)}%` : "—"}</b></div>
-              <div class="hltv-stat-line"><span>Rounds Multi-kill</span><b>${s.multiKillRounds}</b></div>
-              <div class="hltv-stat-line"><span>2K / 3K / 4K / Ace</span><b>${s.multiKill2} / ${s.multiKill3} / ${s.multiKill4} / ${s.multiKill5}</b></div>
-              <div class="hltv-stat-line"><span>Dano Utilitário</span><b>${Math.round(s.utilityDamage).toLocaleString("pt-BR")} (${s.utilityPerRound.toFixed(1)}/r)</b></div>
-              <div class="hltv-stat-line"><span>Rounds registrados</span><b>${s.rounds} (${s.matches} partidas)</b></div>
-            </section>
-          </div>
-          ${career.events.length ? `<div class="section-heading spaced"><div><span>POR CAMPEONATO</span><h3>Desempenho em cada edição</h3></div></div><div class="player-event-stat-table"><header><span>Campeonato</span><span>Equipe</span><span>J</span><span>K–D</span><span>ADR</span><span>KAST</span><span>Rating</span></header>${career.events.map((row) => `<div><a href="#campeonato/${encodeURIComponent(row.event.id)}/statistics">${escapeHtml(row.event.name)}<small>${row.event.year}</small></a><span>${escapeHtml(row.team)}</span><span>${row.matches}</span><strong>${row.kills}–${row.deaths}</strong><span>${row.adr.toFixed(1)}</span><span>${row.kast === null ? "—" : `${row.kast.toFixed(1)}%`}</span><strong class="rating ${ratingTone(row.rating)}">${row.rating ? row.rating.toFixed(2) : "—"}</strong></div>`).join("")}</div>` : ""}
-        </div>` : "";
-
       const statsStrip = hasStats ? `
         <section class="lt-panel hltv-stats-summary">
           <header class="hltv-stats-summary-head">
             <div><span>ESTATÍSTICAS HLTPC · CARREIRA</span><h3>Resumo de desempenho</h3></div>
-            <button type="button" class="lt-btn lt-btn-ghost lt-btn-mini" id="togglePlayerStats" aria-expanded="${startExpanded}">${startExpanded ? "Recolher estatísticas ▴" : "Expandir estatísticas ▾"}</button>
+            <a class="lt-btn lt-btn-ghost lt-btn-mini" href="${base}/deep">Abrir Análise Profunda →</a>
           </header>
           <div class="hltv-six-stats">
             <article><span>RATING</span><b class="rating ${ratingTone(s.rating)}">${s.rating ? s.rating.toFixed(2) : "—"}</b><i class="bar"><em style="width:${Math.min(100, (s.rating / 1.6) * 100).toFixed(0)}%"></em></i></article>
@@ -1384,7 +1357,6 @@
             <article><span>KPR</span><b>${s.kpr.toFixed(2)}</b><i class="bar"><em style="width:${Math.min(100, (s.kpr / 1.1) * 100).toFixed(0)}%"></em></i></article>
             <article><span>HS%</span><b>${s.hs.toFixed(1)}%</b><i class="bar"><em style="width:${Math.min(100, s.hs).toFixed(0)}%"></em></i></article>
           </div>
-          ${expandedDetails}
         </section>` : `<div class="empty compact"><b>Ainda não há estatísticas processadas para ${escapeHtml(player)}</b>Os números aparecem aqui assim que uma partida do jogador for processada.</div>`;
 
       tabBody = `${statsStrip}${career.events.length ? playerCareerChartMarkup(career.events) : ""}`;
@@ -1543,18 +1515,11 @@
 
     if (validTab === "info") {
       if (career.events.length) bindPlayerCareerChart(document.querySelector("#playerProfile"), career.events);
-      const toggleBtn = document.querySelector("#togglePlayerStats");
-      const expandedBox = document.querySelector("#playerExpandedStats");
-      toggleBtn?.addEventListener("click", () => {
-        const nextOpen = expandedBox.hidden;
-        expandedBox.hidden = !nextOpen;
-        toggleBtn.setAttribute("aria-expanded", String(nextOpen));
-        toggleBtn.textContent = nextOpen ? "Recolher estatísticas ▴" : "Expandir estatísticas ▾";
-      });
     } else if (validTab === "deep") {
       window.HLTPCDeepStats?.mountPlayerDeepStats(document.querySelector("#playerDeepStatsHost"), {
         player,
         careerSummary: s,
+        careerEvents: career.events,
         matches: data.matches,
         helpers: { canonicalPublicPlayer, mapAssetKey, mapLabel, mapIconImg, ratingTone }
       });
@@ -2430,9 +2395,9 @@
     const totalResenhaMvps = data.players.reduce((sum, p) => sum + resenhaMvpCount(p), 0);
 
     const rankingFilterTabs = [
-      ["all", "Todos", "general"],
       ["official", "Títulos Oficiais", "trophy"],
       ["majors", "Majors", "multikills"],
+      ["all", "Todos", "general"],
       ["resenha", "Resenha", "stickers"],
       ["mvps", "MVPs", "openings"],
       ["stats", "Rating & Stats", "activity"],
@@ -2857,11 +2822,11 @@
             <small>Melhores do ano, pódio e troféus por temporada</small>
           </div>
         </a>
-        <a class="hof-subtab ${!isAwardsSection ? "active" : ""}" href="#rankings/all">
+        <a class="hof-subtab ${!isAwardsSection ? "active" : ""}" href="#rankings/official">
           <span class="hof-subtab-icon">${ltIcon("activity")}</span>
           <div>
             <strong>Rankings Históricos</strong>
-            <small>Todos, Oficiais, Majors, Resenha, MVPs, Stats e Baiters</small>
+            <small>Oficiais, Majors, Todos, Resenha, MVPs, Stats e Baiters</small>
           </div>
         </a>
       </nav>
