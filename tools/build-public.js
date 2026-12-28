@@ -49,6 +49,9 @@ const cloudflareHeaders = `/assets/replays/*
 /assets/weapons/*
   Cache-Control: public, max-age=31536000, immutable
 
+/assets/cs2-icons/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /assets/taca-henrique/*
   Cache-Control: public, max-age=31536000, immutable
 

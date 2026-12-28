@@ -9772,3 +9772,169 @@ button.dt-p-row.is-focused {
   .public-site .team-event-row { grid-template-columns: 40px minmax(0, 1fr); }
   .public-site .team-event-status { grid-column: 1 / -1; justify-self: start; }
 }
+
+/* ============================================================================
+   POLIMENTO FINAL: ZERO QUADRADOS DUPLOS NA PARTIDA + ÍCONES OFICIAIS CS2
+   ============================================================================ */
+
+/* Remove o quadrado externo redundante da página da partida */
+.public-site .match-detail-page {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+
+.public-site .match-detail-hero {
+  border-radius: 14px !important;
+  border: 1px solid rgba(255, 255, 255, 0.085) !important;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+/* Espaçamento limpo para o cabeçalho de Placar & Estatísticas (nunca grudado) */
+.public-site .lt-match-stats-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin: 6px 0 18px;
+  padding: 2px 2px 0;
+}
+
+.public-site .lt-match-stats-header > div > span {
+  display: block;
+  font: 700 10.5px "Chakra Petch", sans-serif;
+  letter-spacing: 0.1em;
+  color: #efb449;
+  margin-bottom: 4px;
+}
+
+.public-site .lt-match-stats-header > div > h2 {
+  margin: 0;
+  font: 700 22px/1.15 "Chakra Petch", sans-serif;
+  color: #f8fafc;
+}
+
+/* Ícones oficiais reais do CS2 (CT, TR e motivo de fim de round) */
+.ds-cs-side-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.ds-hr-cell {
+  display: grid;
+  place-items: center;
+}
+
+.ds-hr-icon {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  display: block;
+  filter: brightness(0) invert(1);
+  opacity: 0.92;
+}
+
+.ds-hr-cell.win-ct .ds-hr-icon {
+  filter: brightness(0) saturate(100%) invert(74%) sepia(42%) saturate(750%) hue-rotate(183deg) brightness(102%);
+}
+
+.ds-hr-cell.win-t .ds-hr-icon {
+  filter: brightness(0) saturate(100%) invert(82%) sepia(48%) saturate(850%) hue-rotate(355deg) brightness(103%);
+}
+
+.ds-round-legend.is-shared {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.ds-round-legend.is-shared > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ds-hr-leg-icon {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+  opacity: 0.72;
+}
+
+/* Lances decisivos compactos, sóbrios e alinhados (substitui as pílulas gordas) */
+.ds-highlights-mini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ds-moment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px !important;
+  padding: 5px 10px 5px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #171c26;
+  color: #cbd5e1;
+  font: 600 12.5px Barlow, sans-serif;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.ds-moment-chip:hover {
+  background: #1f2634;
+  border-color: rgba(239, 180, 73, 0.5);
+  color: #f8fafc;
+}
+
+.ds-moment-chip.is-gold {
+  border-color: rgba(239, 180, 73, 0.34);
+  background: rgba(239, 180, 73, 0.08);
+}
+
+.ds-mc-tag {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(239, 180, 73, 0.2);
+  color: #fde68a;
+  font: 700 10.5px "Chakra Petch", sans-serif;
+  letter-spacing: 0.03em;
+}
+
+.ds-mc-tag.is-swing {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+.ds-mc-player {
+  color: #f8fafc;
+  font-weight: 700;
+}
+
+.ds-mc-meta {
+  font: 600 11px "Chakra Petch", sans-serif;
+  color: #8b98ae;
+}
+
+.ds-moment-chip .ds-inline-play {
+  width: 10px;
+  height: 10px;
+  color: #efb449;
+  opacity: 0.7;
+  margin-left: 2px;
+}
+
+.ds-moment-chip:hover .ds-inline-play {
+  opacity: 1;
+}

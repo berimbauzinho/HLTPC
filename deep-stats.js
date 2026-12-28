@@ -10,12 +10,20 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   };
 
-  // Ícones oficiais vetoriais de CT, TR e Play minimalista (sem emojis ou setas feias)
+  // Ícones oficiais reais extraídos diretamente dos arquivos Panorama do Counter-Strike 2
   const SIDE_ICONS = {
-    CT: `<svg class="ds-side-icon is-ct" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5L4.5 5.8v5.7c0 5 3.2 8.7 7.5 10 4.3-1.3 7.5-5 7.5-10V5.8L12 2.5z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="11.2" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M12 6.8v1.6M12 14v1.6M7.6 11.2h1.6M14.8 11.2h1.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
-    T: `<svg class="ds-side-icon is-t" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.8"/><polygon points="12,5.6 13.7,10.1 18.4,10.4 14.7,13.4 15.9,18 12,15.3 8.1,18 9.3,13.4 5.6,10.4 10.3,10.1" fill="currentColor"/></svg>`,
+    CT: `<img class="ds-cs-side-icon is-ct" src="./assets/cs2-icons/ct.svg" alt="CT" loading="lazy" />`,
+    T: `<img class="ds-cs-side-icon is-t" src="./assets/cs2-icons/t.svg" alt="TR" loading="lazy" />`,
     play: `<svg class="ds-inline-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.5 3.1a.6.6 0 0 1 .9-.52l8 4.9a.6.6 0 0 1 0 1.04l-8 4.9a.6.6 0 0 1-.9-.52V3.1z"/></svg>`,
     chevron: `<svg class="ds-inline-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>`
+  };
+
+  const ROUND_REASON_ICONS = {
+    bomb_exploded: `./assets/cs2-icons/bomb_exploded.svg`,
+    bomb_defused: `./assets/cs2-icons/bomb_defused.svg`,
+    time_ran_out: `./assets/cs2-icons/time_expired.svg`,
+    ct_killed: `./assets/cs2-icons/elimination.svg`,
+    t_killed: `./assets/cs2-icons/elimination.svg`
   };
 
   const WEAPON_SVG_MAP = {
@@ -837,7 +845,10 @@
   }
 
   function buildRoundHistoryMarkup(selected, agg, teamA, teamB) {
-    const reasonIcon = (r) => ({ bomb_exploded: "💥", bomb_defused: "🔧", time_ran_out: "⏱", ct_killed: "☠", t_killed: "☠" }[r] || "●");
+    const reasonIcon = (r) => {
+      const src = ROUND_REASON_ICONS[r] || ROUND_REASON_ICONS.t_killed;
+      return `<img class="ds-hr-icon" src="${src}" alt="" loading="lazy" />`;
+    };
     const reasonText = (r) => ({ bomb_exploded: "Bomba explodiu", bomb_defused: "Bomba desarmada", time_ran_out: "Tempo esgotou", ct_killed: "Eliminação dos CTs", t_killed: "Eliminação dos TRs" }[r] || "Round vencido");
 
     const blocks = selected.map((sr, mapIdx) => {
@@ -913,12 +924,18 @@
                 <span class="ds-decisive-title">LANCES DECISIVOS</span>
                 <div class="ds-highlights-mini">
                   ${clutches.map((c) => `
-                    <button type="button" class="ds-hl-pill is-gold" data-jump-replay="${esc(sr.id)}" data-jump-round="${c.r}" data-jump-sec="${Math.max(0, c.sec - 3)}" data-jump-player="${esc(c.player)}">
-                      ${SIDE_ICONS.play}<span>Clutch 1v${c.vs} · <b>${esc(c.player)}</b> (R${c.r})</span>
+                    <button type="button" class="ds-moment-chip is-gold" data-jump-replay="${esc(sr.id)}" data-jump-round="${c.r}" data-jump-sec="${Math.max(0, c.sec - 3)}" data-jump-player="${esc(c.player)}">
+                      <span class="ds-mc-tag">1v${c.vs}</span>
+                      <b class="ds-mc-player">${esc(c.player)}</b>
+                      <small class="ds-mc-meta">R${c.r}</small>
+                      ${SIDE_ICONS.play}
                     </button>`).join("")}
                   ${topSwings.map((rd) => `
-                    <button type="button" class="ds-hl-pill" data-jump-replay="${esc(sr.id)}" data-jump-round="${rd.n}" data-jump-sec="${Math.max(0, (rd.topSwing.sec || 0) - 3)}" data-jump-player="${esc(rd.topSwing.a)}">
-                      ${SIDE_ICONS.play}<span>R${rd.d} · <b>${esc(rd.topSwing.a)}</b> (+${Math.abs(rd.topSwing.pp).toFixed(0)}%)</span>
+                    <button type="button" class="ds-moment-chip" data-jump-replay="${esc(sr.id)}" data-jump-round="${rd.n}" data-jump-sec="${Math.max(0, (rd.topSwing.sec || 0) - 3)}" data-jump-player="${esc(rd.topSwing.a)}">
+                      <span class="ds-mc-tag is-swing">+${Math.abs(rd.topSwing.pp).toFixed(0)}%</span>
+                      <b class="ds-mc-player">${esc(rd.topSwing.a)}</b>
+                      <small class="ds-mc-meta">R${rd.d}</small>
+                      ${SIDE_ICONS.play}
                     </button>`).join("")}
                 </div>
               </div>` : ""}
@@ -928,10 +945,12 @@
 
     return `${blocks}
       <div class="ds-round-legend is-shared">
-        <span><i class="dot ct"></i> CT</span>
-        <span><i class="dot t"></i> TR</span>
-        <span>⇄ Intervalo</span>
-        <span>☠ Eliminação · 💥 Bomba · 🔧 Defuse · ⏱ Tempo</span>
+        <span>${SIDE_ICONS.CT} CT</span>
+        <span>${SIDE_ICONS.T} TR</span>
+        <span><img class="ds-hr-leg-icon" src="./assets/cs2-icons/elimination.svg" alt="" /> Eliminação</span>
+        <span><img class="ds-hr-leg-icon" src="./assets/cs2-icons/bomb_exploded.svg" alt="" /> Bomba</span>
+        <span><img class="ds-hr-leg-icon" src="./assets/cs2-icons/bomb_defused.svg" alt="" /> Defuse</span>
+        <span><img class="ds-hr-leg-icon" src="./assets/cs2-icons/time_expired.svg" alt="" /> Tempo</span>
       </div>`;
   }
 
@@ -997,7 +1016,6 @@
           <button type="button" role="tab" class="${activeSubtab === "trades" ? "active" : ""}" data-ds-tab="trades">Trades &amp; Baiters</button>
           <button type="button" role="tab" class="${activeSubtab === "matrix" ? "active" : ""}" data-ds-tab="matrix">Duelos 5v5 (H2H)</button>
           <button type="button" role="tab" class="${activeSubtab === "tactics" ? "active" : ""}" data-ds-tab="tactics">Tático &amp; CT/TR</button>
-          <button type="button" role="tab" class="${activeSubtab === "rounds" ? "active" : ""}" data-ds-tab="rounds">Histórico de Rounds</button>
         </nav>`;
 
       let panel = "";
