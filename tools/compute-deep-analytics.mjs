@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
 
 const TRADE_WINDOW_SEC = 5.0;
 const TRADE_OPP_MAX_DIST = 750; // ~19m in CS2 Hammer units (1 unit = 0.0254m)
@@ -757,7 +758,7 @@ export function buildDeepAnalyticsBundle(replaysDir = path.resolve("assets/repla
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const outPath = process.argv[2] || path.resolve("assets/deep-analytics.json");
   const bundle = buildDeepAnalyticsBundle();
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
