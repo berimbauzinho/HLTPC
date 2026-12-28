@@ -1,13 +1,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const output = path.resolve('dist');
 const MAX_PAGES_ASSET_BYTES = 24 * 1024 * 1024;
 const isCloudflarePages = process.env.CF_PAGES === '1';
 const skipAllMaps3d = process.env.SKIP_MAPS_3D === '1';
 
+execFileSync(process.execPath, [path.resolve('tools/compute-deep-analytics.mjs'), path.resolve('assets/deep-analytics.json')], { stdio: 'inherit' });
+
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
-for (const name of ['index.html', 'styles.css', 'refinements.css', 'viewer.css', 'leetify-ui.css', 'app.js', 'demo-theater.js', 'demo-3d.js', 'demo-analyzer.js', 'community.js', 'community.css', 'data.js', 'data-2025.js', 'assets', 'admin']) {
+for (const name of ['index.html', 'styles.css', 'refinements.css', 'viewer.css', 'leetify-ui.css', 'app.js', 'deep-stats.js', 'demo-theater.js', 'demo-3d.js', 'demo-analyzer.js', 'community.js', 'community.css', 'data.js', 'data-2025.js', 'assets', 'admin']) {
   fs.cpSync(path.resolve(name), path.join(output, name), {
     recursive: true,
     filter: (src) => {

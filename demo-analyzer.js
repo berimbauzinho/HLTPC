@@ -1212,7 +1212,7 @@
     renderStartView();
   }
 
-  async function openHighlightReplay({ replayId, roundNumber = 1, focusPlayer = "", matchContext = {} }) {
+  async function openHighlightReplay({ replayId, roundNumber = 1, focusPlayer = "", startSec = null, matchContext = {} }) {
     if (!replayId || !window.HLTPCDemoTheater?.open) return;
     let payload;
     const staticRes = await fetch(`./assets/replays/${encodeURIComponent(replayId)}.replay.gz`);
@@ -1233,8 +1233,8 @@
     }
 
     const round = (payload.rounds || []).find((r) => Number(r.number) === Number(roundNumber)) || payload.rounds?.[Math.max(0, Number(roundNumber) - 1)];
-    let initialSec = 0;
-    if (round && focusPlayer) {
+    let initialSec = Number.isFinite(Number(startSec)) && startSec !== null ? Math.max(0, Number(startSec)) : 0;
+    if ((startSec === null || !Number.isFinite(Number(startSec))) && round && focusPlayer) {
       const target = String(focusPlayer).trim().toLowerCase();
       const firstKill = (round.timelineEvents || []).find((ev) => ev.type === "kill" && String(ev.actor || "").trim().toLowerCase() === target);
       if (firstKill && Number.isFinite(Number(firstKill.sec))) {

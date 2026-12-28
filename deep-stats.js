@@ -1,0 +1,1129 @@
+(() => {
+  "use strict";
+
+  const esc = (v) => String(v ?? "").replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
+  const pct = (num, den) => (den > 0 ? `${((num / den) * 100).toFixed(0)}%` : "—");
+  const pctNum = (num, den) => (den > 0 ? (num / den) * 100 : 0);
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const fmtClock = (sec) => {
+    const s = Math.max(0, Math.round(Number(sec || 0)));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  };
+
+  let bundlePromise = null;
+  let cachedBundle = null;
+
+  async function loadBundle() {
+    if (cachedBundle) return cachedBundle;
+    if (!bundlePromise) {
+      bundlePromise = fetch(`./assets/deep-analytics.json?v=1`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => { cachedBundle = json; return json; })
+        .catch(() => null);
+    }
+    return bundlePromise;
+  }
+
+  function sumClutches(cl) {
+    let won = 0;
+    let att = 0;
+    for (const k of ["1", "2", "3", "4", "5"]) {
+      const pair = cl?.[k] || [0, 0];
+      won += Number(pair[0] || 0);
+      att += Number(pair[1] || 0);
+    }
+    return { won, att };
+  }
+
+  function collectPlayerMoments(bundle, playerName, momentType, replayIdsFilter = null) {
+    if (!bundle?.replays) return [];
+    const out = [];
+    const target = String(playerName || "").trim().toLowerCase();
+    for (const [replayId, rep] of Object.entries(bundle.replays)) {
+      if (replayIdsFilter && !replayIdsFilter.includes(replayId)) continue;
+      const entry = Object.entries(rep.players || {}).find(([k]) => k.toLowerCase() === target);
+      if (!entry) continue;
+      const list = entry[1]?.moments?.[momentType] || [];
+      for (const m of list) {
+        out.push({ ...m, replayId, map: rep.meta?.mapLabel || rep.meta?.mapName || replayId });
+      }
+    }
+    return out;
+  }
+
+  // --- Clickable Moments Compilation Modal (FiveStack-style, HLTPC UI) ---
+  function ensureMomentsModal() {
+    let modal = document.querySelector("#hltpcMomentsModal");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "hltpcMomentsModal";
+    modal.className = "ds-modal-backdrop";
+    modal.hidden = true;
+    modal.innerHTML = `
+      <div class="ds-modal" role="dialog" aria-modal="true" aria-labelledby="dsModalTitle">
+        <header class="ds-modal-head">
+          <div>
+            <span class="ds-modal-kicker" id="dsModalKicker">COMPILAÇÃO DE LANCES</span>
+            <h3 id="dsModalTitle">Momentos</h3>
+          </div>
+          <button type="button" class="ds-modal-close" aria-label="Fechar">✕</button>
+        </header>
+        <div class="ds-modal-body" id="dsModalBody"></div>
+      </div>`;
+    document.body.appendChild(modal);
+    const close = () => { modal.hidden = true; document.body.style.overflow = ""; };
+    modal.querySelector(".ds-modal-close").addEventListener("click", close);
+    modal.addEventListener("click", (e) => { if (e.target === modal) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) close(); });
+    return modal;
+  }
+
+  function openMomentsModal({ title, kicker, playerName, momentType, moments, matchContextByReplay = {} }) {
+    const modal = ensureMomentsModal();
+    modal.querySelector("#dsModalKicker").textContent = kicker || "COMPILAÇÃO DE LANCES · REPLAY 2D / 3D";
+    modal.querySelector("#dsModalTitle").textContent = title;
+    const body = modal.querySelector("#dsModalBody");
+
+    if (!moments.length) {
+      body.innerHTML = `<div class="empty compact"><b>Nenhum lance registrado neste recorte</b></div>`;
+    } else {
+      body.innerHTML = `<div class="ds-moments-list">${moments.map((m, idx) => {
+        let desc = "";
+        let badge = "";
+        if (momentType === "missedTrades") {
+          desc = `<b>${esc(m.teammate)}</b> morreu para <b>${esc(m.killer)}</b> a ~${m.dist}m e não foi trocado em 5s`;
+          badge = `<span class="ds-pill is-bad">BAIT · ${m.dist}m</span>`;
+        } else if (momentType === "tradeKills") {
+          desc = `Vingou <b>${esc(m.victim)}</b> eliminando <b>${esc(m.killer)}</b> (${esc(m.w)}) em ${m.dt}s`;
+          badge = `<span class="ds-pill is-good">TRADE · ${m.dt}s</span>`;
+        } else if (momentType === "clutches") {
+          desc = `Situação <b>1v${m.vs}</b> (${esc(m.side || "")}) · ${m.kills} kill${m.kills === 1 ? "" : "s"} no clutch`;
+          badge = `<span class="ds-pill ${m.won ? "is-gold" : "is-muted"}">${m.won ? `GANHOU 1v${m.vs}` : `PERDEU 1v${m.vs}`}</span>`;
+        } else if (momentType === "openings") {
+          desc = `First Kill em <b>${esc(m.target)}</b> (${esc(m.w)}) · Round ${m.won ? "vencido" : "perdido"}`;
+          badge = `<span class="ds-pill ${m.won ? "is-good" : "is-muted"}">OPENING · ${esc(m.side || "")}</span>`;
+        } else if (momentType === "multiKills") {
+          desc = `<b>${m.count}K</b> no round (${esc(m.side || "")})`;
+          badge = `<span class="ds-pill is-gold">${m.count === 5 ? "ACE" : `${m.count}K`}</span>`;
+        }
+        return `
+          <div class="ds-moment-row">
+            <div class="ds-moment-meta">
+              <span class="ds-moment-map">${esc(m.map)} · R${m.r} · ${fmtClock(m.sec)}</span>
+              ${badge}
+            </div>
+            <p class="ds-moment-desc">${desc}</p>
+            <button type="button" class="ds-watch-btn" data-watch-idx="${idx}">▶ Assistir lance (2D / 3D)</button>
+          </div>`;
+      }).join("")}</div>`;
+
+      body.querySelectorAll("[data-watch-idx]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const m = moments[Number(btn.dataset.watchIdx)];
+          if (!m || !window.HLTPCDemoAnalyzer?.openHighlight) return;
+          btn.disabled = true;
+          btn.textContent = "Abrindo replay…";
+          try {
+            modal.hidden = true;
+            document.body.style.overflow = "";
+            await window.HLTPCDemoAnalyzer.openHighlight({
+              replayId: m.replayId,
+              roundNumber: m.r,
+              focusPlayer: playerName,
+              startSec: Math.max(0, Number(m.sec || 0) - 3.5),
+              matchContext: matchContextByReplay[m.replayId] || { eventName: `${m.map} · Round ${m.r}` }
+            });
+          } catch (_) {
+            btn.disabled = false;
+            btn.textContent = "Erro ao abrir replay";
+          }
+        });
+      });
+    }
+
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+  }
+
+  // --- 6-Axis SVG Radar Chart (HLTV / Leetify Style) ---
+  function computePlayerAxes(careerStats, deep) {
+    const s = careerStats || {};
+    const rounds = Math.max(1, Number(deep?.rounds || s.rounds || 1));
+    const firepower = clamp(Math.round(((Number(s.rating || 1) - 0.55) / 1.05) * 60 + ((Number(s.adr || 70) - 50) / 60) * 40), 12, 99);
+
+    const okPerRound = (Number(deep?.openingKills ?? s.openingKills ?? 0)) / rounds;
+    const odTotal = Number(deep?.openingKills ?? s.openingKills ?? 0) + Number(deep?.openingDeaths ?? s.openingDeaths ?? 0);
+    const okWin = odTotal ? (Number(deep?.openingKills ?? s.openingKills ?? 0) / odTotal) : 0.45;
+    const entrying = clamp(Math.round((okPerRound / 0.18) * 55 + okWin * 45), 12, 99);
+
+    const tradeRate = deep?.tradeOpps ? (deep.tradeKills / deep.tradeOpps) : 0.18;
+    const tradedDeathRate = deep?.deaths ? (deep.tradedDeaths / deep.deaths) : 0.22;
+    const trading = clamp(Math.round((tradeRate / 0.32) * 65 + (tradedDeathRate / 0.35) * 35), 12, 99);
+
+    const cl = sumClutches(deep?.clutches);
+    const clutchWinRate = cl.att ? (cl.won / cl.att) : 0.15;
+    const clutching = clamp(Math.round(clutchWinRate * 65 + Math.min(1, cl.won / 5) * 35), 12, 99);
+
+    const utilPerRound = Number(s.utilityPerRound || 0);
+    const utility = clamp(Math.round((utilPerRound / 10) * 70 + Math.min(30, Number(deep?.plants || 0) * 2 + Number(deep?.defuses || 0) * 5)), 15, 99);
+
+    const awpKills = Number(deep?.weapons?.AWP?.k || 0);
+    const totalK = Math.max(1, Number(deep?.kills || s.kills || 1));
+    const hsPct = Number(s.hs || (deep?.kills ? (deep.headshots / deep.kills) * 100 : 40));
+    const precision = clamp(Math.round((hsPct / 70) * 72 + Math.min(28, (awpKills / totalK) * 140)), 15, 99);
+
+    const axes = [
+      { key: "firepower", label: "Firepower", score: firepower },
+      { key: "entrying", label: "Entrying", score: entrying },
+      { key: "trading", label: "Trading", score: trading },
+      { key: "clutching", label: "Clutching", score: clutching },
+      { key: "utility", label: "Utility", score: utility },
+      { key: "precision", label: "Mira / AWP", score: precision }
+    ];
+
+    // Archetype detection
+    let archetype = { label: "All-Rounder", tone: "gold", desc: "Equilibrado em múltiplas funções no servidor." };
+    const baitRatio = deep?.tradeOpps ? (deep.missedTrades / deep.tradeOpps) : 0;
+    const awpShare = awpKills / totalK;
+    if (firepower >= 82 && entrying >= 70) archetype = { label: "Star Carry", tone: "gold", desc: "Alto impacto constante, multi-kills e pressão de abertura." };
+    else if (awpShare >= 0.22) archetype = { label: "AWPer Letal", tone: "gold", desc: "Referência de sniper controlando linhas-chave dos mapas." };
+    else if (clutching >= 74 && cl.won >= 3) archetype = { label: "Clutch Master", tone: "good", desc: "Sangue frio decisivo em situações de desvantagem 1vX." };
+    else if (entrying >= 75) archetype = { label: "Entry Fragger", tone: "good", desc: "Abre espaço no mapa e puxa duelos de abertura." };
+    else if (trading >= 75) archetype = { label: "Trade Machine", tone: "good", desc: "Sempre pronto para vingar colegas em menos de 5 segundos." };
+    else if (baitRatio >= 0.44 && (deep?.missedTrades || 0) >= 25) archetype = { label: "Baiter Suspeito", tone: "bad", desc: "Alto volume de oportunidades de trade não convertidas." };
+    else if (utility >= 72) archetype = { label: "Suporte Utilitário", tone: "resenha", desc: "Contribuição forte com granadas, plants e apoio tático." };
+
+    return { axes, archetype };
+  }
+
+  function radarSvgMarkup(axes) {
+    const cx = 135;
+    const cy = 126;
+    const maxR = 86;
+    const rings = [0.25, 0.5, 0.75, 1];
+    const pointAt = (idx, ratio) => {
+      const angle = (-Math.PI / 2) + (idx * Math.PI * 2) / axes.length;
+      return [cx + Math.cos(angle) * maxR * ratio, cy + Math.sin(angle) * maxR * ratio];
+    };
+    const ringPolys = rings.map((r) => {
+      const pts = axes.map((_, i) => pointAt(i, r).map((v) => v.toFixed(1)).join(",")).join(" ");
+      return `<polygon points="${pts}" class="ds-radar-ring" />`;
+    }).join("");
+    const spokes = axes.map((_, i) => {
+      const [x, y] = pointAt(i, 1);
+      return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="ds-radar-spoke" />`;
+    }).join("");
+    const dataPts = axes.map((a, i) => pointAt(i, clamp(a.score / 100, 0.12, 1)));
+    const dataPoly = dataPts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ");
+    const dots = dataPts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" class="ds-radar-dot" />`).join("");
+    const labels = axes.map((a, i) => {
+      const [x, y] = pointAt(i, 1.24);
+      const anchor = Math.abs(x - cx) < 10 ? "middle" : x > cx ? "start" : "end";
+      return `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="${anchor}" class="ds-radar-label">${esc(a.label)}</text>`;
+    }).join("");
+
+    return `
+      <svg class="ds-radar-svg" viewBox="0 0 270 252" role="img" aria-label="Radar de estilo de jogo">
+        ${ringPolys}
+        ${spokes}
+        <polygon points="${dataPoly}" class="ds-radar-area" />
+        ${dots}
+        ${labels}
+      </svg>`;
+  }
+
+  // --- Map Pool & Playoffs vs Groups from all Supabase matches ---
+  function computePlayerMatchBreakdown(player, matches, helpers) {
+    const mapStats = new Map();
+    const stageStats = {
+      playoffs: { matches: 0, rounds: 0, kills: 0, deaths: 0, damage: 0, ratingSum: 0, ratingW: 0 },
+      groups: { matches: 0, rounds: 0, kills: 0, deaths: 0, damage: 0, ratingSum: 0, ratingW: 0 }
+    };
+    const isPlayoff = (m) => /final|semi|playoff|mata/i.test(`${m.name || ""} ${m.phase || ""}`);
+
+    const addMapRow = (mapNameRaw, row, won, lost) => {
+      const key = helpers.mapAssetKey(mapNameRaw);
+      const label = helpers.mapLabel(mapNameRaw) || mapNameRaw;
+      if (!label || key === "unknown") return;
+      if (!mapStats.has(key)) {
+        mapStats.set(key, { key, label, raw: mapNameRaw, played: 0, wins: 0, losses: 0, rounds: 0, kills: 0, deaths: 0, damage: 0, ratingSum: 0, ratingW: 0, kastSum: 0, kastW: 0 });
+      }
+      const m = mapStats.get(key);
+      m.played += 1;
+      if (won) m.wins += 1;
+      else if (lost) m.losses += 1;
+      const r = Number(row.rounds || 0);
+      m.rounds += r;
+      m.kills += Number(row.kills || 0);
+      m.deaths += Number(row.deaths || 0);
+      m.damage += Number(row.damage || (row.adr && r ? row.adr * r : 0));
+      if (Number(row.rating || 0) > 0) { const w = Math.max(1, r); m.ratingSum += Number(row.rating) * w; m.ratingW += w; }
+      if (Number(row.kast || 0) > 0) { const w = Math.max(1, r); m.kastSum += Number(row.kast) * w; m.kastW += w; }
+    };
+
+    for (const match of (matches || [])) {
+      const stageBucket = isPlayoff(match) ? stageStats.playoffs : stageStats.groups;
+      const overallRow = (match.statistics || []).find((r) => helpers.canonicalPublicPlayer(r.name, r.steamid) === player);
+      if (overallRow) {
+        const r = Number(overallRow.rounds || 0);
+        stageBucket.matches += 1;
+        stageBucket.rounds += r;
+        stageBucket.kills += Number(overallRow.kills || 0);
+        stageBucket.deaths += Number(overallRow.deaths || 0);
+        stageBucket.damage += Number(overallRow.damage || (overallRow.adr && r ? overallRow.adr * r : 0));
+        if (Number(overallRow.rating || 0) > 0) { const w = Math.max(1, r); stageBucket.ratingSum += Number(overallRow.rating) * w; stageBucket.ratingW += w; }
+      }
+
+      const playedMaps = (match.maps || []).filter((mp) => mp.status !== "not-played" && Array.isArray(mp.statistics) && mp.statistics.length);
+      if (playedMaps.length) {
+        for (const mp of playedMaps) {
+          const row = mp.statistics.find((r) => helpers.canonicalPublicPlayer(r.name, r.steamid) === player);
+          if (!row) continue;
+          const sc = String(mp.score || "").match(/\d+/g)?.map(Number) || [];
+          const pTeam = row.team;
+          const mapWinner = sc.length >= 2 && sc[0] !== sc[1] ? (sc[0] > sc[1] ? match.teamA : match.teamB) : "";
+          const won = Boolean(mapWinner && pTeam && mapWinner === pTeam);
+          const lost = Boolean(mapWinner && pTeam && mapWinner !== pTeam);
+          const rounds = Number(row.rounds || (sc.length >= 2 ? sc[0] + sc[1] : 0));
+          addMapRow(mp.mapName || mp.name, { ...row, rounds }, won, lost);
+        }
+      } else if (overallRow && (match.demoInfo?.mapName || match.leetifyInfo?.mapName)) {
+        const sc = String(match.score || "").match(/\d+/g)?.map(Number) || [];
+        const pTeam = overallRow.team;
+        const won = Boolean(match.winner && pTeam && match.winner === pTeam);
+        const lost = Boolean(match.winner && pTeam && match.winner !== pTeam);
+        const rounds = Number(overallRow.rounds || (sc.length >= 2 ? sc[0] + sc[1] : 0));
+        addMapRow(match.demoInfo?.mapName || match.leetifyInfo?.mapName, { ...overallRow, rounds }, won, lost);
+      }
+    }
+
+    const maps = [...mapStats.values()].map((m) => ({
+      ...m,
+      winPct: m.wins + m.losses ? (m.wins / (m.wins + m.losses)) * 100 : null,
+      rating: m.ratingW ? m.ratingSum / m.ratingW : 0,
+      adr: m.rounds ? m.damage / m.rounds : 0,
+      kd: m.deaths ? m.kills / m.deaths : m.kills,
+      kast: m.kastW ? m.kastSum / m.kastW : null
+    })).sort((a, b) => b.played - a.played || b.rating - a.rating);
+
+    const finalizeStage = (b) => ({
+      matches: b.matches,
+      rounds: b.rounds,
+      rating: b.ratingW ? b.ratingSum / b.ratingW : 0,
+      adr: b.rounds ? b.damage / b.rounds : 0,
+      kd: b.deaths ? b.kills / b.deaths : b.kills
+    });
+
+    return {
+      maps,
+      playoffs: finalizeStage(stageStats.playoffs),
+      groups: finalizeStage(stageStats.groups)
+    };
+  }
+
+  // ============================================================================
+  // 1. PLAYER PROFILE — DEEP DIVE TAB ("Análise Profunda")
+  // ============================================================================
+  async function mountPlayerDeepStats(container, { player, careerSummary, matches, helpers }) {
+    if (!container) return;
+    container.innerHTML = `<div class="ds-loading">Carregando análise profunda das demos…</div>`;
+    const bundle = await loadBundle();
+    const deep = bundle?.careerPlayers?.[player] || null;
+    const breakdown = computePlayerMatchBreakdown(player, matches, helpers);
+
+    const { axes, archetype } = computePlayerAxes(careerSummary, deep);
+    const cl = sumClutches(deep?.clutches);
+    const tradeRate = deep?.tradeOpps ? (deep.tradeKills / deep.tradeOpps) * 100 : 0;
+    const baitRate = deep?.tradeOpps ? (deep.missedTrades / deep.tradeOpps) * 100 : 0;
+    const tradedDeathPct = deep?.deaths ? (deep.tradedDeaths / deep.deaths) * 100 : 0;
+
+    // Rivalries (H2H)
+    const vsEntries = Object.entries(deep?.vs || {})
+      .map(([opp, v]) => ({ opp, k: v.k, d: v.d, diff: v.k - v.d, total: v.k + v.d }))
+      .filter((x) => x.total >= 3);
+    const fregues = [...vsEntries].sort((a, b) => b.diff - a.diff || b.k - a.k)[0] || null;
+    const carrasco = [...vsEntries].sort((a, b) => a.diff - b.diff || b.d - a.d)[0] || null;
+    const topRivals = [...vsEntries].sort((a, b) => b.total - a.total || Math.abs(b.diff) - Math.abs(a.diff)).slice(0, 10);
+
+    // Top weapons
+    const totalRepKills = Math.max(1, Number(deep?.kills || 1));
+    const weaponsList = Object.entries(deep?.weapons || {})
+      .map(([name, w]) => ({ name, k: w.k, hs: w.hs, share: (w.k / totalRepKills) * 100, hsPct: w.k ? (w.hs / w.k) * 100 : 0 }))
+      .sort((a, b) => b.k - a.k)
+      .slice(0, 8);
+
+    const radarBlock = `
+      <section class="lt-panel ds-radar-panel">
+        <div class="ds-radar-left">
+          <span class="ds-kicker">PERFIL DE JOGO · HLTPC DEEP ANALYTICS</span>
+          <div class="ds-archetype-row">
+            <h3>${esc(player)}</h3>
+            <span class="ds-pill is-${archetype.tone}">${esc(archetype.label)}</span>
+          </div>
+          <p class="ds-muted">${esc(archetype.desc)}</p>
+          <div class="ds-axes-bars">
+            ${axes.map((a) => `
+              <div class="ds-axis-row">
+                <span>${esc(a.label)}</span>
+                <i class="ds-bar"><em style="width:${a.score}%" class="${a.score >= 75 ? "is-high" : a.score <= 38 ? "is-low" : ""}"></em></i>
+                <b>${a.score}</b>
+              </div>`).join("")}
+          </div>
+        </div>
+        <div class="ds-radar-right">${radarSvgMarkup(axes)}</div>
+      </section>`;
+
+    const tradesBlock = deep ? `
+      <section class="lt-panel ds-section">
+        <header class="ds-sec-head">
+          <div>
+            <span class="ds-kicker">TRADES &amp; BAITING · ${deep.mapsPlayed} MAPAS COM DEMO (${deep.rounds} ROUNDS)</span>
+            <h3>Análise de Trades &amp; Índice Baiter</h3>
+          </div>
+          <small class="ds-hint">Clique nos cards com ▶ para abrir a compilação dos lances no Replay 2D / 3D</small>
+        </header>
+        <div class="ds-kpi-grid five">
+          <article class="ds-kpi">
+            <small>OPORTUNIDADES DE TRADE</small>
+            <b>${deep.tradeOpps}</b>
+            <span>colega morreu a ≤19m</span>
+          </article>
+          <button type="button" class="ds-kpi is-clickable is-good" data-ds-moment="tradeKills">
+            <small>TRADES FEITOS ▶</small>
+            <b>${deep.tradeKills}</b>
+            <span>${tradeRate.toFixed(0)}% conversão${deep.avgTradeSec ? ` · ${deep.avgTradeSec}s médio` : ""}</span>
+          </button>
+          <button type="button" class="ds-kpi is-clickable is-bad" data-ds-moment="missedTrades">
+            <small>BAITS / TRADES PERDIDOS ▶</small>
+            <b>${deep.missedTrades}</b>
+            <span>${baitRate.toFixed(0)}% das oportunidades</span>
+          </button>
+          <article class="ds-kpi">
+            <small>MORTES TROCADAS</small>
+            <b>${tradedDeathPct.toFixed(0)}%</b>
+            <span>${deep.tradedDeaths} de ${deep.deaths} mortes</span>
+          </article>
+          <article class="ds-kpi">
+            <small>ÚLTIMO VIVO (DERROTA)</small>
+            <b>${deep.lastAliveLosses}×</b>
+            <span>save / sobrou no round</span>
+          </article>
+        </div>
+        <div class="ds-quick-moments">
+          <button type="button" class="ds-chip-btn" data-ds-moment="clutches">▶ Ver Clutches (${cl.won}/${cl.att})</button>
+          <button type="button" class="ds-chip-btn" data-ds-moment="openings">▶ Ver Opening Kills (${deep.openingKills})</button>
+          <button type="button" class="ds-chip-btn" data-ds-moment="multiKills">▶ Ver Multi-Kills (${deep.mk2 + deep.mk3 + deep.mk4 + deep.mk5})</button>
+        </div>
+      </section>` : "";
+
+    const sideSplitBlock = deep ? `
+      <section class="lt-panel ds-section">
+        <header class="ds-sec-head">
+          <div><span class="ds-kicker">DESEMPENHO POR LADO</span><h3>Split CT vs TR</h3></div>
+        </header>
+        <div class="ds-sides-grid">
+          ${[["ct", "LADO CT · DEFESA", deep.ct, "is-ct"], ["t", "LADO TR · ATAQUE", deep.t, "is-t"]].map(([, title, st, cls]) => {
+            const kd = st.deaths ? (st.kills / st.deaths) : st.kills;
+            const kpr = st.rounds ? (st.kills / st.rounds) : 0;
+            const hs = st.kills ? (st.hs / st.kills) * 100 : 0;
+            return `
+              <article class="ds-side-card ${cls}">
+                <header><strong>${title}</strong><span>${st.rounds} rounds · ${pct(st.wins, st.rounds)} vitórias</span></header>
+                <div class="ds-side-stats">
+                  <div><small>K–D</small><b>${st.kills}–${st.deaths}</b></div>
+                  <div><small>K/D</small><b>${kd.toFixed(2)}</b></div>
+                  <div><small>KPR</small><b>${kpr.toFixed(2)}</b></div>
+                  <div><small>HS%</small><b>${hs.toFixed(0)}%</b></div>
+                  <div><small>Openings</small><b>${st.openingKills}–${st.openingDeaths}</b></div>
+                  <div><small>WPA</small><b class="${st.wpa >= 0 ? "positive" : "negative"}">${st.wpa >= 0 ? "+" : ""}${st.wpa.toFixed(0)}%</b></div>
+                </div>
+              </article>`;
+          }).join("")}
+        </div>
+      </section>` : "";
+
+    const clutchesAndWeaponsBlock = deep ? `
+      <div class="ds-two-col">
+        <section class="lt-panel ds-section">
+          <header class="ds-sec-head">
+            <div><span class="ds-kicker">SANGUE FRIO · 1vX</span><h3>Clutches (${cl.won} vencidos de ${cl.att})</h3></div>
+            <button type="button" class="ds-chip-btn sm" data-ds-moment="clutches">▶ Assistir</button>
+          </header>
+          <div class="ds-clutch-grid">
+            ${["1", "2", "3", "4", "5"].map((n) => {
+              const [w, a] = deep.clutches[n] || [0, 0];
+              return `<div class="ds-clutch-box ${w > 0 ? "has-win" : ""}"><span>1v${n}</span><strong>${w}<b>/${a}</b></strong><small>${a ? pct(w, a) : "—"}</small></div>`;
+            }).join("")}
+          </div>
+          <div class="ds-obj-row">
+            <span>C4 Plantadas: <b>${deep.plants}</b></span>
+            <span>C4 Desarmadas: <b>${deep.defuses}</b></span>
+            <span>Win% pós-Opening Kill: <b>${pct(deep.openingWonRounds, deep.openingKills)}</b></span>
+          </div>
+        </section>
+
+        <section class="lt-panel ds-section">
+          <header class="ds-sec-head">
+            <div><span class="ds-kicker">ARSENAL</span><h3>Kills por Arma</h3></div>
+          </header>
+          <div class="ds-weapons-list">
+            ${weaponsList.map((w) => `
+              <div class="ds-weapon-row">
+                <span class="ds-w-name">${esc(w.name)}</span>
+                <i class="ds-bar"><em style="width:${Math.min(100, w.share * 1.8).toFixed(0)}%"></em></i>
+                <b>${w.k}</b>
+                <small>${w.hsPct.toFixed(0)}% HS</small>
+              </div>`).join("")}
+          </div>
+        </section>
+      </div>` : "";
+
+    const rivalriesBlock = deep && topRivals.length ? `
+      <section class="lt-panel ds-section">
+        <header class="ds-sec-head">
+          <div><span class="ds-kicker">CONFRONTO DIRETO · H2H</span><h3>Rivalidades no Servidor</h3></div>
+        </header>
+        <div class="ds-rivals-highlights">
+          ${fregues ? `<a class="ds-rival-card is-good" href="#jogador/${encodeURIComponent(fregues.opp)}"><small>MAIOR FREGUÊS (VÍTIMA)</small><strong>${esc(fregues.opp)}</strong><span>${fregues.k}–${fregues.d} (${fregues.diff > 0 ? "+" : ""}${fregues.diff})</span></a>` : ""}
+          ${carrasco ? `<a class="ds-rival-card is-bad" href="#jogador/${encodeURIComponent(carrasco.opp)}"><small>MAIOR CARRASCO</small><strong>${esc(carrasco.opp)}</strong><span>${carrasco.k}–${carrasco.d} (${carrasco.diff > 0 ? "+" : ""}${carrasco.diff})</span></a>` : ""}
+        </div>
+        <div class="ds-h2h-chips">
+          ${topRivals.map((r) => `
+            <a class="ds-h2h-chip ${r.diff > 0 ? "is-good" : r.diff < 0 ? "is-bad" : ""}" href="#jogador/${encodeURIComponent(r.opp)}">
+              <span>${esc(r.opp)}</span>
+              <b>${r.k}–${r.d}</b>
+            </a>`).join("")}
+        </div>
+      </section>` : "";
+
+    const mapPoolBlock = breakdown.maps.length ? `
+      <section class="lt-panel ds-section">
+        <header class="ds-sec-head">
+          <div><span class="ds-kicker">MAP POOL PESSOAL · TODAS AS PARTIDAS</span><h3>Desempenho por Mapa &amp; Playoffs</h3></div>
+        </header>
+        ${(breakdown.playoffs.matches && breakdown.groups.matches) ? `
+          <div class="ds-stage-compare">
+            <article>
+              <small>PLAYOFFS &amp; FINAIS (${breakdown.playoffs.matches} jogos)</small>
+              <b class="rating ${helpers.ratingTone(breakdown.playoffs.rating)}">${breakdown.playoffs.rating ? breakdown.playoffs.rating.toFixed(2) : "—"} RTG</b>
+              <span>${breakdown.playoffs.adr.toFixed(1)} ADR · ${breakdown.playoffs.kd.toFixed(2)} K/D</span>
+            </article>
+            <article>
+              <small>FASE DE GRUPOS (${breakdown.groups.matches} jogos)</small>
+              <b class="rating ${helpers.ratingTone(breakdown.groups.rating)}">${breakdown.groups.rating ? breakdown.groups.rating.toFixed(2) : "—"} RTG</b>
+              <span>${breakdown.groups.adr.toFixed(1)} ADR · ${breakdown.groups.kd.toFixed(2)} K/D</span>
+            </article>
+          </div>` : ""}
+        <div class="ds-table-wrap"><div class="ds-table ds-cols-maps">
+          <header><span>Mapa</span><span>Jogos</span><span>V–D</span><span>Win%</span><span>K–D</span><span>ADR</span><span>KAST</span><span>Rating</span></header>
+          ${breakdown.maps.map((m) => `
+            <div class="ds-row">
+              <span class="ds-map-cell">${helpers.mapIconImg(m.raw)}<b>${esc(m.label)}</b></span>
+              <span>${m.played}</span>
+              <span>${m.wins}–${m.losses}</span>
+              <strong class="${m.winPct >= 55 ? "positive" : m.winPct !== null && m.winPct < 45 ? "negative" : ""}">${m.winPct !== null ? `${m.winPct.toFixed(0)}%` : "—"}</strong>
+              <span>${m.kills}–${m.deaths}</span>
+              <span>${m.adr.toFixed(1)}</span>
+              <span>${m.kast !== null ? `${m.kast.toFixed(0)}%` : "—"}</span>
+              <strong class="rating ${helpers.ratingTone(m.rating)}">${m.rating ? m.rating.toFixed(2) : "—"}</strong>
+            </div>`).join("")}
+        </div></div>
+      </section>` : "";
+
+    container.innerHTML = `<div class="ds-stack">${radarBlock}${tradesBlock}${sideSplitBlock}${clutchesAndWeaponsBlock}${rivalriesBlock}${mapPoolBlock}</div>`;
+
+    container.querySelectorAll("[data-ds-moment]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const type = btn.dataset.dsMoment;
+        const titles = {
+          tradeKills: `Trades feitos por ${player}`,
+          missedTrades: `Baits / Trades perdidos de ${player}`,
+          clutches: `Clutches 1vX de ${player}`,
+          openings: `Opening Kills de ${player}`,
+          multiKills: `Multi-Kills de ${player}`
+        };
+        const moments = collectPlayerMoments(bundle, player, type);
+        openMomentsModal({ title: titles[type] || "Momentos", playerName: player, momentType: type, moments });
+      });
+    });
+  }
+
+  // ============================================================================
+  // 2. MATCH PAGE — DEEP DIVE PANEL (Trades/Baiters, 5v5 Matrix, Rounds, Sides)
+  // ============================================================================
+  function mergeReplaysForMatch(replays, teamA, teamB, teamAPlayers, teamBPlayers) {
+    const teamASet = new Set(teamAPlayers.map((n) => n.toLowerCase()));
+    const teamBSet = new Set(teamBPlayers.map((n) => n.toLowerCase()));
+    const mapSideToTeam = (rep) => {
+      const scoreAStartCT = (rep.sides.startCT.players || []).filter((n) => teamASet.has(n.toLowerCase())).length
+        + (rep.sides.startT.players || []).filter((n) => teamBSet.has(n.toLowerCase())).length;
+      const scoreBStartCT = (rep.sides.startCT.players || []).filter((n) => teamBSet.has(n.toLowerCase())).length
+        + (rep.sides.startT.players || []).filter((n) => teamASet.has(n.toLowerCase())).length;
+      return scoreAStartCT >= scoreBStartCT
+        ? { teamAKey: "startCT", teamBKey: "startT" }
+        : { teamAKey: "startT", teamBKey: "startCT" };
+    };
+
+    const blankAggSide = () => ({
+      rounds: 0, wins: 0, ctRounds: 0, ctWins: 0, tRounds: 0, tWins: 0,
+      pistolPlayed: 0, pistolWins: 0, postPistolOpps: 0, postPistolConv: 0,
+      fk5v4Opps: 0, fk5v4Wins: 0, fd4v5Opps: 0, fd4v5Wins: 0,
+      postPlantOpps: 0, postPlantWins: 0, retakeOpps: 0, retakeWins: 0,
+      totalDeaths: 0, tradedDeaths: 0, tradeKills: 0, tradeOpps: 0, missedTrades: 0
+    });
+
+    const teamSides = { A: blankAggSide(), B: blankAggSide() };
+    const players = {};
+    const addSide = (dst, src) => {
+      for (const k of Object.keys(dst)) dst[k] += Number(src?.[k] || 0);
+    };
+
+    for (const rep of replays) {
+      const { teamAKey, teamBKey } = mapSideToTeam(rep);
+      addSide(teamSides.A, rep.sides[teamAKey]);
+      addSide(teamSides.B, rep.sides[teamBKey]);
+
+      const aNames = new Set((rep.sides[teamAKey]?.players || []).map((n) => n.toLowerCase()));
+      for (const [name, p] of Object.entries(rep.players || {})) {
+        const sideLabel = aNames.has(name.toLowerCase()) ? teamA : teamB;
+        if (!players[name]) {
+          players[name] = {
+            name, team: sideLabel, rounds: 0, kills: 0, deaths: 0, headshots: 0, wpa: 0,
+            openingKills: 0, openingDeaths: 0, tradeOpps: 0, tradeKills: 0, missedTrades: 0,
+            tradedDeaths: 0, tradeTimeSum: 0, lastAliveLosses: 0,
+            ct: { rounds: 0, kills: 0, deaths: 0, hs: 0 },
+            t: { rounds: 0, kills: 0, deaths: 0, hs: 0 },
+            clutchesWon: 0, clutchesAtt: 0, vs: {}
+          };
+        }
+        const dst = players[name];
+        dst.rounds += p.rounds;
+        dst.kills += p.kills;
+        dst.deaths += p.deaths;
+        dst.headshots += p.headshots;
+        dst.wpa = Number((dst.wpa + p.wpa).toFixed(1));
+        dst.openingKills += p.openingKills;
+        dst.openingDeaths += p.openingDeaths;
+        dst.tradeOpps += p.tradeOpps;
+        dst.tradeKills += p.tradeKills;
+        dst.missedTrades += p.missedTrades;
+        dst.tradedDeaths += p.tradedDeaths;
+        dst.tradeTimeSum += (p.avgTradeSec || 0) * p.tradeKills;
+        dst.lastAliveLosses += p.lastAliveLosses;
+        for (const s of ["ct", "t"]) {
+          dst[s].rounds += p[s].rounds;
+          dst[s].kills += p[s].kills;
+          dst[s].deaths += p[s].deaths;
+          dst[s].hs += p[s].hs;
+        }
+        const c = sumClutches(p.clutches);
+        dst.clutchesWon += c.won;
+        dst.clutchesAtt += c.att;
+        for (const [opp, v] of Object.entries(p.vs || {})) {
+          dst.vs[opp] ||= { k: 0, d: 0 };
+          dst.vs[opp].k += v.k;
+          dst.vs[opp].d += v.d;
+        }
+      }
+    }
+
+    for (const p of Object.values(players)) {
+      p.avgTradeSec = p.tradeKills ? Number((p.tradeTimeSum / p.tradeKills).toFixed(2)) : null;
+      delete p.tradeTimeSum;
+    }
+
+    return { players, teamSides, mapSideToTeam };
+  }
+
+  async function mountMatchDeepStats(container, { match, teamA, teamB, teamAPlayers, teamBPlayers, savedReplays, eventName, helpers }) {
+    if (!container || !savedReplays?.length) return;
+    const bundle = await loadBundle();
+    if (!bundle?.replays) return;
+
+    const matchedReplays = savedReplays
+      .map((sr) => ({ ...sr, data: bundle.replays[sr.id] }))
+      .filter((sr) => Boolean(sr.data));
+    if (!matchedReplays.length) return;
+
+    let activeScope = "all"; // "all" or replayId
+    let activeSubtab = "trades"; // "trades" | "matrix" | "rounds" | "tactics"
+
+    const matchContextByReplay = {};
+    matchedReplays.forEach((sr) => {
+      matchContextByReplay[sr.id] = { teamA, teamB, teamAPlayers, teamBPlayers, eventName: `${eventName} · ${sr.label}` };
+    });
+
+    const render = () => {
+      const selected = activeScope === "all" ? matchedReplays : matchedReplays.filter((sr) => sr.id === activeScope);
+      const replayIds = selected.map((sr) => sr.id);
+      const agg = mergeReplaysForMatch(selected.map((sr) => sr.data), teamA, teamB, teamAPlayers, teamBPlayers);
+      const allPlayers = Object.values(agg.players);
+      const topBaiter = [...allPlayers].sort((a, b) => b.missedTrades - a.missedTrades || b.tradeOpps - a.tradeOpps)[0];
+      const topTrader = [...allPlayers].filter((p) => p.tradeOpps >= 4).sort((a, b) => (b.tradeKills / b.tradeOpps) - (a.tradeKills / a.tradeOpps) || b.tradeKills - a.tradeKills)[0];
+
+      const scopePills = matchedReplays.length > 1 ? `
+        <div class="ds-scope-pills">
+          <button type="button" class="${activeScope === "all" ? "active" : ""}" data-ds-scope="all">Série completa (${matchedReplays.length} mapas)</button>
+          ${matchedReplays.map((sr) => `<button type="button" class="${activeScope === sr.id ? "active" : ""}" data-ds-scope="${esc(sr.id)}">${esc(sr.label)}${sr.score ? ` · ${esc(sr.score)}` : ""}</button>`).join("")}
+        </div>` : "";
+
+      const subtabs = `
+        <nav class="ds-subtabs" role="tablist">
+          <button type="button" role="tab" class="${activeSubtab === "trades" ? "active" : ""}" data-ds-tab="trades">Trades &amp; Baiters</button>
+          <button type="button" role="tab" class="${activeSubtab === "matrix" ? "active" : ""}" data-ds-tab="matrix">Duelos 5v5 (H2H)</button>
+          <button type="button" role="tab" class="${activeSubtab === "rounds" ? "active" : ""}" data-ds-tab="rounds">Linha do Tempo &amp; Swings</button>
+          <button type="button" role="tab" class="${activeSubtab === "tactics" ? "active" : ""}" data-ds-tab="tactics">Tático &amp; CT/TR</button>
+        </nav>`;
+
+      let panel = "";
+
+      if (activeSubtab === "trades") {
+        const sorted = [...allPlayers].sort((a, b) => b.missedTrades - a.missedTrades || b.tradeOpps - a.tradeOpps);
+        panel = `
+          <div class="ds-spotlights">
+            ${topBaiter ? `
+              <div class="ds-spotlight is-bad">
+                <span>🎯 MAIOR BAITER DO SERVIDOR</span>
+                <strong>${esc(topBaiter.name)} <small>(${esc(topBaiter.team)})</small></strong>
+                <p>${topBaiter.missedTrades} trades perdidos em ${topBaiter.tradeOpps} oportunidades · ${topBaiter.lastAliveLosses}× último vivo na derrota</p>
+              </div>` : ""}
+            ${topTrader ? `
+              <div class="ds-spotlight is-good">
+                <span>⚡ MELHOR TRADER DA PARTIDA</span>
+                <strong>${esc(topTrader.name)} <small>(${esc(topTrader.team)})</small></strong>
+                <p>${topTrader.tradeKills}/${topTrader.tradeOpps} trades convertidos (${pct(topTrader.tradeKills, topTrader.tradeOpps)})${topTrader.avgTradeSec ? ` · ${topTrader.avgTradeSec}s de reação` : ""}</p>
+              </div>` : ""}
+          </div>
+          <p class="ds-hint-bar">Clique em qualquer número destacado em <b>Trades</b> ou <b>Baits</b> para abrir a compilação dos lances direto no Replay 2D / 3D.</p>
+          <div class="ds-table-wrap"><div class="ds-table ds-cols-trades">
+            <header><span>Jogador</span><span>Oport.</span><span>Trades ▶</span><span>Taxa</span><span>Baits ▶</span><span>Trocado%</span><span>Tempo</span><span>Últ. Vivo</span></header>
+            ${sorted.map((p) => `
+              <div class="ds-row ${p.name === topBaiter?.name && p.missedTrades > 0 ? "is-bait-highlight" : ""}">
+                <a class="ds-player-cell" href="#jogador/${encodeURIComponent(p.name)}"><b>${esc(p.name)}</b><small>${esc(p.team)}</small></a>
+                <span>${p.tradeOpps}</span>
+                <span><button type="button" class="ds-num-btn is-good" data-m-player="${esc(p.name)}" data-m-type="tradeKills" ${p.tradeKills ? "" : "disabled"}>${p.tradeKills}</button></span>
+                <span>${pct(p.tradeKills, p.tradeOpps)}</span>
+                <span><button type="button" class="ds-num-btn is-bad" data-m-player="${esc(p.name)}" data-m-type="missedTrades" ${p.missedTrades ? "" : "disabled"}>${p.missedTrades}</button></span>
+                <span>${pct(p.tradedDeaths, p.deaths)}</span>
+                <span>${p.avgTradeSec !== null ? `${p.avgTradeSec}s` : "—"}</span>
+                <span>${p.lastAliveLosses}</span>
+              </div>`).join("")}
+          </div></div>`;
+      } else if (activeSubtab === "matrix") {
+        const listA = allPlayers.filter((p) => p.team === teamA).sort((a, b) => b.kills - a.kills);
+        const listB = allPlayers.filter((p) => p.team === teamB).sort((a, b) => b.kills - a.kills);
+        panel = `
+          <p class="ds-hint-bar">Matriz de confrontos diretos: <b>Kills de ${esc(teamA)} (linhas)</b> vs <b>${esc(teamB)} (colunas)</b>.</p>
+          <div class="ds-matrix-wrap">
+            <table class="ds-kill-matrix">
+              <thead>
+                <tr>
+                  <th>${esc(teamA)} \\ ${esc(teamB)}</th>
+                  ${listB.map((pb) => `<th><a href="#jogador/${encodeURIComponent(pb.name)}">${esc(pb.name)}</a></th>`).join("")}
+                </tr>
+              </thead>
+              <tbody>
+                ${listA.map((pa) => `
+                  <tr>
+                    <th><a href="#jogador/${encodeURIComponent(pa.name)}">${esc(pa.name)}</a></th>
+                    ${listB.map((pb) => {
+                      const v = pa.vs[pb.name] || { k: 0, d: 0 };
+                      const cls = v.k > v.d ? "is-win" : v.k < v.d ? "is-loss" : "is-even";
+                      return `<td class="${cls}" title="${esc(pa.name)} ${v.k} × ${v.d} ${esc(pb.name)}"><b>${v.k}</b><span>:</span><em>${v.d}</em></td>`;
+                    }).join("")}
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>`;
+      } else if (activeSubtab === "rounds") {
+        const reasonIcon = (r) => ({ bomb_exploded: "💥", bomb_defused: "🔧", time_ran_out: "⏱", ct_killed: "☠", t_killed: "☠" }[r] || "•");
+        panel = selected.map((sr) => {
+          const rep = sr.data;
+          const { teamAKey } = agg.mapSideToTeam(rep);
+          const rounds = rep.rounds || [];
+          const clutches = [];
+          for (const [pName, p] of Object.entries(rep.players || {})) {
+            for (const c of (p.moments?.clutches || [])) {
+              if (c.won) clutches.push({ ...c, player: pName, replayId: sr.id, map: sr.label });
+            }
+          }
+          const topSwings = rounds
+            .filter((r) => r.topSwing && Math.abs(r.topSwing.pp) >= 18)
+            .sort((a, b) => Math.abs(b.topSwing.pp) - Math.abs(a.topSwing.pp))
+            .slice(0, 5);
+
+          return `
+            <div class="ds-round-map-block">
+              <header class="ds-round-map-head">
+                <strong>${esc(sr.label)}</strong>
+                <span>${esc(sr.score || "")} · Clique em qualquer round para abrir direto no Replay 2D / 3D</span>
+              </header>
+              <div class="ds-round-strip">
+                ${rounds.map((rd, idx) => {
+                  const wonByA = rd.wt === teamAKey;
+                  const halfBreak = idx === 12 || (idx > 23 && (idx - 24) % 3 === 0);
+                  return `${halfBreak ? `<span class="ds-half-sep" aria-hidden="true"></span>` : ""}
+                    <button type="button" class="ds-round-cell ${rd.w === "CT" ? "is-ct" : "is-t"} ${wonByA ? "won-a" : "won-b"}"
+                      data-jump-replay="${esc(sr.id)}" data-jump-round="${rd.n}" data-jump-sec="0"
+                      title="Round ${rd.d} (${rd.ct}:${rd.t}) · ${wonByA ? esc(teamA) : esc(teamB)} venceu (${rd.w}) · First Kill: ${esc(rd.fk?.a || "—")}">
+                      <small>${rd.pistol ? "★" : ""}R${rd.d}</small>
+                      <b>${reasonIcon(rd.r)}</b>
+                      <em>${rd.clutch ? `1v${rd.clutch.vs}` : (wonByA ? "A" : "B")}</em>
+                    </button>`;
+                }).join("")}
+              </div>
+              <div class="ds-round-legend">
+                <span><i class="dot a"></i> A = ${esc(teamA)}</span>
+                <span><i class="dot b"></i> B = ${esc(teamB)}</span>
+                <span>★ Pistol</span>
+                <span>💥 Explosão · 🔧 Defuse · ☠ Eliminação</span>
+              </div>
+              ${(clutches.length || topSwings.length) ? `
+                <div class="ds-highlights-mini">
+                  ${clutches.map((c) => `
+                    <button type="button" class="ds-hl-pill is-gold" data-jump-replay="${esc(sr.id)}" data-jump-round="${c.r}" data-jump-sec="${Math.max(0, c.sec - 3)}" data-jump-player="${esc(c.player)}">
+                      ▶ CLUTCH 1v${c.vs} · <b>${esc(c.player)}</b> (R${c.r})
+                    </button>`).join("")}
+                  ${topSwings.map((rd) => `
+                    <button type="button" class="ds-hl-pill" data-jump-replay="${esc(sr.id)}" data-jump-round="${rd.n}" data-jump-sec="${Math.max(0, (rd.topSwing.sec || 0) - 3)}" data-jump-player="${esc(rd.topSwing.a)}">
+                      ▶ SWING +${Math.abs(rd.topSwing.pp).toFixed(0)}% · <b>${esc(rd.topSwing.a)}</b> (R${rd.d})
+                    </button>`).join("")}
+                </div>` : ""}
+            </div>`;
+        }).join("");
+      } else {
+        const A = agg.teamSides.A;
+        const B = agg.teamSides.B;
+        const rows = [
+          ["Vitórias CT (Defesa)", `${A.ctWins}/${A.ctRounds} (${pct(A.ctWins, A.ctRounds)})`, `${B.ctWins}/${B.ctRounds} (${pct(B.ctWins, B.ctRounds)})`, pctNum(A.ctWins, A.ctRounds), pctNum(B.ctWins, B.ctRounds)],
+          ["Vitórias TR (Ataque)", `${A.tWins}/${A.tRounds} (${pct(A.tWins, A.tRounds)})`, `${B.tWins}/${B.tRounds} (${pct(B.tWins, B.tRounds)})`, pctNum(A.tWins, A.tRounds), pctNum(B.tWins, B.tRounds)],
+          ["Pistol Rounds", `${A.pistolWins}/${A.pistolPlayed} (${pct(A.pistolWins, A.pistolPlayed)})`, `${B.pistolWins}/${B.pistolPlayed} (${pct(B.pistolWins, B.pistolPlayed)})`, pctNum(A.pistolWins, A.pistolPlayed), pctNum(B.pistolWins, B.pistolPlayed)],
+          ["Conversão 5v4 (pós-FK)", `${A.fk5v4Wins}/${A.fk5v4Opps} (${pct(A.fk5v4Wins, A.fk5v4Opps)})`, `${B.fk5v4Wins}/${B.fk5v4Opps} (${pct(B.fk5v4Wins, B.fk5v4Opps)})`, pctNum(A.fk5v4Wins, A.fk5v4Opps), pctNum(B.fk5v4Wins, B.fk5v4Opps)],
+          ["Recuperação 4v5 (pós-FD)", `${A.fd4v5Wins}/${A.fd4v5Opps} (${pct(A.fd4v5Wins, A.fd4v5Opps)})`, `${B.fd4v5Wins}/${B.fd4v5Opps} (${pct(B.fd4v5Wins, B.fd4v5Opps)})`, pctNum(A.fd4v5Wins, A.fd4v5Opps), pctNum(B.fd4v5Wins, B.fd4v5Opps)],
+          ["Post-Plant Win% (TR)", `${A.postPlantWins}/${A.postPlantOpps} (${pct(A.postPlantWins, A.postPlantOpps)})`, `${B.postPlantWins}/${B.postPlantOpps} (${pct(B.postPlantWins, B.postPlantOpps)})`, pctNum(A.postPlantWins, A.postPlantOpps), pctNum(B.postPlantWins, B.postPlantOpps)],
+          ["Retake Win% (CT)", `${A.retakeWins}/${A.retakeOpps} (${pct(A.retakeWins, A.retakeOpps)})`, `${B.retakeWins}/${B.retakeOpps} (${pct(B.retakeWins, B.retakeOpps)})`, pctNum(A.retakeWins, A.retakeOpps), pctNum(B.retakeWins, B.retakeOpps)],
+          ["Mortes Trocadas %", `${A.tradedDeaths}/${A.totalDeaths} (${pct(A.tradedDeaths, A.totalDeaths)})`, `${B.tradedDeaths}/${B.totalDeaths} (${pct(B.tradedDeaths, B.totalDeaths)})`, pctNum(A.tradedDeaths, A.totalDeaths), pctNum(B.tradedDeaths, B.totalDeaths)]
+        ];
+        const sortedCtT = [...allPlayers].sort((a, b) => b.wpa - a.wpa);
+        panel = `
+          <div class="ds-tactics-head"><strong>${esc(teamA)}</strong><span>COMPARATIVO TÁTICO</span><strong>${esc(teamB)}</strong></div>
+          <div class="ds-tactics-bars">
+            ${rows.map(([label, valA, valB, pA, pB]) => `
+              <div class="ds-tac-row">
+                <span class="ds-tac-val a ${pA > pB ? "is-lead" : ""}">${valA}</span>
+                <div class="ds-tac-mid">
+                  <small>${label}</small>
+                  <div class="ds-dual-bar">
+                    <i class="left"><em style="width:${pA.toFixed(0)}%"></em></i>
+                    <i class="right"><em style="width:${pB.toFixed(0)}%"></em></i>
+                  </div>
+                </div>
+                <span class="ds-tac-val b ${pB > pA ? "is-lead" : ""}">${valB}</span>
+              </div>`).join("")}
+          </div>
+          <h4 class="ds-sub-title">CT vs TR &amp; Win Probability Added (WPA) por Jogador</h4>
+          <div class="ds-table-wrap"><div class="ds-table ds-cols-sides">
+            <header><span>Jogador</span><span>CT K–D</span><span>TR K–D</span><span>Openings</span><span>Clutches</span><span>WPA</span></header>
+            ${sortedCtT.map((p) => `
+              <div class="ds-row">
+                <a class="ds-player-cell" href="#jogador/${encodeURIComponent(p.name)}"><b>${esc(p.name)}</b><small>${esc(p.team)}</small></a>
+                <span>${p.ct.kills}–${p.ct.deaths}</span>
+                <span>${p.t.kills}–${p.t.deaths}</span>
+                <span>${p.openingKills}–${p.openingDeaths}</span>
+                <span>${p.clutchesWon}/${p.clutchesAtt}</span>
+                <strong class="${p.wpa >= 0 ? "positive" : "negative"}">${p.wpa >= 0 ? "+" : ""}${p.wpa.toFixed(0)}%</strong>
+              </div>`).join("")}
+          </div></div>`;
+      }
+
+      container.innerHTML = `
+        <section class="lt-panel ds-match-panel">
+          <header class="ds-sec-head">
+            <div>
+              <span class="ds-kicker">DEEP ANALYTICS · DEMOS PROCESSADAS</span>
+              <h2>Análise Profunda da Partida</h2>
+            </div>
+            ${scopePills}
+          </header>
+          ${subtabs}
+          <div class="ds-stage">${panel}</div>
+        </section>`;
+
+      container.querySelectorAll("[data-ds-scope]").forEach((b) => b.addEventListener("click", () => { activeScope = b.dataset.dsScope; render(); }));
+      container.querySelectorAll("[data-ds-tab]").forEach((b) => b.addEventListener("click", () => { activeSubtab = b.dataset.dsTab; render(); }));
+      container.querySelectorAll("[data-m-player]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const pName = b.dataset.mPlayer;
+          const mType = b.dataset.mType;
+          const moments = collectPlayerMoments(bundle, pName, mType, replayIds);
+          openMomentsModal({
+            title: mType === "missedTrades" ? `Baits / Trades perdidos · ${pName}` : `Trades feitos · ${pName}`,
+            playerName: pName,
+            momentType: mType,
+            moments,
+            matchContextByReplay
+          });
+        });
+      });
+      container.querySelectorAll("[data-jump-replay]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!window.HLTPCDemoAnalyzer?.openHighlight) return;
+          const rid = b.dataset.jumpReplay;
+          await window.HLTPCDemoAnalyzer.openHighlight({
+            replayId: rid,
+            roundNumber: Number(b.dataset.jumpRound || 1),
+            focusPlayer: b.dataset.jumpPlayer || "",
+            startSec: Number(b.dataset.jumpSec || 0),
+            matchContext: matchContextByReplay[rid] || { teamA, teamB, teamAPlayers, teamBPlayers, eventName }
+          });
+        });
+      });
+    };
+
+    render();
+  }
+
+  // ============================================================================
+  // 3. TEAM PROFILE — DEEP ANALYTICS TAB ("Estatísticas")
+  // ============================================================================
+  async function mountTeamDeepStats(container, { team, teamMatches, roster, helpers }) {
+    if (!container) return;
+    container.innerHTML = `<div class="ds-loading">Calculando estatísticas táticas da equipe…</div>`;
+    const bundle = await loadBundle();
+
+    // 1. Map Pool & H2H from ALL Supabase matches of this team
+    const mapPool = new Map();
+    const h2h = new Map();
+    let seriesW = 0;
+    let seriesL = 0;
+
+    const recordMap = (rawMap, rf, ra) => {
+      const key = helpers.mapAssetKey(rawMap);
+      const label = helpers.mapLabel(rawMap) || rawMap;
+      if (!label || key === "unknown") return;
+      if (!mapPool.has(key)) mapPool.set(key, { key, label, raw: rawMap, played: 0, wins: 0, losses: 0, rf: 0, ra: 0 });
+      const m = mapPool.get(key);
+      m.played += 1;
+      m.rf += rf;
+      m.ra += ra;
+      if (rf > ra) m.wins += 1;
+      else if (ra > rf) m.losses += 1;
+    };
+
+    const replaySideAgg = {
+      maps: 0, rounds: 0, wins: 0, ctRounds: 0, ctWins: 0, tRounds: 0, tWins: 0,
+      pistolPlayed: 0, pistolWins: 0, postPistolOpps: 0, postPistolConv: 0,
+      fk5v4Opps: 0, fk5v4Wins: 0, fd4v5Opps: 0, fd4v5Wins: 0,
+      postPlantOpps: 0, postPlantWins: 0, retakeOpps: 0, retakeWins: 0,
+      totalDeaths: 0, tradedDeaths: 0, tradeKills: 0, tradeOpps: 0, missedTrades: 0
+    };
+
+    for (const m of (teamMatches || [])) {
+      const isA = m.teamA === team;
+      const opp = isA ? m.teamB : m.teamA;
+      if (opp && m.winner) {
+        if (!h2h.has(opp)) h2h.set(opp, { opp, played: 0, wins: 0, losses: 0 });
+        const row = h2h.get(opp);
+        row.played += 1;
+        if (m.winner === team) { row.wins += 1; seriesW += 1; }
+        else { row.losses += 1; seriesL += 1; }
+      }
+      const playedMaps = (m.maps || []).filter((mp) => mp.status !== "not-played");
+      if (playedMaps.length) {
+        for (const mp of playedMaps) {
+          const sc = String(mp.score || "").match(/\d+/g)?.map(Number) || [];
+          if (sc.length >= 2) recordMap(mp.mapName || mp.name, isA ? sc[0] : sc[1], isA ? sc[1] : sc[0]);
+          if (mp.replayKey && bundle?.replays?.[mp.replayKey]) {
+            const rep = bundle.replays[mp.replayKey];
+            const rosterLower = new Set((m.statistics || []).filter((s) => s.team === team).map((s) => s.name.toLowerCase()));
+            const ctMatch = (rep.sides.startCT.players || []).filter((n) => rosterLower.has(n.toLowerCase())).length;
+            const tMatch = (rep.sides.startT.players || []).filter((n) => rosterLower.has(n.toLowerCase())).length;
+            const picked = ctMatch >= tMatch ? rep.sides.startCT : rep.sides.startT;
+            replaySideAgg.maps += 1;
+            for (const k of Object.keys(replaySideAgg)) {
+              if (k !== "maps") replaySideAgg[k] += Number(picked[k] || 0);
+            }
+          }
+        }
+      } else if (m.demoInfo?.mapName || m.leetifyInfo?.mapName) {
+        const sc = String(m.score || "").match(/\d+/g)?.map(Number) || [];
+        if (sc.length >= 2) recordMap(m.demoInfo?.mapName || m.leetifyInfo?.mapName, isA ? sc[0] : sc[1], isA ? sc[1] : sc[0]);
+      }
+    }
+
+    const mapsArr = [...mapPool.values()].sort((a, b) => b.played - a.played || (b.wins - b.losses) - (a.wins - a.losses));
+    const h2hArr = [...h2h.values()].sort((a, b) => b.played - a.played || (b.wins - b.losses) - (a.wins - a.losses));
+
+    const tacticsBlock = replaySideAgg.maps > 0 ? `
+      <section class="lt-panel ds-section">
+        <header class="ds-sec-head">
+          <div><span class="ds-kicker">DNA TÁTICO · ${replaySideAgg.maps} MAPAS COM DEMO (${replaySideAgg.rounds} ROUNDS)</span><h3>Eficiência Coletiva de ${esc(team)}</h3></div>
+        </header>
+        <div class="ds-kpi-grid four">
+          <article class="ds-kpi is-ct"><small>WIN% CT (DEFESA)</small><b>${pct(replaySideAgg.ctWins, replaySideAgg.ctRounds)}</b><span>${replaySideAgg.ctWins}/${replaySideAgg.ctRounds} rounds</span></article>
+          <article class="ds-kpi is-t"><small>WIN% TR (ATAQUE)</small><b>${pct(replaySideAgg.tWins, replaySideAgg.tRounds)}</b><span>${replaySideAgg.tWins}/${replaySideAgg.tRounds} rounds</span></article>
+          <article class="ds-kpi is-gold"><small>PISTOL ROUNDS</small><b>${pct(replaySideAgg.pistolWins, replaySideAgg.pistolPlayed)}</b><span>${replaySideAgg.pistolWins}/${replaySideAgg.pistolPlayed} pistols · Pós: ${pct(replaySideAgg.postPistolConv, replaySideAgg.postPistolOpps)}</span></article>
+          <article class="ds-kpi"><small>TAXA DE TRADE</small><b>${pct(replaySideAgg.tradedDeaths, replaySideAgg.totalDeaths)}</b><span>${replaySideAgg.tradedDeaths}/${replaySideAgg.totalDeaths} mortes vingadas</span></article>
+          <article class="ds-kpi is-good"><small>CONVERSÃO 5v4</small><b>${pct(replaySideAgg.fk5v4Wins, replaySideAgg.fk5v4Opps)}</b><span>${replaySideAgg.fk5v4Wins}/${replaySideAgg.fk5v4Opps} após First Kill</span></article>
+          <article class="ds-kpi"><small>RECUPERAÇÃO 4v5</small><b>${pct(replaySideAgg.fd4v5Wins, replaySideAgg.fd4v5Opps)}</b><span>${replaySideAgg.fd4v5Wins}/${replaySideAgg.fd4v5Opps} após First Death</span></article>
+          <article class="ds-kpi"><small>POST-PLANT (TR)</small><b>${pct(replaySideAgg.postPlantWins, replaySideAgg.postPlantOpps)}</b><span>${replaySideAgg.postPlantWins}/${replaySideAgg.postPlantOpps} após plantar C4</span></article>
+          <article class="ds-kpi"><small>RETAKE (CT)</small><b>${pct(replaySideAgg.retakeWins, replaySideAgg.retakeOpps)}</b><span>${replaySideAgg.retakeWins}/${replaySideAgg.retakeOpps} retakes vencidos</span></article>
+        </div>
+      </section>` : "";
+
+    const mapPoolBlock = mapsArr.length ? `
+      <section class="lt-panel ds-section">
+        <header class="ds-sec-head">
+          <div><span class="ds-kicker">MAP POOL DA EQUIPE</span><h3>Desempenho por Mapa (${seriesW}V–${seriesL}D em séries)</h3></div>
+        </header>
+        <div class="ds-table-wrap"><div class="ds-table ds-cols-team-maps">
+          <header><span>Mapa</span><span>Jogos</span><span>V–D</span><span>Win%</span><span>Rounds</span><span>Saldo</span></header>
+          ${mapsArr.map((m) => {
+            const diff = m.rf - m.ra;
+            const wp = m.wins + m.losses ? (m.wins / (m.wins + m.losses)) * 100 : 0;
+            return `
+              <div class="ds-row">
+                <span class="ds-map-cell">${helpers.mapIconImg(m.raw)}<b>${esc(m.label)}</b></span>
+                <span>${m.played}</span>
+                <span>${m.wins}–${m.losses}</span>
+                <strong class="${wp >= 55 ? "positive" : wp < 45 ? "negative" : ""}">${wp.toFixed(0)}%</strong>
+                <span>${m.rf}–${m.ra}</span>
+                <strong class="${diff > 0 ? "positive" : diff < 0 ? "negative" : ""}">${diff > 0 ? "+" : ""}${diff}</strong>
+              </div>`;
+          }).join("")}
+        </div></div>
+      </section>` : "";
+
+    const h2hBlock = h2hArr.length ? `
+      <section class="lt-panel ds-section">
+        <header class="ds-sec-head">
+          <div><span class="ds-kicker">HISTÓRICO DE CONFRONTOS</span><h3>Head-to-Head contra Adversários</h3></div>
+        </header>
+        <div class="ds-h2h-chips">
+          ${h2hArr.map((r) => `
+            <a class="ds-h2h-chip ${r.wins > r.losses ? "is-good" : r.wins < r.losses ? "is-bad" : ""}" href="#time/${encodeURIComponent(r.opp)}">
+              <span>${esc(r.opp)}</span>
+              <b>${r.wins}V–${r.losses}D</b>
+            </a>`).join("")}
+        </div>
+      </section>` : "";
+
+    const rosterRows = (roster || []).map((pName) => {
+      const deep = bundle?.careerPlayers?.[pName] || null;
+      const cl = sumClutches(deep?.clutches);
+      return { name: pName, deep, cl };
+    }).filter((x) => x.deep);
+
+    const rosterDeepBlock = rosterRows.length ? `
+      <section class="lt-panel ds-section">
+        <header class="ds-sec-head">
+          <div><span class="ds-kicker">FUNÇÕES DO ELENCO (CARREIRA EM DEMOS)</span><h3>Trades, Clutches &amp; Baiters do Time</h3></div>
+        </header>
+        <div class="ds-table-wrap"><div class="ds-table ds-cols-sides">
+          <header><span>Jogador</span><span>Openings</span><span>Trades</span><span>Baits</span><span>Clutches</span><span>WPA</span></header>
+          ${rosterRows.map(({ name, deep, cl }) => `
+            <div class="ds-row">
+              <a class="ds-player-cell" href="#jogador/${encodeURIComponent(name)}/deep"><b>${esc(name)}</b><small>${deep.mapsPlayed} mapas</small></a>
+              <span>${deep.openingKills}–${deep.openingDeaths}</span>
+              <span class="positive">${deep.tradeKills}/${deep.tradeOpps} (${pct(deep.tradeKills, deep.tradeOpps)})</span>
+              <span class="negative">${deep.missedTrades}</span>
+              <span>${cl.won}/${cl.att}</span>
+              <strong class="${deep.wpa >= 0 ? "positive" : "negative"}">${deep.wpa >= 0 ? "+" : ""}${deep.wpa.toFixed(0)}%</strong>
+            </div>`).join("")}
+        </div></div>
+      </section>` : "";
+
+    container.innerHTML = (tacticsBlock || mapPoolBlock || h2hBlock || rosterDeepBlock)
+      ? `<div class="ds-stack">${tacticsBlock}${mapPoolBlock}${h2hBlock}${rosterDeepBlock}</div>`
+      : `<div class="empty compact"><b>Sem partidas processadas para ${esc(team)} ainda</b>As estatísticas táticas aparecem aqui assim que houver partidas ou demos cadastradas.</div>`;
+  }
+
+  // ============================================================================
+  // 4. HALL DA FAMA — RANKING DE TRADES, BAITERS & CLUTCHES (Server-wide!)
+  // ============================================================================
+  async function mountRankingsBaitersBoard(container, { playerAvatar, latestTeamName }) {
+    if (!container) return;
+    container.innerHTML = `<div class="ds-loading">Carregando ranking de Trades, Baiters e Clutches…</div>`;
+    const bundle = await loadBundle();
+    if (!bundle?.careerPlayers) {
+      container.innerHTML = `<div class="empty compact"><b>Sem demos analisadas disponíveis</b></div>`;
+      return;
+    }
+
+    let sortBy = "missedTrades"; // missedTrades | tradeRate | tradeKills | clutches | wpa
+
+    const render = () => {
+      const rows = Object.values(bundle.careerPlayers).map((p) => {
+        const cl = sumClutches(p.clutches);
+        const tradeRate = p.tradeOpps ? (p.tradeKills / p.tradeOpps) * 100 : 0;
+        const baitRate = p.tradeOpps ? (p.missedTrades / p.tradeOpps) * 100 : 0;
+        return { ...p, clWon: cl.won, clAtt: cl.att, tradeRate, baitRate };
+      });
+
+      rows.sort((a, b) => {
+        if (sortBy === "tradeRate") return b.tradeRate - a.tradeRate || b.tradeKills - a.tradeKills;
+        if (sortBy === "tradeKills") return b.tradeKills - a.tradeKills || b.tradeRate - a.tradeRate;
+        if (sortBy === "clutches") return b.clWon - a.clWon || (b.clWon / Math.max(1, b.clAtt)) - (a.clWon / Math.max(1, a.clAtt));
+        if (sortBy === "wpa") return b.wpa - a.wpa;
+        return b.missedTrades - a.missedTrades || b.tradeOpps - a.tradeOpps;
+      });
+
+      const biggestBaiter = [...rows].sort((a, b) => b.missedTrades - a.missedTrades)[0];
+      const bestTrader = [...rows].filter((r) => r.tradeOpps >= 20).sort((a, b) => b.tradeRate - a.tradeRate)[0];
+      const bestClutcher = [...rows].sort((a, b) => b.clWon - a.clWon || (b.clWon / Math.max(1, b.clAtt)) - (a.clWon / Math.max(1, a.clAtt)))[0];
+
+      container.innerHTML = `
+        <div class="rk-banner"><strong>Análise das Demos (${bundle.replayCount} mapas):</strong><span>Métricas inspiradas no FiveStack/Leetify. <b>Clique em qualquer número de Trades, Baits ou Clutches</b> para abrir a compilação dos lances direto no Replay 2D / 3D!</span></div>
+        <div class="ds-spotlights three">
+          ${biggestBaiter ? `<div class="ds-spotlight is-bad"><span>🎯 MAIOR BAITER DO SERVIDOR</span><strong>${esc(biggestBaiter.name)}</strong><p>${biggestBaiter.missedTrades} trades perdidos em ${biggestBaiter.tradeOpps} oportunidades (${biggestBaiter.baitRate.toFixed(0)}%)</p></div>` : ""}
+          ${bestTrader ? `<div class="ds-spotlight is-good"><span>⚡ MELHOR TRADER</span><strong>${esc(bestTrader.name)}</strong><p>${bestTrader.tradeKills}/${bestTrader.tradeOpps} trades (${bestTrader.tradeRate.toFixed(0)}%) · ${bestTrader.avgTradeSec}s médio</p></div>` : ""}
+          ${bestClutcher ? `<div class="ds-spotlight is-gold"><span>🧊 CLUTCH MASTER</span><strong>${esc(bestClutcher.name)}</strong><p>${bestClutcher.clWon} clutches vencidos de ${bestClutcher.clAtt} (${pct(bestClutcher.clWon, bestClutcher.clAtt)})</p></div>` : ""}
+        </div>
+        <div class="ds-scope-pills" style="margin-bottom:14px">
+          ${[
+            ["missedTrades", "Ordenar por Baits"],
+            ["tradeRate", "Taxa de Trade %"],
+            ["tradeKills", "Total de Trades"],
+            ["clutches", "Clutches 1vX"],
+            ["wpa", "Win Prob Added (WPA)"]
+          ].map(([k, lbl]) => `<button type="button" class="${sortBy === k ? "active" : ""}" data-rk-ds-sort="${k}">${lbl}</button>`).join("")}
+        </div>
+        <div class="rk-table-wrap"><div class="ds-table ds-cols-rk-bait">
+          <header><span>#</span><span>Jogador</span><span>Mapas</span><span>Oport.</span><span>Trades ▶</span><span>Taxa</span><span>Baits ▶</span><span>Clutches ▶</span><span>WPA</span></header>
+          ${rows.map((r, i) => `
+            <div class="ds-row ${i === 0 ? "is-bait-highlight" : ""}">
+              <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
+              <a class="rk-player" href="#jogador/${encodeURIComponent(r.name)}/deep"><i class="rk-avatar">${playerAvatar(r.name)}</i><div><b>${esc(r.name)}</b><small>${esc(latestTeamName(r.name))}</small></div></a>
+              <span>${r.mapsPlayed}</span>
+              <span>${r.tradeOpps}</span>
+              <span><button type="button" class="ds-num-btn is-good" data-rk-player="${esc(r.name)}" data-rk-type="tradeKills" ${r.tradeKills ? "" : "disabled"}>${r.tradeKills}</button></span>
+              <span>${r.tradeRate.toFixed(0)}%</span>
+              <span><button type="button" class="ds-num-btn is-bad" data-rk-player="${esc(r.name)}" data-rk-type="missedTrades" ${r.missedTrades ? "" : "disabled"}>${r.missedTrades}</button></span>
+              <span><button type="button" class="ds-num-btn is-gold" data-rk-player="${esc(r.name)}" data-rk-type="clutches" ${r.clAtt ? "" : "disabled"}>${r.clWon}/${r.clAtt}</button></span>
+              <strong class="${r.wpa >= 0 ? "positive" : "negative"}">${r.wpa >= 0 ? "+" : ""}${r.wpa.toFixed(0)}%</strong>
+            </div>`).join("")}
+        </div></div>`;
+
+      container.querySelectorAll("[data-rk-ds-sort]").forEach((b) => b.addEventListener("click", () => { sortBy = b.dataset.rkDsSort; render(); }));
+      container.querySelectorAll("[data-rk-player]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const pName = b.dataset.rkPlayer;
+          const mType = b.dataset.rkType;
+          const moments = collectPlayerMoments(bundle, pName, mType);
+          const labels = { tradeKills: `Trades feitos · ${pName}`, missedTrades: `Baits / Trades perdidos · ${pName}`, clutches: `Clutches 1vX · ${pName}` };
+          openMomentsModal({ title: labels[mType] || pName, playerName: pName, momentType: mType, moments });
+        });
+      });
+    };
+
+    render();
+  }
+
+  window.HLTPCDeepStats = {
+    loadBundle,
+    mountPlayerDeepStats,
+    mountMatchDeepStats,
+    mountTeamDeepStats,
+    mountRankingsBaitersBoard
+  };
+})();
