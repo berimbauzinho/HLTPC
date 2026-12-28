@@ -419,7 +419,25 @@ export class Demo3DEngine {
               const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
               mats.forEach((m) => {
                 m.side = THREE.DoubleSide;
-                if (m.roughness !== undefined) m.roughness = Math.max(0.92, m.roughness);
+                if (m.emissive) m.emissive.setHex(0x000000);
+                if (m.emissiveIntensity !== undefined) m.emissiveIntensity = 0;
+                if (m.roughness !== undefined) m.roughness = 0.94;
+                if (m.metalness !== undefined) m.metalness = 0.04;
+                // Materiais blend do Source 2 sem textura baseColor exportam branco puro (#fff):
+                // aplica tom neutro tático de concreto/pedra para manter contraste e leitura de profundidade
+                if (!m.map && m.color) {
+                  const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
+                  if (lum > 0.72) {
+                    const mapTint = this.mapName.includes("dust") || this.mapName.includes("mirage") || this.mapName.includes("anubis")
+                      ? 0x9c8b73
+                      : this.mapName.includes("ancient")
+                        ? 0x6f7a68
+                        : 0x7c8591;
+                    m.color.setHex(mapTint);
+                  }
+                } else if (m.map && m.color) {
+                  m.color.multiplyScalar(0.88);
+                }
               });
             }
           }
