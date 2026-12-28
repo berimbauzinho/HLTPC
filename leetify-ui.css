@@ -7430,7 +7430,7 @@ body.demo-theater-open {
   font: 700 10.5px "Chakra Petch", monospace;
 }
 
-/* Overlay 1ª Pessoa (POV): Crosshair + Mini-Radar + Card do Jogador */
+/* Overlay 1ª Pessoa (POV / Auto-Diretor): FX + Crosshair 4-barras + Mini-Radar + Card Broadcast */
 .dt3d-pov-overlay {
   position: absolute;
   inset: 0;
@@ -7442,53 +7442,121 @@ body.demo-theater-open {
   display: none !important;
 }
 
+.dt3d-fx-damage,
+.dt3d-fx-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.08s linear;
+}
+
+.dt3d-fx-damage {
+  background: radial-gradient(circle at center, transparent 52%, rgba(220, 38, 38, 0.58) 100%);
+}
+
+.dt3d-fx-flash {
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.96) 0%, rgba(241, 245, 249, 0.85) 100%);
+}
+
 .dt3d-crosshair {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
-.dt3d-crosshair i,
-.dt3d-crosshair b {
-  position: absolute;
-  background: rgba(74, 222, 128, 0.92);
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
-}
-
 .dt3d-crosshair i {
-  left: 11px;
-  top: 3px;
-  width: 2px;
-  height: 18px;
+  position: absolute;
+  background: #4ade80;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.82);
+  border-radius: 1px;
+  transition: background 0.12s ease, transform 0.12s ease;
 }
 
-.dt3d-crosshair b {
-  top: 11px;
-  left: 3px;
-  height: 2px;
-  width: 18px;
+.dt3d-crosshair .ch-t { left: 13px; top: 3px; width: 2px; height: 7px; }
+.dt3d-crosshair .ch-b { left: 13px; bottom: 3px; width: 2px; height: 7px; }
+.dt3d-crosshair .ch-l { top: 13px; left: 3px; width: 7px; height: 2px; }
+.dt3d-crosshair .ch-r { top: 13px; right: 3px; width: 7px; height: 2px; }
+
+.dt3d-crosshair.is-kill i {
+  background: #fde047;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.95), 0 0 0 1px rgba(0, 0, 0, 0.9);
 }
+.dt3d-crosshair.is-kill .ch-t { transform: translateY(-2px); }
+.dt3d-crosshair.is-kill .ch-b { transform: translateY(2px); }
+.dt3d-crosshair.is-kill .ch-l { transform: translateX(-2px); }
+.dt3d-crosshair.is-kill .ch-r { transform: translateX(2px); }
 
 .dt3d-crosshair.is-mini {
-  transform: translate(-50%, -50%) scale(0.76);
-  opacity: 0.85;
+  transform: translate(-50%, -50%) scale(0.72);
+  opacity: 0.82;
+}
+
+.dt3d-kill-toast {
+  position: absolute;
+  bottom: 94px;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(15, 20, 29, 0.92);
+  border: 1px solid rgba(239, 180, 73, 0.55);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  pointer-events: none;
+}
+
+.dt3d-kill-toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.dt3d-kill-toast[hidden] {
+  display: none !important;
+}
+
+.dt3d-kill-toast span {
+  font: 800 10px "Chakra Petch", sans-serif;
+  letter-spacing: 0.08em;
+  color: #fde68a;
+}
+
+.dt3d-kill-toast span.is-hs {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+}
+
+.dt3d-kill-toast b {
+  font: 700 13px "Chakra Petch", sans-serif;
+  color: #ffffff;
+}
+
+.dt3d-kill-toast small {
+  font: 600 11px Barlow, sans-serif;
+  color: #94a3b8;
 }
 
 .dt3d-minimap-wrap {
   position: absolute;
   top: 14px;
   left: 14px;
-  width: 168px;
-  height: 168px;
+  width: 174px;
+  height: 174px;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(14, 18, 24, 0.88);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(14, 18, 24, 0.9);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.58);
   pointer-events: auto;
   cursor: pointer;
 }
@@ -7506,17 +7574,40 @@ body.demo-theater-open {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 18px;
-  border-radius: 12px;
-  background: rgba(15, 19, 27, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 13px;
+  background: rgba(13, 17, 25, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
+}
+
+.dt3d-pov-nav {
+  width: 28px;
+  height: 36px;
+  min-height: 28px !important;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.dt3d-pov-nav:hover {
+  background: rgba(239, 180, 73, 0.2);
+  border-color: rgba(239, 180, 73, 0.55);
+  color: #ffffff;
 }
 
 .dt3d-pov-badge {
-  padding: 5px 9px;
+  padding: 6px 9px;
   border-radius: 7px;
   font: 700 12px "Chakra Petch", sans-serif;
   letter-spacing: 0.06em;
@@ -7534,10 +7625,40 @@ body.demo-theater-open {
   border: 1px solid rgba(245, 185, 53, 0.4);
 }
 
+.dt3d-pov-meta {
+  min-width: 190px;
+}
+
+.dt3d-pov-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .dt3d-pov-meta strong {
   display: block;
   font: 700 15px "Chakra Petch", sans-serif;
   color: #ffffff;
+}
+
+.dt3d-dir-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(239, 180, 73, 0.18);
+  border: 1px solid rgba(239, 180, 73, 0.45);
+  color: #fde68a;
+  font: 700 9.5px "Chakra Petch", sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dt3d-rk-pill {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(74, 222, 128, 0.2);
+  color: #86efac;
+  font: 700 10.5px "Chakra Petch", sans-serif;
 }
 
 .dt3d-pov-stats {
@@ -7549,8 +7670,26 @@ body.demo-theater-open {
 }
 
 .dt3d-pov-stats .hp { color: #86efac; }
+.dt3d-pov-stats .hp.is-low { color: #f87171; }
 .dt3d-pov-stats .money { color: #cbd5e1; }
-.dt3d-pov-stats .wpn { display: inline-flex; align-items: center; }
+.dt3d-pov-stats .wpn { display: inline-flex; align-items: center; margin-left: auto; }
+
+.dt3d-pov-hpbar {
+  margin-top: 5px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.dt3d-pov-hpbar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.15s ease;
+}
+.dt3d-pov-hpbar.side-ct i { background: #38bdf8; }
+.dt3d-pov-hpbar.side-t i { background: #f59e0b; }
 
 /* Grade Multi-POV Split-Screen (2x2 e 2x1) */
 .dt3d-multi-grid {
@@ -8451,20 +8590,110 @@ button.dt-p-row.is-focused {
 .ds-kill-matrix td.is-loss { background: rgba(239, 68, 68, 0.13); border-color: rgba(248, 113, 113, 0.3); }
 .ds-kill-matrix td.is-loss em { color: #f87171; }
 
-/* Round History (2-row HLTV layout) */
+/* Round History (2-row HLTV layout + Map Gradient Banner) */
 .ds-round-map-block {
-  padding: 16px 18px;
-  border-radius: 12px;
-  background: #181d29;
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  margin-bottom: 14px;
+  border-radius: 14px;
+  background: #171c27;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  margin-bottom: 18px;
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
 }
-.ds-round-map-head {
-  margin-bottom: 12px;
+
+.ds-round-map-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px;
+  background: linear-gradient(90deg, rgba(16, 20, 30, 0.94) 0%, rgba(22, 27, 40, 0.85) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
-.ds-round-map-head strong { display: block; font: 700 16px "Chakra Petch", sans-serif; color: #f8fafc; }
-.ds-hr-sub { display: block; margin-top: 3px; font-size: 12px; color: #94a3b8; }
-.ds-hr-sub b { color: #e2e8f0; }
+
+.ds-round-map-banner.has-art {
+  background-image:
+    linear-gradient(90deg, rgba(13, 17, 26, 0.94) 0%, rgba(15, 20, 30, 0.56) 54%, rgba(13, 17, 26, 0.88) 100%),
+    var(--map-bg);
+  background-size: cover;
+  background-position: center 42%;
+}
+
+.ds-rmb-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ds-rmb-icon {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65));
+}
+
+.ds-rmb-kicker {
+  display: block;
+  font: 700 10px "Chakra Petch", sans-serif;
+  letter-spacing: 0.12em;
+  color: #efb449;
+}
+
+.ds-rmb-left strong {
+  display: block;
+  font: 700 20px/1.1 "Chakra Petch", sans-serif;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.ds-rmb-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.ds-rmb-score {
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(12, 16, 24, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font: 700 16px "Chakra Petch", sans-serif;
+  color: #f8fafc;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(6px);
+}
+
+.ds-rmb-replay {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 180, 73, 0.5);
+  background: rgba(239, 180, 73, 0.16);
+  color: #fde68a;
+  font: 700 12px "Chakra Petch", sans-serif;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.ds-rmb-replay:hover {
+  background: rgba(239, 180, 73, 0.3);
+  border-color: #efb449;
+  color: #ffffff;
+}
+
+.ds-round-map-body {
+  padding: 14px 16px 16px;
+}
+
+.ds-round-legend.is-shared {
+  justify-content: flex-end;
+  margin-top: -4px;
+  margin-bottom: 6px;
+  padding: 0 4px;
+}
 
 .ds-hltv-rounds {
   overflow-x: auto;

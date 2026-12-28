@@ -491,7 +491,7 @@
 
   async function load3DModule() {
     if (!engine3DModulePromise) {
-      engine3DModulePromise = import("./demo-3d.js?v=4").catch((err) => {
+      engine3DModulePromise = import("./demo-3d.js?v=5").catch((err) => {
         engine3DModulePromise = null;
         throw err;
       });
@@ -520,9 +520,11 @@
     let playing = options.autoPlay !== false;
     let speed = 1;
     let viewMode = ["2d", "3d", "multi"].includes(options.initialMode) ? options.initialMode : "2d";
-    let cam3DMode = options.initialCam || "pov"; // "free" | "pov" | "orbit"
+    let cam3DMode = options.initialCam || (options.initialPlayer ? "pov" : "director"); // "director" | "pov" | "free" | "orbit"
     let multiLayout = "2x2";
     let xray3D = true;
+    let showViewmodel3D = true;
+    let showSightlines3D = true;
     let skipBetweenKills = false;
     let focusedPlayerKey = "";
     let engine3D = null;
@@ -728,20 +730,41 @@
       bar3DEl.hidden = false;
       bar3DEl.classList.toggle("is-multi", viewMode === "multi");
       if (viewMode === "3d") {
+        const isFirstPerson = cam3DMode === "pov" || cam3DMode === "director";
         bar3DEl.innerHTML = `
           <div class="dt-3d-pill-group">
+            <button type="button" class="${cam3DMode === "director" ? "active" : ""}" data-cam3d="director" title="Câmera inteligente estilo GOTV que acompanha duelos, clutches e plants">Auto-Diretor</button>
             <button type="button" class="${cam3DMode === "pov" ? "active" : ""}" data-cam3d="pov">1ª Pessoa (POV)</button>
             <button type="button" class="${cam3DMode === "free" ? "active" : ""}" data-cam3d="free">Câmera Livre</button>
-            <button type="button" class="${cam3DMode === "orbit" ? "active" : ""}" data-cam3d="orbit">Órbita 3ª Pessoa</button>
+            <button type="button" class="${cam3DMode === "orbit" ? "active" : ""}" data-cam3d="orbit">Órbita 3ªP</button>
           </div>
+          ${isFirstPerson
+            ? `<button type="button" class="dt-3d-chip ${showViewmodel3D ? "active" : ""}" data-3d-vm title="Mostrar ou ocultar arma em 1ª pessoa">Arma 1ªP</button>`
+            : `<button type="button" class="dt-3d-chip ${showSightlines3D ? "active" : ""}" data-3d-lines title="Mostrar linhas de visão dos jogadores">Mira 3D</button>`}
           <button type="button" class="dt-3d-chip ${xray3D ? "active" : ""}" data-3d-xray>X-Ray ${xray3D ? "ON" : "OFF"}</button>`;
         bar3DEl.querySelectorAll("[data-cam3d]").forEach((btn) => {
           btn.addEventListener("click", () => {
             cam3DMode = btn.dataset.cam3d;
             engine3D?.setCamMode(cam3DMode);
             render3DSubbar();
-            showHint(cam3DMode === "pov" ? "1ª Pessoa · clique em um jogador ou use 1–0" : cam3DMode === "free" ? "Câmera Livre · arraste e use WASD" : "Órbita 3ª Pessoa");
+            const hints = {
+              director: "Auto-Diretor GOTV · alterna automaticamente para duelos e clutches",
+              pov: "1ª Pessoa · clique em um jogador ou use 1–0",
+              free: "Câmera Livre · arraste e use WASD (duplo clique reseta)",
+              orbit: "Órbita 3ª Pessoa · arraste para girar em torno do jogador"
+            };
+            showHint(hints[cam3DMode] || "");
           });
+        });
+        bar3DEl.querySelector("[data-3d-vm]")?.addEventListener("click", () => {
+          showViewmodel3D = !showViewmodel3D;
+          engine3D?.setShowViewmodel(showViewmodel3D);
+          render3DSubbar();
+        });
+        bar3DEl.querySelector("[data-3d-lines]")?.addEventListener("click", () => {
+          showSightlines3D = !showSightlines3D;
+          engine3D?.setShowSightlines(showSightlines3D);
+          render3DSubbar();
         });
       } else {
         bar3DEl.innerHTML = `
@@ -791,6 +814,8 @@
         });
         engine3D.setXRay(xray3D);
         engine3D.setShowNames(showNames);
+        engine3D.setShowViewmodel(showViewmodel3D);
+        engine3D.setShowSightlines(showSightlines3D);
         engine3D.setMultiLayout(multiLayout);
         engine3D.setViewMode(viewMode === "multi" ? "multi" : "3d");
         engine3D.setCamMode(cam3DMode);
