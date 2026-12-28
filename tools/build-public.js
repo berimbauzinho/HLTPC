@@ -1,7 +1,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const output = path.resolve('dist');
-const isCloudflarePages = process.env.CF_PAGES === '1' || process.env.SKIP_MAPS_3D === '1';
+const MAX_PAGES_ASSET_BYTES = 24 * 1024 * 1024;
+const isCloudflarePages = process.env.CF_PAGES === '1';
+const skipAllMaps3d = process.env.SKIP_MAPS_3D === '1';
 
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
@@ -9,8 +11,16 @@ for (const name of ['index.html', 'styles.css', 'refinements.css', 'viewer.css',
   fs.cpSync(path.resolve(name), path.join(output, name), {
     recursive: true,
     filter: (src) => {
-      if (isCloudflarePages && path.relative(process.cwd(), src).replace(/\\/g, '/').startsWith('assets/maps-3d')) {
+      const rel = path.relative(process.cwd(), src).replace(/\\/g, '/');
+      if (skipAllMaps3d && rel.startsWith('assets/maps-3d')) {
         return false;
+      }
+      if (isCloudflarePages && rel.startsWith('assets/maps-3d/')) {
+        const stat = fs.statSync(src);
+        if (stat.isFile() && stat.size > MAX_PAGES_ASSET_BYTES) {
+          console.warn(`Ignorando ${rel} no dist/ do Pages (${(stat.size / (1024 * 1024)).toFixed(1)} MiB > 24 MiB; sirva via R2 MAPS_3D).`);
+          return false;
+        }
       }
       return true;
     }

@@ -122,7 +122,8 @@ async function handleApi(request, pathname, env) {
     if (env?.ASSETS) {
       const assetUrl = new URL(`/assets/${kind}/${file}`, request.url);
       const assetRes = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: request.method }));
-      if (assetRes.ok) {
+      const assetType = (assetRes.headers.get("content-type") || "").toLowerCase();
+      if (assetRes.ok && !assetType.includes("text/html")) {
         const headers = new Headers(assetRes.headers);
         headers.set("Content-Type", "model/gltf-binary");
         headers.set("Cache-Control", "public, max-age=31536000, immutable");
