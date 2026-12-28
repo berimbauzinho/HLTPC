@@ -1,3 +1,4 @@
+import process from "node:process";
 import contentV2 from "../netlify/functions/content-v2.mjs";
 import mediaV2 from "../netlify/functions/media-v2.mjs";
 import playerCsProfile from "../netlify/functions/player-cs-profile.mjs";
@@ -28,11 +29,24 @@ const ENV_KEYS = [
 ];
 
 function syncEnvToProcess(env) {
-  if (!env || typeof process === "undefined") return;
-  process.env ||= {};
+  if (!env) return;
+  if (typeof globalThis !== "undefined" && !globalThis.process) {
+    globalThis.process = process;
+  }
+  const targets = [];
+  if (process && typeof process === "object") {
+    process.env ||= {};
+    targets.push(process.env);
+  }
+  if (typeof globalThis !== "undefined" && globalThis.process && typeof globalThis.process === "object") {
+    globalThis.process.env ||= {};
+    if (!targets.includes(globalThis.process.env)) targets.push(globalThis.process.env);
+  }
   for (const key of ENV_KEYS) {
     if (typeof env[key] === "string" && env[key].length > 0) {
-      process.env[key] = env[key];
+      for (const target of targets) {
+        target[key] = env[key];
+      }
     }
   }
 }
@@ -132,6 +146,28 @@ async function handleApi(request, pathname, env) {
       }
     }
     return jsonResponse(404, { error: "Asset 3D ainda não disponível." });
+  }
+
+  // Safe non-secret health check
+  if (pathname === "/api/health") {
+    return jsonResponse(200, {
+      ok: true,
+      env: {
+        HLTPC_STORAGE: Boolean(env?.HLTPC_STORAGE),
+        SUPABASE_URL: Boolean(env?.SUPABASE_URL),
+        SUPABASE_SERVICE_ROLE_KEY: Boolean(env?.SUPABASE_SERVICE_ROLE_KEY),
+        HLTPC_OWNER_PASSWORD: Boolean(env?.HLTPC_OWNER_PASSWORD || env?.ADMIN_PASSWORD),
+        HLTPC_SESSION_SECRET: Boolean(env?.HLTPC_SESSION_SECRET || env?.SESSION_SECRET),
+        MAPS_3D: Boolean(env?.MAPS_3D),
+        ASSETS: Boolean(env?.ASSETS)
+      },
+      processEnv: {
+        HLTPC_STORAGE: Boolean(process?.env?.HLTPC_STORAGE),
+        SUPABASE_URL: Boolean(process?.env?.SUPABASE_URL),
+        SUPABASE_SERVICE_ROLE_KEY: Boolean(process?.env?.SUPABASE_SERVICE_ROLE_KEY),
+        HLTPC_OWNER_PASSWORD: Boolean(process?.env?.HLTPC_OWNER_PASSWORD || process?.env?.ADMIN_PASSWORD)
+      }
+    });
   }
 
   // Public APIs
