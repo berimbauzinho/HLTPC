@@ -119,12 +119,18 @@ function getStore(options) {
   switch (provider()) {
     case 'local': return localStore(name);
     case 'supabase': return supabaseStore(name);
-    default: return require('@netlify/blobs').getStore(typeof options === 'string' ? { name, consistency: 'strong' } : options);
+    default: {
+      const mod = '@netlify/' + 'blobs';
+      return require(mod).getStore(typeof options === 'string' ? { name, consistency: 'strong' } : options);
+    }
   }
 }
 
 function connectLambda(event) {
-  if (provider() === 'netlify') require('@netlify/blobs').connectLambda(event);
+  if (provider() === 'netlify') {
+    const mod = '@netlify/' + 'blobs';
+    require(mod).connectLambda(event);
+  }
 }
 
 module.exports = { getStore, connectLambda, provider, supabaseRequest };

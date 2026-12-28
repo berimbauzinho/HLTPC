@@ -108,7 +108,7 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     }
   });
 
-  const tickRows = parser.parseTicks(filePath, ["X", "Y", "yaw", "health", "is_alive", "team_num", "team_name", "active_weapon_name", "balance"], wantedTicks);
+  const tickRows = parser.parseTicks(filePath, ["X", "Y", "Z", "yaw", "pitch", "health", "is_alive", "team_num", "team_name", "active_weapon_name", "balance"], wantedTicks);
 
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   const frameMap = rounds.map(() => new Map());
@@ -122,6 +122,7 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     if (!side) continue;
     const x = Math.round(num(row.X));
     const y = Math.round(num(row.Y));
+    const z = Math.round(num(row.Z));
     if (x !== 0 || y !== 0) {
       if (x < minX) minX = x; if (x > maxX) maxX = x;
       if (y < minY) minY = y; if (y > maxY) maxY = y;
@@ -133,7 +134,9 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
       side,
       x,
       y,
+      z,
       yaw: Math.round(num(row.yaw)),
+      pitch: Math.round(num(row.pitch)),
       hp: Math.max(0, Math.round(num(row.health))),
       alive: row.is_alive !== undefined ? bool(row.is_alive) : num(row.health) > 0,
       weapon: cleanWeapon(row.active_weapon_name),

@@ -125,8 +125,10 @@
   });
   if (Array.isArray(shared.matches)) data.matches = shared.matches.filter((item) => ["published", "scheduled", "live", "finished"].includes(item.status)).map((match) => ({ ...match, teamA: canonicalTeamName(match.teamA, match.teamAId), teamB: canonicalTeamName(match.teamB, match.teamBId), winner: canonicalTeamName(match.winner, match.winnerId) }));
   if (Array.isArray(shared.news)) data.news = shared.news.filter((item) => item.status === "published").map((item) => ({ id: item.id, title: item.name, summary: item.subtitle, body: item.body || item.subtitle, author: item.author || "HLTPC", date: /^\d{4}-\d{2}-\d{2}$/.test(item.date || "") ? item.date : new Date().toISOString().slice(0, 10), tournamentId: item.tournamentId || null, image: item.image || "" }));
-  const isOfficialEvent = (event) => ["major", "official"].includes(event.category);
+  const isOfficialEvent = (event) => ["major", "official"].includes(event?.category);
+  const isResenhaEvent = (event) => event?.category === "resenha";
   const officialEvents = data.tournaments.filter(isOfficialEvent);
+  const resenhaEvents = data.tournaments.filter(isResenhaEvent);
   const playerHistory = new Map(data.players.map((player) => [player, []]));
   const teams = new Map();
 
@@ -166,6 +168,7 @@
   const categoryLabel = (category) => ({ major: "Major", official: "Campeonato oficial", resenha: "Campeonato de resenha" }[category] || "Campeonato");
   const awardDetails = {
     mvp: { label: "MVP", icon: "★", className: "mvp" },
+    mvp_resenha: { label: "MVP Resenha", icon: "✦", className: "mvp-resenha" },
     crowd: { label: "Craque da galera", icon: "♥", className: "crowd" },
     bagre: { label: "Troféu Bagre", icon: "♟", className: "bagre" }
   };
@@ -313,6 +316,31 @@
     return officialEvents.filter((event) => event.champion && event.entries.some((entry) => entry.team === event.champion && entry.players.includes(player))).length;
   }
 
+  function resenhaTitleCount(player) {
+    return resenhaEvents.filter((event) => event.champion && event.entries.some((entry) => entry.team === event.champion && entry.players.includes(player))).length;
+  }
+
+  function playerAwardsList(player) {
+    const meta = playerMeta.get(player) || {};
+    return (Array.isArray(meta.awards) ? meta.awards : [])
+      .map((award) => {
+        const event = data.tournaments.find((candidate) => candidate.id === award.tournamentId);
+        if (!event) return null;
+        const normalizedType = award.type === "mvp" && isResenhaEvent(event) ? "mvp_resenha" : award.type;
+        return { award: { ...award, type: normalizedType }, event, details: awardDetails[normalizedType] || awardDetails.mvp };
+      })
+      .filter(Boolean)
+      .sort((a, b) => compareEventsNewest(a.event, b.event));
+  }
+
+  function officialMvpCount(player) {
+    return playerAwardsList(player).filter(({ award }) => award.type === "mvp").length;
+  }
+
+  function resenhaMvpCount(player) {
+    return playerAwardsList(player).filter(({ award }) => award.type === "mvp_resenha").length;
+  }
+
   function renderHero() {
     const items = [...data.news].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
     const target = document.querySelector("#hero");
@@ -392,15 +420,85 @@
     document.querySelector("#news").innerHTML = newsMarkup(sorted);
   }
 
-  function renderRanking() {
-    const ranking = data.players
-      .map((player) => ({ player, official: officialTitleCount(player), majors: titleCount(player, "major") }))
-      .sort((a, b) => b.official - a.official || b.majors - a.majors || a.player.localeCompare(b.player, "pt-BR"))
-      .slice(0, 8);
-    document.querySelector("#titleRanking").innerHTML = ranking.map((row, index) => {
+  let activeHomeRankingMode = "official";
+
+  function renderRanking(mode = activeHomeRankingMode) {
+    activeHomeRankingMode = mode;
+    const tabsHost = document.querySelector("#homeRankingTabs");
+    const target = document.querySelector("#titleRanking");
+    if (!target) return;
+    const modes = [
+      ["official", "Oficiais"],
+      ["majors", "Majors"],
+      ["resenha", "Resenha"],
+      ["mvps", "MVPs"],
+      ["stats", "Rating"]
+    ];
+    if (tabsHost) {
+      tabsHost.innerHTML = modes.map(([key, label]) => `<button type="button" role="tab" aria-selected="${mode === key}" class="home-rank-pill ${mode === key ? "active" : ""}" data-home-rank="${key}">${label}</button>`).join("");
+      tabsHost.querySelectorAll("[data-home-rank]").forEach((btn) => btn.addEventListener("click", () => renderRanking(btn.dataset.homeRank)));
+    }
+
+    let rows = [];
+    if (mode === "official") {
+      rows = data.players
+        .map((player) => {
+          const official = officialTitleCount(player);
+          const majors = titleCount(player, "major");
+          return { player, primary: official, secondary: majors, sub: `${majors} Major${majors === 1 ? "" : "s"}`, value: `${official} título${official === 1 ? "" : "s"}`, tone: majors ? "gold" : "" };
+        })
+        .sort((a, b) => b.primary - a.primary || b.secondary - a.secondary || a.player.localeCompare(b.player, "pt-BR"))
+        .slice(0, 8);
+    } else if (mode === "majors") {
+      rows = data.players
+        .map((player) => {
+          const majors = titleCount(player, "major");
+          const official = officialTitleCount(player);
+          return { player, primary: majors, secondary: official, sub: `${official} oficial${official === 1 ? "" : "is"}`, value: `${majors} Major${majors === 1 ? "" : "s"}`, tone: "gold" };
+        })
+        .filter((r) => r.primary > 0)
+        .sort((a, b) => b.primary - a.primary || b.secondary - a.secondary || a.player.localeCompare(b.player, "pt-BR"))
+        .slice(0, 8);
+    } else if (mode === "resenha") {
+      rows = data.players
+        .map((player) => {
+          const res = resenhaTitleCount(player);
+          const mvpRes = resenhaMvpCount(player);
+          return { player, primary: res, secondary: mvpRes, sub: mvpRes ? `${mvpRes}× MVP Resenha` : "Pré-temporada", value: `${res} resenha`, tone: "resenha" };
+        })
+        .filter((r) => r.primary > 0 || r.secondary > 0)
+        .sort((a, b) => b.primary - a.primary || b.secondary - a.secondary || a.player.localeCompare(b.player, "pt-BR"))
+        .slice(0, 8);
+    } else if (mode === "mvps") {
+      rows = data.players
+        .map((player) => {
+          const offMvp = officialMvpCount(player);
+          const resMvp = resenhaMvpCount(player);
+          return { player, primary: offMvp, secondary: resMvp, sub: resMvp ? `+ ${resMvp} MVP Resenha` : "MVP Oficial HLTPC", value: `${offMvp} MVP${offMvp === 1 ? "" : "s"}`, tone: "gold" };
+        })
+        .filter((r) => r.primary > 0 || r.secondary > 0)
+        .sort((a, b) => b.primary - a.primary || b.secondary - a.secondary || a.player.localeCompare(b.player, "pt-BR"))
+        .slice(0, 8);
+    } else {
+      rows = data.players
+        .map((player) => {
+          const s = playerCareerStatistics(player, "all").summary;
+          return { player, primary: s.rating || 0, secondary: s.rounds || 0, sub: `${s.matches} jogo${s.matches === 1 ? "" : "s"} · ${s.adr.toFixed(0)} ADR`, value: s.rating ? s.rating.toFixed(2) : "—", tone: ratingTone(s.rating) };
+        })
+        .filter((r) => r.primary > 0)
+        .sort((a, b) => b.primary - a.primary || b.secondary - a.secondary)
+        .slice(0, 8);
+    }
+
+    if (!rows.length) {
+      target.innerHTML = `<div class="empty compact"><b>Sem registros neste ranking ainda</b></div>`;
+      return;
+    }
+
+    target.innerHTML = rows.map((row, index) => {
       const meta = playerMeta.get(row.player) || {};
-      return `<a class="rank-row" href="#jogador/${encodeURIComponent(row.player)}"><span>${String(index + 1).padStart(2, "0")}</span><i class="rank-avatar">${meta.photo ? `<img src="${escapeHtml(meta.photo)}" alt="${escapeHtml(row.player)}" />` : `<b>${escapeHtml(row.player.slice(0, 2).toUpperCase())}</b>`}</i><b>${escapeHtml(row.player)}<small>${row.majors} Major${row.majors === 1 ? "" : "s"}</small></b><em>${row.official} título${row.official === 1 ? "" : "s"}</em></a>`;
-    }).join("");
+      return `<a class="rank-row ${row.tone ? `tone-${row.tone}` : ""}" href="#jogador/${encodeURIComponent(row.player)}"><span>${String(index + 1).padStart(2, "0")}</span><i class="rank-avatar">${meta.photo ? `<img src="${escapeHtml(meta.photo)}" alt="${escapeHtml(row.player)}" />` : `<b>${escapeHtml(row.player.slice(0, 2).toUpperCase())}</b>`}</i><b>${escapeHtml(row.player)}<small>${escapeHtml(row.sub)}</small></b><em>${escapeHtml(row.value)}</em></a>`;
+    }).join("") + `<a class="home-rank-more" href="#rankings/${encodeURIComponent(mode)}">Abrir ranking completo →</a>`;
   }
 
   function renderHomeUpcoming() {
@@ -571,8 +669,10 @@
     }).join("");
   }
 
-  function playerCareerStatistics(player) {
-    const events = data.tournaments.map((event) => {
+  function playerCareerStatistics(player, scope = "all") {
+    const scopedTournaments = scope === "official" ? officialEvents : data.tournaments;
+    const scopedIds = new Set(scopedTournaments.map((ev) => ev.id));
+    const events = scopedTournaments.map((event) => {
       const matches = data.matches.filter((match) => match.tournamentId === event.id && statisticalSlices(match).length);
       const rows = tournamentPlayerStatistics(matches).filter((row) => row.name === player);
       if (!rows.length) return null;
@@ -600,7 +700,7 @@
       };
     }).filter(Boolean).sort((a, b) => eventChronoValue(a.event) - eventChronoValue(b.event));
     const matches = data.matches
-      .filter((match) => statisticalSlices(match).some((slice) => slice.statistics.some((record) => canonicalPublicPlayer(record.name || record.demoName, record.steamid || record.steam64Id) === player)))
+      .filter((match) => scopedIds.has(match.tournamentId) && statisticalSlices(match).some((slice) => slice.statistics.some((record) => canonicalPublicPlayer(record.name || record.demoName, record.steamid || record.steam64Id) === player)))
       .sort((a, b) => matchTimestamp(b) - matchTimestamp(a));
     const totals = tournamentPlayerStatistics(matches).filter((row) => row.name === player);
     const summary = events.reduce((total, row) => {
@@ -784,6 +884,9 @@
     if (details?.className === "mvp") {
       return `<img class="hltv-mvp-medal" src="./assets/brands/hltpc-mvp-medal.png" alt="Medalha MVP HLTPC" />`;
     }
+    if (details?.className === "mvp-resenha") {
+      return `<span class="hltv-mvp-resenha-emblem" aria-label="Medalha MVP Resenha"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="url(#resMvpBg)" stroke="#38bdf8" stroke-width="2"/><polygon points="20,9 23.2,15.6 30.5,16.6 25.2,21.7 26.5,29 20,25.5 13.5,29 14.8,21.7 9.5,16.6 16.8,15.6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1"/><defs><linearGradient id="resMvpBg" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="#0f2942"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient></defs></svg></span>`;
+    }
     return `<i>${details?.icon || "★"}</i>`;
   }
 
@@ -962,13 +1065,14 @@
     const wins = data.tournaments
       .filter((event) => event.champion && event.entries.some((entry) => entry.team === event.champion && entry.players.includes(player)))
       .sort(compareEventsNewest);
-    const awards = (Array.isArray(meta.awards) ? meta.awards : [])
-      .map((award) => ({ award, event: data.tournaments.find((candidate) => candidate.id === award.tournamentId), details: awardDetails[award.type] || awardDetails.mvp }))
-      .filter((item) => item.event);
+    const officialWins = wins.filter(isOfficialEvent);
+    const resenhaWins = wins.filter(isResenhaEvent);
+    const awards = playerAwardsList(player);
     const career = playerCareerStatistics(player);
     const s = career.summary;
     const officialTitles = officialTitleCount(player);
     const majorTitles = titleCount(player, "major");
+    const resenhaTitles = resenhaTitleCount(player);
 
     // Compatibilidade com URLs antigas (#jogador/Nome/overview ou /statistics)
     const normalizedTab = tab === "overview" || tab === "statistics" ? "info" : tab;
@@ -1001,9 +1105,10 @@
       .filter((item) => newsMentionsPlayer(item, player))
       .sort((a, b) => b.date.localeCompare(a.date));
 
-    // Faixa de troféus & medalhas no Hero (estilo HLTV: 1 medalha MVP agrupada com contador + 1 chip por troféu)
-    const mvpAwards = awards.filter(({ details }) => details.className === "mvp");
-    const otherAwards = awards.filter(({ details }) => details.className !== "mvp");
+    // Faixa de troféus & medalhas no Hero (estilo HLTV: 1 medalha MVP oficial agrupada + troféus oficiais + selos Resenha separados)
+    const mvpAwards = awards.filter(({ award }) => award.type === "mvp");
+    const mvpResenhaAwards = awards.filter(({ award }) => award.type === "mvp_resenha");
+    const otherAwards = awards.filter(({ award }) => !["mvp", "mvp_resenha"].includes(award.type));
     const mvpEventIds = new Set(mvpAwards.map(({ event }) => event.id));
 
     const mvpChipHtml = mvpAwards.length ? `
@@ -1011,14 +1116,24 @@
         <img class="hltv-mvp-medal" src="./assets/brands/hltpc-mvp-medal.png" alt="Medalha MVP HLTPC" />
         <span class="hltv-mvp-count">${mvpAwards.length}</span>
         <div class="hltv-trophy-tooltip" role="tooltip">
-          <b>MVP HLTPC em:</b>
+          <b>MVP Oficial HLTPC em:</b>
           ${mvpAwards.map(({ event }) => `<span>${escapeHtml(event.name)} ${event.year}</span>`).join("")}
+        </div>
+      </a>` : "";
+
+    const mvpResenhaChipHtml = mvpResenhaAwards.length ? `
+      <a class="hltv-trophy-chip award-mvp-resenha-group" href="${base}/trophies" aria-label="${mvpResenhaAwards.length}x MVP Resenha">
+        ${awardMedalMarkup(awardDetails.mvp_resenha)}
+        <span class="hltv-mvp-count is-resenha">${mvpResenhaAwards.length}</span>
+        <div class="hltv-trophy-tooltip" role="tooltip">
+          <b>MVP Resenha em:</b>
+          ${mvpResenhaAwards.map(({ event }) => `<span>${escapeHtml(event.name)} ${event.year}</span>`).join("")}
         </div>
       </a>` : "";
 
     const trophyIcons = [
       mvpChipHtml,
-      ...wins.map((ev) => {
+      ...officialWins.map((ev) => {
         const logo = tournamentMeta.get(ev.id)?.logo;
         const hadMvp = mvpEventIds.has(ev.id);
         return `<a class="hltv-trophy-chip ${ev.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(ev.id)}/overview" aria-label="Campeão · ${escapeHtml(ev.name)} ${ev.year}">
@@ -1026,7 +1141,19 @@
           ${ev.category === "major" ? `<span class="hltv-trophy-star" title="Major">★</span>` : ""}
           ${hadMvp ? `<img class="hltv-trophy-mini-mvp" src="./assets/brands/hltpc-mvp-medal.png" alt="" />` : ""}
           <div class="hltv-trophy-tooltip" role="tooltip">
-            <b>${ev.category === "major" ? "Campeão Major" : "Campeão"}</b>
+            <b>${ev.category === "major" ? "Campeão Major" : "Campeão Oficial"}</b>
+            <span>${escapeHtml(ev.name)} ${ev.year}</span>
+          </div>
+        </a>`;
+      }),
+      mvpResenhaChipHtml,
+      ...resenhaWins.map((ev) => {
+        const logo = tournamentMeta.get(ev.id)?.logo;
+        return `<a class="hltv-trophy-chip resenha" href="#campeonato/${encodeURIComponent(ev.id)}/overview" aria-label="Campeão Resenha · ${escapeHtml(ev.name)} ${ev.year}">
+          ${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>✦</i>`}
+          <span class="hltv-trophy-resenha-tag" title="Campeonato Resenha">R</span>
+          <div class="hltv-trophy-tooltip" role="tooltip">
+            <b>Campeão Resenha (Pré-temporada)</b>
             <span>${escapeHtml(ev.name)} ${ev.year}</span>
           </div>
         </a>`;
@@ -1148,11 +1275,17 @@
       }).join("")}</div>` : `<div class="empty compact"><b>Nenhum campeonato registrado</b></div>`}</section>`;
     } else if (validTab === "trophies") {
       tabBody = `<section class="hltv-tab-section">
-        <div class="section-heading"><div><span>GALERIA DE CAMPEONATOS</span><h2>Troféus conquistados (${wins.length})</h2></div></div>
-        ${wins.length ? `<div class="hltv-trophy-gallery">${wins.map((ev) => {
+        <div class="section-heading"><div><span>GALERIA OFICIAL</span><h2>Troféus Oficiais (${officialWins.length})</h2></div></div>
+        ${officialWins.length ? `<div class="hltv-trophy-gallery">${officialWins.map((ev) => {
           const logo = tournamentMeta.get(ev.id)?.logo;
-          return `<a class="hltv-trophy-card ${ev.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(ev.id)}/overview"><div class="hltv-trophy-art">${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>${ev.category === "major" ? "♛" : "★"}</i>`}</div><div><span class="lt-badge">${ev.category === "major" ? "MAJOR" : "CAMPEÃO"}</span><b>${escapeHtml(ev.name)}</b><small>${ev.year} · ${escapeHtml(ev.champion)}</small></div></a>`;
-        }).join("")}</div>` : `<div class="empty compact"><b>Nenhum troféu coletivo conquistado ainda</b></div>`}
+          return `<a class="hltv-trophy-card ${ev.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(ev.id)}/overview"><div class="hltv-trophy-art">${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>${ev.category === "major" ? "♛" : "★"}</i>`}</div><div><span class="lt-badge">${ev.category === "major" ? "MAJOR" : "OFICIAL"}</span><b>${escapeHtml(ev.name)}</b><small>${ev.year} · ${escapeHtml(ev.champion)}</small></div></a>`;
+        }).join("")}</div>` : `<div class="empty compact"><b>Nenhum troféu oficial conquistado ainda</b></div>`}
+        ${resenhaWins.length ? `
+          <div class="section-heading spaced"><div><span>PRÉ-TEMPORADA · NÃO CONTA COMO TÍTULO OFICIAL</span><h2>Torneios Resenha (${resenhaWins.length})</h2></div></div>
+          <div class="hltv-trophy-gallery">${resenhaWins.map((ev) => {
+            const logo = tournamentMeta.get(ev.id)?.logo;
+            return `<a class="hltv-trophy-card resenha" href="#campeonato/${encodeURIComponent(ev.id)}/overview"><div class="hltv-trophy-art">${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>✦</i>`}</div><div><span class="lt-badge is-resenha">RESENHA</span><b>${escapeHtml(ev.name)}</b><small>${ev.year} · ${escapeHtml(ev.champion)}</small></div></a>`;
+          }).join("")}</div>` : ""}
         <div class="section-heading spaced"><div><span>RECONHECIMENTOS INDIVIDUAIS</span><h2>Prêmios & Medalhas (${awards.length})</h2></div></div>
         ${awards.length ? `<div class="hltv-awards-gallery">
           ${mvpAwards.length ? `<article class="hltv-award-card mvp hltv-mvp-summary-card">
@@ -1164,6 +1297,18 @@
               <b>${mvpAwards.length}× Medalha MVP HLTPC</b>
               <div class="hltv-mvp-event-list">
                 ${mvpAwards.map(({ event }) => `<a href="#campeonato/${encodeURIComponent(event.id)}/overview">${escapeHtml(event.name)} · ${event.year}${event.category === "major" ? " ★" : ""}</a>`).join("")}
+              </div>
+            </div>
+          </article>` : ""}
+          ${mvpResenhaAwards.length ? `<article class="hltv-award-card mvp-resenha hltv-mvp-summary-card">
+            <span class="hltv-award-emblem mvp-coin is-resenha">
+              ${awardMedalMarkup(awardDetails.mvp_resenha)}
+              <em class="hltv-mvp-count is-resenha">${mvpResenhaAwards.length}</em>
+            </span>
+            <div class="hltv-mvp-summary-copy">
+              <b>${mvpResenhaAwards.length}× Medalha MVP Resenha</b>
+              <div class="hltv-mvp-event-list">
+                ${mvpResenhaAwards.map(({ event }) => `<a href="#campeonato/${encodeURIComponent(event.id)}/overview">${escapeHtml(event.name)} · ${event.year}</a>`).join("")}
               </div>
             </div>
           </article>` : ""}
@@ -2045,8 +2190,244 @@
       body = `<section class="event-tab-body"><div class="event-retrospective"><article><small>ANDAMENTO</small><b>${completed.length}/${eventMatches.length}</b><p>partidas concluídas</p></article><article><small>PARTICIPANTES</small><b>${event.entries.length}</b><p>times confirmados</p></article><article class="format-note"><small>FORMATO</small><p>${eventMatches.filter((match) => match.round === "group").length ? "Fase de grupos e mata-mata." : "Decisão em confronto direto."}</p></article></div><div class="section-heading spaced"><div><span>RETROSPECTO</span><h2>${event.champion ? "A decisão do campeonato" : "Última e próxima partida"}</h2></div><a href="${base}/matches">Ver todas as partidas →</a></div><div class="event-overview-matches">${tournamentMatchSummary(latest, "ÚLTIMA PARTIDA", "Nenhum resultado registrado")}${event.champion ? "" : tournamentMatchSummary(next, "PRÓXIMA PARTIDA", "Aguardando definição")}</div><div class="section-heading spaced"><div><span>NOTÍCIAS</span><h2>Notícias relacionadas</h2></div></div>${relatedNews.length ? `<div class="news-list event-news">${newsMarkup(relatedNews.slice(0, 4))}</div>` : `<div class="empty compact"><b>Nenhuma notícia relacionada</b>As notícias vinculadas a este campeonato aparecerão aqui.</div>`}<div class="section-heading spaced"><div><span>PARTICIPANTES</span><h2>Times e escalações</h2></div></div><div class="participant-grid">${event.entries.map((entry) => `<article><a class="participant-team" href="#time/${encodeURIComponent(entry.team)}"><span>${teamBadge(entry.team)}</span><b>${escapeHtml(entry.team)}</b></a><ul>${entry.players.map((player) => `<li><a href="#jogador/${encodeURIComponent(player)}">${escapeHtml(player)}</a></li>`).join("")}</ul></article>`).join("")}</div></section>`;
     }
     const eventFallback = entityInitials(event.name);
-    document.querySelector("#tournamentPage").innerHTML = `<a class="profile-back" href="#campeonatos">← Voltar aos campeonatos</a><header class="event-hero"><div class="event-brand-art">${mediaImage(savedEvent.logo, `Logo de ${event.name}`, eventFallback, "event-logo")}</div><div class="event-hero-copy"><span class="event-state">${event.status === "upcoming" ? "EM BREVE" : event.status === "ongoing" ? "EM ANDAMENTO" : "FINALIZADO"}</span><h1>${escapeHtml(event.name)} <b>${event.year}</b></h1><p>${categoryLabel(event.category)} · ${event.entries.length} times</p></div>${event.champion ? `<a class="event-champion" href="#time/${encodeURIComponent(event.champion)}"><svg class="event-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 3h10v7a5 5 0 0 1-10 0V3ZM7 5H4v3a4 4 0 0 0 4 4m9-7h3v3a4 4 0 0 1-4 4"/></svg><span class="event-champion-logo">${teamBadge(event.champion)}</span><span class="event-champion-copy"><small>CAMPEÃO ${event.year}</small><strong>${escapeHtml(event.champion)}</strong></span></a>` : ""}</header>${tabs}${body}`;
+    const eventMvpEntry = data.players
+      .map((p) => ({ player: p, hit: playerAwardsList(p).find((a) => a.event.id === event.id && ["mvp", "mvp_resenha"].includes(a.award.type)) }))
+      .find((x) => x.hit);
+    const resenhaBanner = isResenhaEvent(event)
+      ? `<div class="event-resenha-banner"><strong>TORNEIO RESENHA · PRÉ-TEMPORADA</strong><span>As estatísticas individuais contam no perfil dos jogadores; título e MVP ficam no ranking separado de Resenha.</span></div>`
+      : "";
+    const eventMvpPill = eventMvpEntry
+      ? `<a class="event-mvp-pill ${eventMvpEntry.hit.details.className}" href="#jogador/${encodeURIComponent(eventMvpEntry.player)}/trophies"><span class="event-mvp-medal">${awardMedalMarkup(eventMvpEntry.hit.details, event)}</span><span><small>${escapeHtml(eventMvpEntry.hit.details.label.toUpperCase())}</small><strong>${escapeHtml(eventMvpEntry.player)}</strong></span></a>`
+      : "";
+    document.querySelector("#tournamentPage").innerHTML = `<a class="profile-back" href="#campeonatos">← Voltar aos campeonatos</a><header class="event-hero ${isResenhaEvent(event) ? "is-resenha" : ""}"><div class="event-brand-art">${mediaImage(savedEvent.logo, `Logo de ${event.name}`, eventFallback, "event-logo")}</div><div class="event-hero-copy"><span class="event-state">${event.status === "upcoming" ? "EM BREVE" : event.status === "ongoing" ? "EM ANDAMENTO" : "FINALIZADO"}</span><h1>${escapeHtml(event.name)} <b>${event.year}</b></h1><p>${categoryLabel(event.category)} · ${event.entries.length} times</p></div><div class="event-hero-badges">${event.champion ? `<a class="event-champion ${isResenhaEvent(event) ? "is-resenha" : ""}" href="#time/${encodeURIComponent(event.champion)}"><svg class="event-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 3h10v7a5 5 0 0 1-10 0V3ZM7 5H4v3a4 4 0 0 0 4 4m9-7h3v3a4 4 0 0 1-4 4"/></svg><span class="event-champion-logo">${teamBadge(event.champion)}</span><span class="event-champion-copy"><small>${isResenhaEvent(event) ? `CAMPEÃO RESENHA ${event.year}` : `CAMPEÃO ${event.year}`}</small><strong>${escapeHtml(event.champion)}</strong></span></a>` : ""}${eventMvpPill}</div></header>${resenhaBanner}${tabs}${body}`;
     if (validTab === "statistics") bindTournamentStatistics(event, eventMatches);
+  }
+
+  let rankingsStatsScope = "all";
+  let rankingsStatsSort = { key: "rating", dir: "desc" };
+
+  function renderRankingsPage(tab = "official") {
+    const validTab = ["official", "majors", "resenha", "mvps", "stats"].includes(tab) ? tab : "official";
+    const host = document.querySelector("#rankingsPage");
+    if (!host) return;
+
+    const finishedOfficialCount = officialEvents.filter((e) => e.champion).length;
+    const finishedMajorsCount = data.tournaments.filter((e) => e.category === "major" && e.champion).length;
+    const finishedResenhaCount = resenhaEvents.filter((e) => e.champion).length;
+    const totalOfficialMvps = data.players.reduce((sum, p) => sum + officialMvpCount(p), 0);
+    const totalResenhaMvps = data.players.reduce((sum, p) => sum + resenhaMvpCount(p), 0);
+
+    const navTabs = [
+      ["official", "Títulos Oficiais", "trophy"],
+      ["majors", "Majors", "multikills"],
+      ["resenha", "Resenha", "stickers"],
+      ["mvps", "MVPs", "openings"],
+      ["stats", "Rating & Stats", "activity"]
+    ];
+
+    const playerAvatar = (player) => {
+      const meta = playerMeta.get(player) || {};
+      return meta.photo ? `<img src="${escapeHtml(meta.photo)}" alt="${escapeHtml(player)}" loading="lazy" />` : `<b>${escapeHtml(player.slice(0, 2).toUpperCase())}</b>`;
+    };
+    const latestTeamName = (player) => {
+      const hist = [...(playerHistory.get(player) || [])].sort(byNewest);
+      return hist[0]?.team || "Sem equipe";
+    };
+    const eventLogoChips = (events, cls = "") => events.map((ev) => {
+      const logo = tournamentMeta.get(ev.id)?.logo;
+      return `<a class="rk-event-chip ${ev.category === "major" ? "major" : cls}" href="#campeonato/${encodeURIComponent(ev.id)}/overview" title="${escapeHtml(ev.name)} ${ev.year}">${logo ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(ev.name)}" />` : `<i>${escapeHtml(entityInitials(ev.name))}</i>`}</a>`;
+    }).join("");
+
+    let body = "";
+
+    if (validTab === "official") {
+      const rows = data.players.map((player) => {
+        const wins = officialEvents.filter((e) => e.champion && e.entries.some((en) => en.team === e.champion && en.players.includes(player))).sort(compareEventsNewest);
+        const majors = wins.filter((e) => e.category === "major");
+        const offMvp = officialMvpCount(player);
+        const part = officialEvents.filter((e) => e.entries.some((en) => en.players.includes(player))).length;
+        return { player, wins, majors, offMvp, part };
+      }).sort((a, b) => b.wins.length - a.wins.length || b.majors.length - a.majors.length || b.offMvp - a.offMvp || b.part - a.part || a.player.localeCompare(b.player, "pt-BR"));
+
+      body = `
+        <div class="rk-banner"><strong>Critério oficial:</strong><span>Contabiliza exclusivamente <b>Majors</b> e <b>Campeonatos Oficiais</b>. Torneios Resenha (pré-temporada) ficam na aba <b>Resenha</b>.</span></div>
+        <div class="rk-table-wrap"><div class="rk-table rk-cols-titles">
+          <header><span>#</span><span>Jogador</span><span>Último time</span><span>Troféus</span><span>Majors</span><span>Oficiais</span></header>
+          ${rows.map((r, i) => `
+            <div class="rk-row ${i < 3 && r.wins.length ? `top-${i + 1}` : ""}">
+              <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
+              <a class="rk-player" href="#jogador/${encodeURIComponent(r.player)}"><i class="rk-avatar">${playerAvatar(r.player)}</i><div><b>${escapeHtml(r.player)}</b><small>${r.part} ed. oficiais${r.offMvp ? ` · ${r.offMvp}× MVP` : ""}</small></div></a>
+              <span class="rk-team">${escapeHtml(latestTeamName(r.player))}</span>
+              <div class="rk-chips">${r.wins.length ? eventLogoChips(r.wins) : `<small class="muted">—</small>`}</div>
+              <strong class="rk-num ${r.majors.length ? "is-gold" : "muted"}">${r.majors.length}</strong>
+              <strong class="rk-num is-primary">${r.wins.length}</strong>
+            </div>`).join("")}
+        </div></div>`;
+    } else if (validTab === "majors") {
+      const rows = data.players.map((player) => {
+        const majors = data.tournaments.filter((e) => e.category === "major" && e.champion && e.entries.some((en) => en.team === e.champion && en.players.includes(player))).sort(compareEventsNewest);
+        const majorMvps = playerAwardsList(player).filter((a) => a.award.type === "mvp" && a.event.category === "major").length;
+        const part = data.tournaments.filter((e) => e.category === "major" && e.entries.some((en) => en.players.includes(player))).length;
+        return { player, majors, majorMvps, part };
+      }).filter((r) => r.majors.length > 0 || r.part > 0)
+        .sort((a, b) => b.majors.length - a.majors.length || b.majorMvps - a.majorMvps || b.part - a.part || a.player.localeCompare(b.player, "pt-BR"));
+
+      body = `
+        <div class="rk-banner is-gold"><strong>Galeria de Majors:</strong><span>Os títulos máximos da história do TAMPICOUNTERS.</span></div>
+        <div class="rk-table-wrap"><div class="rk-table rk-cols-titles">
+          <header><span>#</span><span>Jogador</span><span>Último time</span><span>Majors conquistados</span><span>MVPs Major</span><span>Majors</span></header>
+          ${rows.map((r, i) => `
+            <div class="rk-row ${i < 3 && r.majors.length ? `top-${i + 1}` : ""}">
+              <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
+              <a class="rk-player" href="#jogador/${encodeURIComponent(r.player)}"><i class="rk-avatar">${playerAvatar(r.player)}</i><div><b>${escapeHtml(r.player)}</b><small>${r.part} Major${r.part === 1 ? "" : "s"} disputado${r.part === 1 ? "" : "s"}</small></div></a>
+              <span class="rk-team">${escapeHtml(latestTeamName(r.player))}</span>
+              <div class="rk-chips">${r.majors.length ? eventLogoChips(r.majors) : `<small class="muted">—</small>`}</div>
+              <strong class="rk-num ${r.majorMvps ? "is-gold" : "muted"}">${r.majorMvps}</strong>
+              <strong class="rk-num is-gold">${r.majors.length}</strong>
+            </div>`).join("")}
+        </div></div>`;
+    } else if (validTab === "resenha") {
+      const rows = data.players.map((player) => {
+        const wins = resenhaEvents.filter((e) => e.champion && e.entries.some((en) => en.team === e.champion && en.players.includes(player))).sort(compareEventsNewest);
+        const mvpRes = resenhaMvpCount(player);
+        const part = resenhaEvents.filter((e) => e.entries.some((en) => en.players.includes(player))).length;
+        return { player, wins, mvpRes, part };
+      }).filter((r) => r.wins.length > 0 || r.mvpRes > 0 || r.part > 0)
+        .sort((a, b) => b.wins.length - a.wins.length || b.mvpRes - a.mvpRes || b.part - a.part || a.player.localeCompare(b.player, "pt-BR"));
+
+      body = `
+        <div class="rk-banner is-resenha"><strong>Ranking Resenha (Pré-Temporada):</strong><span>Títulos e MVPs de campeonatos resenha, separados dos títulos oficiais. As estatísticas individuais seguem contando normalmente.</span></div>
+        ${rows.length ? `<div class="rk-table-wrap"><div class="rk-table rk-cols-titles">
+          <header><span>#</span><span>Jogador</span><span>Último time</span><span>Taças Resenha</span><span>MVP Resenha</span><span>Títulos</span></header>
+          ${rows.map((r, i) => `
+            <div class="rk-row ${i < 3 && r.wins.length ? "top-resenha" : ""}">
+              <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
+              <a class="rk-player" href="#jogador/${encodeURIComponent(r.player)}"><i class="rk-avatar">${playerAvatar(r.player)}</i><div><b>${escapeHtml(r.player)}</b><small>${r.part} ed. resenha</small></div></a>
+              <span class="rk-team">${escapeHtml(latestTeamName(r.player))}</span>
+              <div class="rk-chips">${r.wins.length ? eventLogoChips(r.wins, "resenha") : `<small class="muted">—</small>`}</div>
+              <strong class="rk-num ${r.mvpRes ? "is-resenha" : "muted"}">${r.mvpRes}</strong>
+              <strong class="rk-num is-resenha">${r.wins.length}</strong>
+            </div>`).join("")}
+        </div></div>` : `<div class="empty compact"><b>Nenhum campeonato Resenha finalizado ainda</b></div>`}`;
+    } else if (validTab === "mvps") {
+      const offRows = data.players.map((player) => {
+        const list = playerAwardsList(player).filter((a) => a.award.type === "mvp");
+        return { player, list };
+      }).filter((r) => r.list.length > 0).sort((a, b) => b.list.length - a.list.length || a.player.localeCompare(b.player, "pt-BR"));
+
+      const resRows = data.players.map((player) => {
+        const list = playerAwardsList(player).filter((a) => a.award.type === "mvp_resenha");
+        return { player, list };
+      }).filter((r) => r.list.length > 0).sort((a, b) => b.list.length - a.list.length || a.player.localeCompare(b.player, "pt-BR"));
+
+      body = `
+        <div class="rk-mvp-split">
+          <section class="rk-mvp-panel">
+            <div class="section-heading"><div><span>PREMIAÇÃO OFICIAL</span><h2>MVPs Oficiais HLTPC (${totalOfficialMvps})</h2></div></div>
+            ${offRows.length ? `<div class="rk-mvp-cards">${offRows.map((r, i) => `
+              <a class="rk-mvp-card is-official" href="#jogador/${encodeURIComponent(r.player)}/trophies">
+                <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
+                <i class="rk-avatar">${playerAvatar(r.player)}</i>
+                <div class="rk-mvp-info"><b>${escapeHtml(r.player)}</b><small>${r.list.map((x) => `${escapeHtml(x.event.name)} ${x.event.year}`).join(" · ")}</small></div>
+                <span class="rk-mvp-badge"><img src="./assets/brands/hltpc-mvp-medal.png" alt="" /><strong>${r.list.length}×</strong></span>
+              </a>`).join("")}</div>` : `<div class="empty compact"><b>Sem MVPs oficiais registrados</b></div>`}
+          </section>
+          <section class="rk-mvp-panel">
+            <div class="section-heading"><div><span>PREMIAÇÃO PRÉ-TEMPORADA</span><h2>MVPs Resenha (${totalResenhaMvps})</h2></div></div>
+            ${resRows.length ? `<div class="rk-mvp-cards">${resRows.map((r, i) => `
+              <a class="rk-mvp-card is-resenha" href="#jogador/${encodeURIComponent(r.player)}/trophies">
+                <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
+                <i class="rk-avatar">${playerAvatar(r.player)}</i>
+                <div class="rk-mvp-info"><b>${escapeHtml(r.player)}</b><small>${r.list.map((x) => `${escapeHtml(x.event.name)} ${x.event.year}`).join(" · ")}</small></div>
+                <span class="rk-mvp-badge is-resenha">${awardMedalMarkup(awardDetails.mvp_resenha)}<strong>${r.list.length}×</strong></span>
+              </a>`).join("")}</div>` : `<div class="empty compact"><b>Sem MVPs Resenha registrados</b></div>`}
+          </section>
+        </div>`;
+    } else {
+      const statRows = data.players.map((player) => {
+        const s = playerCareerStatistics(player, rankingsStatsScope).summary;
+        return { player, ...s, kdDiff: s.kills - s.deaths };
+      }).filter((r) => r.rounds > 0 || r.matches > 0);
+
+      const dir = rankingsStatsSort.dir === "asc" ? 1 : -1;
+      const key = rankingsStatsSort.key;
+      statRows.sort((a, b) => {
+        const av = a[key] ?? -Infinity;
+        const bv = b[key] ?? -Infinity;
+        if (av !== bv) return (av - bv) * dir;
+        return (b.rating - a.rating) || a.player.localeCompare(b.player, "pt-BR");
+      });
+
+      const sortHeader = (col, label) => {
+        const active = rankingsStatsSort.key === col;
+        const arrow = active ? (rankingsStatsSort.dir === "desc" ? " ▾" : " ▴") : "";
+        return `<button type="button" class="rk-sort-btn ${active ? "active" : ""}" data-rk-sort="${col}">${label}${arrow}</button>`;
+      };
+
+      body = `
+        <div class="rk-stats-bar">
+          <div class="rk-scope-toggle" role="group" aria-label="Recorte de estatísticas">
+            <button type="button" class="${rankingsStatsScope === "all" ? "active" : ""}" data-rk-scope="all">Geral (c/ Resenha)</button>
+            <button type="button" class="${rankingsStatsScope === "official" ? "active" : ""}" data-rk-scope="official">Somente Oficiais</button>
+          </div>
+          <small>${statRows.length} jogadores com partidas processadas</small>
+        </div>
+        <div class="rk-table-wrap"><div class="rk-table rk-cols-stats">
+          <header>
+            <span>#</span>
+            <span>Jogador</span>
+            ${sortHeader("matches", "Jogos")}
+            ${sortHeader("rounds", "Rounds")}
+            ${sortHeader("kdDiff", "K–D")}
+            ${sortHeader("kd", "K/D")}
+            ${sortHeader("adr", "ADR")}
+            ${sortHeader("kast", "KAST")}
+            ${sortHeader("hs", "HS%")}
+            ${sortHeader("rating", "Rating")}
+          </header>
+          ${statRows.map((r, i) => `
+            <div class="rk-row ${i < 3 ? `top-${i + 1}` : ""}">
+              <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
+              <a class="rk-player" href="#jogador/${encodeURIComponent(r.player)}"><i class="rk-avatar">${playerAvatar(r.player)}</i><div><b>${escapeHtml(r.player)}</b><small>${escapeHtml(latestTeamName(r.player))}</small></div></a>
+              <span>${r.matches}</span>
+              <span>${r.rounds}</span>
+              <strong class="${r.kdDiff > 0 ? "positive" : r.kdDiff < 0 ? "negative" : ""}">${r.kdDiff > 0 ? "+" : ""}${r.kdDiff}</strong>
+              <span>${r.kd.toFixed(2)}</span>
+              <span>${r.adr.toFixed(1)}</span>
+              <span>${r.kast !== null ? `${r.kast.toFixed(1)}%` : "—"}</span>
+              <span>${r.hs.toFixed(1)}%</span>
+              <strong class="rating ${ratingTone(r.rating)}">${r.rating ? r.rating.toFixed(2) : "—"}</strong>
+            </div>`).join("")}
+        </div></div>`;
+    }
+
+    host.innerHTML = `
+      <header class="page-heading">
+        <span>HALL DA FAMA HLTPC</span>
+        <h1>Rankings & Títulos</h1>
+        <p>Títulos oficiais, Majors, torneios Resenha, medalhas MVP e lideranças individuais separados com clareza.</p>
+      </header>
+      <div class="rk-kpi-strip">
+        <article><small>TÍTULOS OFICIAIS</small><b>${finishedOfficialCount}</b><span>edições concluídas</span></article>
+        <article class="is-gold"><small>MAJORS</small><b>${finishedMajorsCount}</b><span>títulos máximos</span></article>
+        <article class="is-resenha"><small>TORNEIOS RESENHA</small><b>${finishedResenhaCount}</b><span>pré-temporada</span></article>
+        <article><small>MEDALHAS MVP</small><b>${totalOfficialMvps}${totalResenhaMvps ? ` <em>+${totalResenhaMvps}R</em>` : ""}</b><span>oficiais · resenha</span></article>
+      </div>
+      <nav class="lt-nav-tabs rk-tabs" aria-label="Categorias de ranking">
+        ${navTabs.map(([key, label, icon]) => `<a class="${validTab === key ? "active" : ""}" href="#rankings/${key}">${ltIcon(icon)}<span>${label}</span></a>`).join("")}
+      </nav>
+      <div class="rk-stage lt-fade-in">${body}</div>`;
+
+    host.querySelectorAll("[data-rk-scope]").forEach((btn) => btn.addEventListener("click", () => {
+      rankingsStatsScope = btn.dataset.rkScope;
+      renderRankingsPage("stats");
+    }));
+    host.querySelectorAll("[data-rk-sort]").forEach((btn) => btn.addEventListener("click", () => {
+      const col = btn.dataset.rkSort;
+      if (rankingsStatsSort.key === col) rankingsStatsSort.dir = rankingsStatsSort.dir === "desc" ? "asc" : "desc";
+      else rankingsStatsSort = { key: col, dir: "desc" };
+      renderRankingsPage("stats");
+    }));
   }
 
   function renderNewsPage(item) {
@@ -2245,10 +2626,13 @@
     const requested = location.hash.slice(1) || "inicio";
     const [requestedRoute, parameter, detail] = requested.split("/");
     const route = document.querySelector(`[data-view="${CSS.escape(requestedRoute)}"]`) ? requestedRoute : "inicio";
-    const pageKey = `${route}:${decodeURIComponent(parameter || "")}`;
+    const pageKey = route === "rankings" ? "rankings" : `${route}:${decodeURIComponent(parameter || "")}`;
     const sameEntityTabSwitch = Boolean(lastNavigationPage && lastNavigationPage === pageKey);
     const prevScrollY = window.scrollY;
 
+    if (route === "rankings") {
+      renderRankingsPage(parameter || "official");
+    }
     if (route === "jogador" && parameter) {
       const player = decodeURIComponent(parameter);
       if (playerHistory.has(player)) renderPlayerProfile(player, detail); else location.hash = "jogadores";

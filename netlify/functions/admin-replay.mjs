@@ -14,8 +14,8 @@ export default async (request) => {
 
   try {
     const cookieHeader = request.headers.get("cookie") || "";
-    const session = auth.verifySession(auth.parseCookies(cookieHeader).hltpc_session, process.env.HLTPC_SESSION_SECRET);
-    if (!session) {
+    const session = await auth.validateSession(cookieHeader, { headers: { host: new URL(request.url).host } });
+    if (!session || session.mustChangePassword) {
       return new Response(JSON.stringify({ error: "Não autenticado." }), {
         status: 403,
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }

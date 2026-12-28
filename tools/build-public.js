@@ -5,5 +5,27 @@ fs.mkdirSync(output, { recursive: true });
 for (const name of ['index.html', 'styles.css', 'refinements.css', 'viewer.css', 'leetify-ui.css', 'app.js', 'demo-theater.js', 'demo-analyzer.js', 'community.js', 'community.css', 'data.js', 'data-2025.js', 'assets', 'admin']) {
   fs.cpSync(path.resolve(name), path.join(output, name), { recursive: true });
 }
-console.log('Site público preparado em dist; dados locais, ferramentas e código do servidor não são publicados.');
 fs.copyFileSync('netlify/functions/demo-series.mjs', path.join(output, 'admin/demo-series.mjs'));
+
+const cloudflareHeaders = `/assets/replays/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/stickers/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/brands/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/weapons/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/taca-henrique/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+`;
+fs.writeFileSync(path.join(output, '_headers'), cloudflareHeaders, 'utf8');
+console.log('Site público preparado em dist (com _headers Cloudflare); dados locais, ferramentas e código do servidor não são publicados.');

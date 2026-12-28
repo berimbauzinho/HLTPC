@@ -7,7 +7,9 @@
     "build": "node tools/build-public.js",
     "start": "node server.js",
     "lint": "node tools/check-code.js",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "cf:dev": "wrangler dev",
+    "cf:deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@laihoe/demoparser2": "^0.42.0",
@@ -15,6 +17,7 @@
     "express": "^5.2.1"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.8"
+    "@electric-sql/pglite": "^0.5.8",
+    "wrangler": "^4.177.0"
   }
 }

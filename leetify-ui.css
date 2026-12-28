@@ -5553,3 +5553,672 @@ body.demo-theater-open {
   display: block;
   opacity: 0.95;
 }
+
+/* ==========================================================================
+   RANKINGS HUB, HOME RANKING TABS & RESENHA / MVP RESENHA DISTINCTION
+   ========================================================================== */
+
+.public-site .home-ranking-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.public-site .home-rank-pill {
+  padding: 6px 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #9ba5b8;
+  font: 600 11.5px/1.1 Barlow, sans-serif;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+
+.public-site .home-rank-pill:hover {
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.public-site .home-rank-pill.active {
+  background: rgba(239, 180, 73, 0.16);
+  border-color: rgba(239, 180, 73, 0.45);
+  color: #fde68a;
+}
+
+.public-site .home-rank-more {
+  display: block;
+  text-align: center;
+  padding: 11px 14px;
+  margin-top: 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font: 600 13px Barlow, sans-serif;
+  text-decoration: none;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+
+.public-site .home-rank-more:hover {
+  border-color: var(--accent);
+  color: #f8fafc;
+  background: rgba(239, 180, 73, 0.08);
+}
+
+.public-site .rank-row.tone-resenha em {
+  color: #7dd3fc !important;
+}
+
+.public-site .rank-row.tone-gold em {
+  color: #fde68a !important;
+}
+
+/* Medalha MVP Resenha & selos Resenha no Perfil e Campeonato */
+.public-site .hltv-mvp-resenha-emblem {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+}
+
+.public-site .hltv-mvp-resenha-emblem svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 2px 6px rgba(56, 189, 248, 0.35));
+}
+
+.public-site .hltv-mvp-count.is-resenha {
+  background: linear-gradient(135deg, #38bdf8, #818cf8) !important;
+  color: #0b1120 !important;
+}
+
+.public-site .hltv-trophy-chip.resenha,
+.public-site .hltv-trophy-chip.award-mvp-resenha-group {
+  border-color: rgba(56, 189, 248, 0.42);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(129, 140, 248, 0.12));
+}
+
+.public-site .hltv-trophy-resenha-tag {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #38bdf8, #818cf8);
+  color: #0b1120;
+  font: 800 10px/17px "Chakra Petch", sans-serif;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.public-site .hltv-trophy-card.resenha,
+.public-site .hltv-award-card.mvp-resenha {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), #171b24 68%);
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.public-site .lt-badge.is-resenha {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #7dd3fc;
+}
+
+.public-site .hltv-award-emblem.mvp-coin.is-resenha {
+  width: 56px;
+  height: 56px;
+}
+
+.public-site .hltv-award-emblem.mvp-coin.is-resenha .hltv-mvp-resenha-emblem {
+  width: 48px;
+  height: 48px;
+}
+
+/* Hero do Campeonato: Resenha Banner & MVP Pill */
+.public-site .event-hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.public-site .event-champion.is-resenha {
+  border-color: rgba(56, 189, 248, 0.42) !important;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(15, 23, 42, 0.85)) !important;
+}
+
+.public-site .event-mvp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(239, 180, 73, 0.14), rgba(23, 27, 36, 0.92));
+  border: 1px solid rgba(239, 180, 73, 0.4);
+  text-decoration: none;
+  color: #f8fafc;
+  transition: transform .15s ease, border-color .15s ease;
+}
+
+.public-site .event-mvp-pill.mvp-resenha {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(30, 27, 75, 0.88));
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.public-site .event-mvp-pill:hover {
+  transform: translateY(-2px);
+}
+
+.public-site .event-mvp-pill .event-mvp-medal {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+}
+
+.public-site .event-mvp-pill .event-mvp-medal img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.public-site .event-mvp-pill small {
+  display: block;
+  font: 700 10px Barlow, sans-serif;
+  letter-spacing: .08em;
+  color: #fde68a;
+}
+
+.public-site .event-mvp-pill.mvp-resenha small {
+  color: #7dd3fc;
+}
+
+.public-site .event-mvp-pill strong {
+  font: 700 15px "Chakra Petch", sans-serif;
+  color: #f8fafc;
+}
+
+.public-site .event-resenha-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  margin: 14px 0 6px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(129, 140, 248, 0.08));
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.public-site .event-resenha-banner strong {
+  font: 700 11px "Chakra Petch", sans-serif;
+  letter-spacing: .08em;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+}
+
+/* Página dedicada #rankings */
+.public-site .rk-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.public-site .rk-kpi-strip article {
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: #171b24;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.public-site .rk-kpi-strip article.is-gold {
+  background: linear-gradient(135deg, rgba(239, 180, 73, 0.14), #171b24 72%);
+  border-color: rgba(239, 180, 73, 0.36);
+}
+
+.public-site .rk-kpi-strip article.is-resenha {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), #171b24 72%);
+  border-color: rgba(56, 189, 248, 0.36);
+}
+
+.public-site .rk-kpi-strip small {
+  font: 700 11px Barlow, sans-serif;
+  letter-spacing: .08em;
+  color: #8f9bb0;
+}
+
+.public-site .rk-kpi-strip b {
+  font: 700 28px/1.1 "Chakra Petch", sans-serif;
+  color: #f8fafc;
+}
+
+.public-site .rk-kpi-strip article.is-gold b { color: #fde68a; }
+.public-site .rk-kpi-strip article.is-resenha b { color: #7dd3fc; }
+
+.public-site .rk-kpi-strip b em {
+  font-style: normal;
+  font-size: 14px;
+  color: #7dd3fc;
+  margin-left: 4px;
+}
+
+.public-site .rk-kpi-strip span {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.public-site .rk-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #141821;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.public-site .rk-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  color: #9ba5b8;
+  text-decoration: none;
+  font: 600 13.5px/1 Barlow, sans-serif;
+  border: 1px solid transparent;
+  transition: all .15s ease;
+}
+
+.public-site .rk-tabs a:hover {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.public-site .rk-tabs a.active {
+  color: #fde68a;
+  background: rgba(239, 180, 73, 0.14);
+  border-color: rgba(239, 180, 73, 0.42);
+}
+
+.public-site .rk-tabs a .lt-icon {
+  width: 15px;
+  height: 15px;
+  display: inline-flex;
+  flex: none;
+}
+
+.public-site .rk-tabs a .lt-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.public-site .hltv-trophy-chip img {
+  font-size: 0;
+  color: transparent;
+}
+
+.public-site .rk-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.public-site .rk-banner.is-gold {
+  background: rgba(239, 180, 73, 0.09);
+  border-color: rgba(239, 180, 73, 0.3);
+}
+
+.public-site .rk-banner.is-resenha {
+  background: rgba(56, 189, 248, 0.09);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.public-site .rk-table-wrap {
+  background: #171b24;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  overflow-x: auto;
+}
+
+.public-site .rk-table {
+  min-width: 680px;
+}
+
+.public-site .rk-cols-titles > header,
+.public-site .rk-cols-titles > .rk-row {
+  display: grid;
+  grid-template-columns: 44px minmax(190px, 1.5fr) minmax(140px, 1fr) minmax(150px, 1.2fr) 90px 90px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.public-site .rk-cols-stats > header,
+.public-site .rk-cols-stats > .rk-row {
+  display: grid;
+  grid-template-columns: 42px minmax(180px, 1.5fr) repeat(8, minmax(58px, .7fr));
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  text-align: right;
+}
+
+.public-site .rk-cols-stats > header > :nth-child(1),
+.public-site .rk-cols-stats > header > :nth-child(2),
+.public-site .rk-cols-stats > .rk-row > :nth-child(1),
+.public-site .rk-cols-stats > .rk-row > :nth-child(2) {
+  text-align: left;
+}
+
+.public-site .rk-table > header {
+  background: #1f2431;
+  font: 700 11px Barlow, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #9ba5b8;
+}
+
+.public-site .rk-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background .15s ease;
+}
+
+.public-site .rk-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.public-site .rk-row.top-1 { background: linear-gradient(90deg, rgba(239, 180, 73, 0.11), transparent 45%); }
+.public-site .rk-row.top-resenha { background: linear-gradient(90deg, rgba(56, 189, 248, 0.1), transparent 45%); }
+
+.public-site .rk-pos {
+  font: 700 14px "Chakra Petch", sans-serif;
+  color: #8f9bb0;
+}
+
+.public-site .rk-row.top-1 .rk-pos { color: #fde68a; }
+.public-site .rk-row.top-resenha .rk-pos { color: #7dd3fc; }
+
+.public-site .rk-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.public-site .rk-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #232938;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-style: normal;
+}
+
+.public-site .rk-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.public-site .rk-avatar b {
+  font: 700 12px "Chakra Petch", sans-serif;
+  color: #cbd5e1;
+}
+
+.public-site .rk-player > div {
+  min-width: 0;
+}
+
+.public-site .rk-player > div b {
+  display: block;
+  font: 700 14px Barlow, sans-serif;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.public-site .rk-player:hover > div b { color: var(--accent); }
+
+.public-site .rk-player > div small {
+  display: block;
+  font-size: 12px;
+  color: #8f9bb0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.public-site .rk-team {
+  font-size: 13px;
+  color: #9ba5b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.public-site .rk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.public-site .rk-event-chip {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #10141d;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  transition: transform .15s ease, border-color .15s ease;
+}
+
+.public-site .rk-event-chip.major { border-color: rgba(239, 180, 73, 0.5); }
+.public-site .rk-event-chip.resenha { border-color: rgba(56, 189, 248, 0.5); }
+
+.public-site .rk-event-chip:hover { transform: scale(1.1); }
+
+.public-site .rk-event-chip img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.public-site .rk-num {
+  font: 700 18px "Chakra Petch", sans-serif;
+  text-align: right;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+
+.public-site .rk-cols-titles > header > :nth-child(5),
+.public-site .rk-cols-titles > header > :nth-child(6) {
+  text-align: right;
+}
+
+.public-site .rk-num.is-primary { color: #f8fafc; }
+.public-site .rk-num.is-gold { color: #fde68a; }
+.public-site .rk-num.is-resenha { color: #7dd3fc; }
+.public-site .rk-num.muted { color: #475569; font-weight: 500; }
+
+/* MVPs Split */
+.public-site .rk-mvp-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.public-site .rk-mvp-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.public-site .rk-mvp-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #171b24;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  text-decoration: none;
+  transition: transform .15s ease, border-color .15s ease;
+}
+
+.public-site .rk-mvp-card.is-official {
+  background: linear-gradient(135deg, rgba(239, 180, 73, 0.12), #171b24 65%);
+  border-color: rgba(239, 180, 73, 0.35);
+}
+
+.public-site .rk-mvp-card.is-resenha {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), #171b24 65%);
+  border-color: rgba(56, 189, 248, 0.38);
+}
+
+.public-site .rk-mvp-card:hover {
+  transform: translateY(-2px);
+}
+
+.public-site .rk-mvp-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.public-site .rk-mvp-info b {
+  display: block;
+  font: 700 15px Barlow, sans-serif;
+  color: #f8fafc;
+}
+
+.public-site .rk-mvp-info small {
+  display: block;
+  font-size: 12px;
+  color: #9ba5b8;
+}
+
+.public-site .rk-mvp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(239, 180, 73, 0.15);
+  border: 1px solid rgba(239, 180, 73, 0.4);
+  color: #fde68a;
+  font: 700 15px "Chakra Petch", sans-serif;
+}
+
+.public-site .rk-mvp-badge img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.public-site .rk-mvp-badge.is-resenha {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.public-site .rk-mvp-badge.is-resenha .hltv-mvp-resenha-emblem {
+  width: 24px;
+  height: 24px;
+}
+
+/* Stats Scope Toggle & Sort Buttons */
+.public-site .rk-stats-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.public-site .rk-stats-bar small {
+  color: #8f9bb0;
+  font-size: 13px;
+}
+
+.public-site .rk-scope-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: #171b24;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 4px;
+}
+
+.public-site .rk-scope-toggle button {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #9ba5b8;
+  font: 600 13px Barlow, sans-serif;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+
+.public-site .rk-scope-toggle button.active {
+  background: rgba(239, 180, 73, 0.18);
+  color: #fde68a;
+}
+
+.public-site .rk-sort-btn {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  padding: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.public-site .rk-sort-btn.active {
+  color: #fde68a;
+}
+
+@media (max-width: 900px) {
+  .public-site .rk-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .public-site .rk-mvp-split {
+    grid-template-columns: 1fr;
+  }
+}

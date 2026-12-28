@@ -8,3 +8,5 @@ artifacts/
 dist/
 *.log
 .netlify/
+.wrangler/
+.dev.vars
