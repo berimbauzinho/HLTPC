@@ -97,15 +97,17 @@ function jsonResponse(status, payload) {
 }
 
 async function handleApi(request, pathname, env) {
-  // 3D CS2 Map GLB streaming: Cloudflare R2 first, Static Assets fallback
-  const map3dMatch = pathname.match(/^\/api\/maps-3d\/([a-z0-9_-]{3,40}\.glb)$/i);
-  if (map3dMatch) {
+  // 3D CS2 Map & Agent GLB streaming: Cloudflare R2 first, Static Assets fallback
+  const glb3dMatch = pathname.match(/^\/api\/(maps-3d|agents-3d)\/([a-z0-9_-]{2,48}\.glb)$/i);
+  if (glb3dMatch) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, { status: 405 });
     }
-    const key = map3dMatch[1].toLowerCase();
+    const kind = glb3dMatch[1].toLowerCase();
+    const file = glb3dMatch[2].toLowerCase();
+    const r2Key = kind === "maps-3d" ? file : `agents/${file}`;
     if (env?.MAPS_3D) {
-      const obj = await env.MAPS_3D.get(key);
+      const obj = await env.MAPS_3D.get(r2Key);
       if (obj) {
         const headers = new Headers();
         obj.writeHttpMetadata(headers);
@@ -118,7 +120,7 @@ async function handleApi(request, pathname, env) {
       }
     }
     if (env?.ASSETS) {
-      const assetUrl = new URL(`/assets/maps-3d/${key}`, request.url);
+      const assetUrl = new URL(`/assets/${kind}/${file}`, request.url);
       const assetRes = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: request.method }));
       if (assetRes.ok) {
         const headers = new Headers(assetRes.headers);
@@ -128,7 +130,7 @@ async function handleApi(request, pathname, env) {
         return new Response(request.method === "HEAD" ? null : assetRes.body, { status: 200, headers });
       }
     }
-    return jsonResponse(404, { error: "Mapa 3D ainda não disponível." });
+    return jsonResponse(404, { error: "Asset 3D ainda não disponível." });
   }
 
   // Public APIs

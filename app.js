@@ -370,6 +370,55 @@
     }
   };
 
+  const HLTPC_ANNUAL_TOP10 = {
+    2026: [
+      { rank: 1, name: "LnW", team: "RED PILL Gaming", tag: "Campeão Major · 1.47 RTG · 85.2% KAST" },
+      { rank: 2, name: "lanches", team: "BOCA DE FUMO / Churrasqueira", tag: "★ MVP FISSURE · Vice Major · 1.40 RTG" },
+      { rank: 3, name: "PIRUVATO", team: "RED PILL Gaming", tag: "Campeão + ★ MVP Major · 2.18 na Final" },
+      { rank: 4, name: "cerex", team: "Garagem / Deftones", tag: "Campeão FISSURE · Opener do Ano · 1.27 RTG" },
+      { rank: 5, name: "Técnico Enamorada", team: "Garagem Esports", tag: "Campeão FISSURE · 1.43 RTG · 82.0% KAST" },
+      { rank: 6, name: "hhh", team: "BOCA DE FUMO Gaming", tag: "Vice PGL Major · 1.18 RTG · 1.24 K/D" },
+      { rank: 7, name: "190", team: "RED PILL Gaming", tag: "Campeão Major · IGL & AWPer do Ano · 1.23 Final" },
+      { rank: 8, name: "Martin", team: "Garagem Esports", tag: "Campeão FISSURE · 1.24 RTG · 2.02 na Nuke" },
+      { rank: 9, name: "Cuazzi", note: "Biaze", team: "Deftones / Churrasqueira", tag: "Vice FISSURE · 3º Major · 1.10 RTG" },
+      { rank: 10, name: "fancy", team: "RED PILL Gaming", tag: "Campeão Major · Support do Ano · 1.20 PO" }
+    ],
+    2025: [
+      { rank: 1, name: "190", team: "PROCEDER / Amigos do Marcola", tag: "Único bicampeão de 2025 · BLAST + ESL Major" },
+      { rank: 2, name: "LnW", team: "Amigos do Marcola / TWICE", tag: "Campeão + ★ MVP BLAST · Vice Major · 1.50 RTG" },
+      { rank: 3, name: "cerex", team: "TWICE E-sports", tag: "★ MVP ESL Major · Vice BLAST · 1.66 RTG" },
+      { rank: 4, name: "lanches", team: "PROCEDER Gaming", tag: "Campeão ESL Major · Closer do Ano · 1.43 Final" },
+      { rank: 5, name: "hhh", team: "PROCEDER Gaming", tag: "Campeão ESL Major · IGL do Ano · 1.10 RTG" },
+      { rank: 6, name: "ice greg", team: "PROCEDER Gaming", tag: "Campeão ESL Major · 1.28 Final · ACE Mirage" },
+      { rank: 7, name: "fancy", team: "TWICE E-sports", tag: "Vice ESL Major · Support do Ano · 1.12 RTG" },
+      { rank: 8, name: "PIRUVATO", team: "TWICE E-sports", tag: "Vice ESL Major · AWPer do Ano · 1.03 RTG" },
+      { rank: 9, name: "GJota", team: "Amigos do Marcola / KAMIKUAZI", tag: "Campeão BLAST · 3º ESL Major · 85.1 ADR" },
+      { rank: 10, name: "ROMAOCrazy", team: "Amigos do Marcola / TWICE", tag: "Campeão BLAST · Vice ESL Major" }
+    ],
+    2024: [
+      { rank: 1, name: "lanches", team: "TAMPRIMES Club", tag: "Campeão + ★ MVP IEM Major · Closer do Ano" },
+      { rank: 2, name: "Cuazzi", note: "Biaze", team: "TAMPRIMES Club", tag: "Campeão IEM Major · IGL & Opener do Ano" },
+      { rank: 3, name: "hhh", team: "FROM SOFTWARE Gaming", tag: "Vice IEM Major Gramadão" },
+      { rank: 4, name: "cerex", team: "FROM SOFTWARE Gaming", tag: "Vice IEM Major Gramadão" },
+      { rank: 5, name: "fancy", team: "TAMPRIMES Club", tag: "Campeão IEM Major · Support do Ano" },
+      { rank: 6, name: "Downey", team: "TAMPRIMES Club", tag: "Campeão IEM Major · AWPer do Ano" },
+      { rank: 7, name: "PRIMO", team: "TAMPRIMES Club", tag: "Campeão IEM Major Gramadão" },
+      { rank: 8, name: "ROMAOCrazy", team: "FROM SOFTWARE Gaming", tag: "Vice IEM Major Gramadão" },
+      { rank: 9, name: "Cobix", team: "FROM SOFTWARE Gaming", tag: "Vice IEM Major Gramadão" },
+      { rank: 10, name: "Oblivion", team: "FROM SOFTWARE Gaming", tag: "Vice IEM Major Gramadão" }
+    ]
+  };
+
+  function annualTop10ForPlayer(player) {
+    const out = [];
+    const target = normalizedNick(player);
+    Object.keys(HLTPC_ANNUAL_TOP10).map(Number).sort((a, b) => b - a).forEach((year) => {
+      const hit = (HLTPC_ANNUAL_TOP10[year] || []).find((entry) => normalizedNick(entry.name) === target);
+      if (hit) out.push({ year, ...hit });
+    });
+    return out;
+  }
+
   function annualAwardsForPlayer(player) {
     const out = [];
     const target = normalizedNick(player);
@@ -1407,8 +1456,22 @@
           </article>` : ""}
           ${otherAwards.map(({ event, details }) => `<a class="hltv-award-card ${details.className} ${event.category === "major" ? "major" : ""}" href="#campeonato/${encodeURIComponent(event.id)}/overview"><span class="hltv-award-emblem">${awardMedalMarkup(details, event)}</span><div><b>${escapeHtml(details.label)}</b><small>${escapeHtml(event.name)} · ${event.year}</small></div></a>`).join("")}
         </div>` : `<div class="empty compact"><b>Nenhum prêmio individual registrado ainda</b></div>`}
+        ${(() => {
+          const top10List = annualTop10ForPlayer(player);
+          return top10List.length ? `
+          <div class="section-heading spaced"><div><span>TOP 10 DO ANO</span><h2>Presenças no Top 10 HLTPC (${top10List.length})</h2></div><a href="#rankings/awards">Ver Hall da Fama →</a></div>
+          <div class="hltv-top10-badges-grid">${top10List.map((item) => `
+            <a class="hltv-top10-badge-card rank-${item.rank <= 3 ? item.rank : "other"}" href="#rankings/awards">
+              <strong class="hltv-top10-rank">#${item.rank}</strong>
+              <div>
+                <span class="lt-badge">TOP 10 · ${item.year}</span>
+                <b>${escapeHtml(item.team)}</b>
+                <small>${escapeHtml(item.tag)}</small>
+              </div>
+            </a>`).join("")}</div>` : "";
+        })()}
         ${playerAnnualAwards.length ? `
-          <div class="section-heading spaced"><div><span>PREMIAÇÃO ANUAL HLTPC</span><h2>HLTPC Annual Awards (${playerAnnualAwards.length})</h2></div><a href="#rankings/awards">Ver galeria Awards →</a></div>
+          <div class="section-heading spaced"><div><span>PREMIAÇÃO ANUAL HLTPC</span><h2>HLTPC Annual Awards (${playerAnnualAwards.length})</h2></div><a href="#rankings/awards">Ver Hall da Fama →</a></div>
           <div class="hltv-annual-awards-grid">${playerAnnualAwards.map(({ year, meta, entry }) => `
             <a class="hltv-annual-award-card" href="#rankings/awards">
               <span class="hltv-annual-trophy"><img src="${escapeHtml(meta.trophy)}" alt="${escapeHtml(meta.label)}" loading="lazy" /></span>
@@ -2312,8 +2375,9 @@
   let rankingsStatsSort = { key: "rating", dir: "desc" };
   let activeAwardsYear = "2026";
 
-  function renderRankingsPage(tab = "official") {
-    const validTab = ["official", "majors", "resenha", "mvps", "awards", "stats"].includes(tab) ? tab : "official";
+  function renderRankingsPage(tab = "awards") {
+    const validTab = ["awards", "official", "majors", "resenha", "mvps", "stats"].includes(tab) ? tab : "awards";
+    const isAwardsSection = validTab === "awards";
     const host = document.querySelector("#rankingsPage");
     if (!host) return;
 
@@ -2323,18 +2387,18 @@
     const totalOfficialMvps = data.players.reduce((sum, p) => sum + officialMvpCount(p), 0);
     const totalResenhaMvps = data.players.reduce((sum, p) => sum + resenhaMvpCount(p), 0);
 
-    const navTabs = [
+    const rankingFilterTabs = [
       ["official", "Títulos Oficiais", "trophy"],
       ["majors", "Majors", "multikills"],
       ["resenha", "Resenha", "stickers"],
       ["mvps", "MVPs", "openings"],
-      ["awards", "Awards", "teams"],
       ["stats", "Rating & Stats", "activity"]
     ];
 
     const playerAvatar = (player) => {
-      const meta = playerMeta.get(player) || {};
-      return meta.photo ? `<img src="${escapeHtml(meta.photo)}" alt="${escapeHtml(player)}" loading="lazy" />` : `<b>${escapeHtml(player.slice(0, 2).toUpperCase())}</b>`;
+      const canon = canonicalPublicPlayer(player);
+      const meta = playerMeta.get(canon) || playerMeta.get(player) || {};
+      return meta.photo ? `<img src="${escapeHtml(meta.photo)}" alt="${escapeHtml(canon)}" loading="lazy" />` : `<b>${escapeHtml(canon.slice(0, 2).toUpperCase())}</b>`;
     };
     const latestTeamName = (player) => {
       const hist = [...(playerHistory.get(player) || [])].sort(byNewest);
@@ -2457,15 +2521,32 @@
       const years = ["2026", "2025", "2024", "all"];
       const yr = years.includes(activeAwardsYear) ? activeAwardsYear : "2026";
       const yearBar = `<div class="aw-year-bar">
-        <div class="aw-year-pills" role="tablist" aria-label="Ano dos Prêmios HLTPC">
-          ${years.map((y) => `<button type="button" role="tab" aria-selected="${yr === y}" class="${yr === y ? "active" : ""}" data-aw-year="${y}">${y === "all" ? "Quadro Geral (2024–2026)" : `Awards ${y}`}</button>`).join("")}
+        <div class="aw-year-pills" role="tablist" aria-label="Ano do HLTPC Awards">
+          ${years.map((y) => `<button type="button" role="tab" aria-selected="${yr === y}" class="${yr === y ? "active" : ""}" data-aw-year="${y}">${y === "all" ? "Quadro Geral (2024–2026)" : `Temporada ${y}`}</button>`).join("")}
         </div>
-        <small>Premiação anual oficial do HLTPC · 8 categorias</small>
+        <small>Top 10 Jogadores do Ano + 8 Premiações Oficiais HLTPC</small>
       </div>`;
 
       if (yr === "all") {
         const displayYears = [2024, 2025, 2026];
         body = `${yearBar}
+          <div class="section-heading"><div><span>RETROSPECTIVA ANUAL</span><h2>Top 10 por Temporada (2024–2026)</h2></div></div>
+          <div class="rk-table-wrap"><div class="rk-table aw-top10-matrix">
+            <header><span>#</span><span>2024</span><span>2025</span><span>2026</span></header>
+            ${Array.from({ length: 10 }, (_, idx) => {
+              const rank = idx + 1;
+              return `<div class="rk-row aw-top10-matrix-row ${rank <= 3 ? `is-podium-${rank}` : ""}">
+                <span class="rk-pos">#${rank}</span>
+                ${displayYears.map((y) => {
+                  const e = (HLTPC_ANNUAL_TOP10[y] || [])[idx];
+                  if (!e) return `<span class="aw-matrix-open">—</span>`;
+                  const canonP = canonicalPublicPlayer(e.name);
+                  return `<a class="aw-matrix-winner" href="#jogador/${encodeURIComponent(canonP)}"><i class="rk-avatar sm">${playerAvatar(canonP)}</i><span><b>${escapeHtml(canonP)}${e.note ? ` <em>(${escapeHtml(e.note)})</em>` : ""}</b><small>${escapeHtml(e.team)}</small></span></a>`;
+                }).join("")}
+              </div>`;
+            }).join("")}
+          </div></div>
+          <div class="section-heading spaced"><div><span>PREMIAÇÕES INDIVIDUAIS & COLETIVAS</span><h2>Quadro Geral de Premiações (2024–2026)</h2></div></div>
           <div class="rk-table-wrap"><div class="rk-table aw-matrix-table">
             <header><span>Prêmio</span><span>2024</span><span>2025</span><span>2026</span></header>
             ${HLTPC_ANNUAL_AWARDS_META.map((meta) => `
@@ -2478,13 +2559,18 @@
                     const canon = canonicalTeamName(e.name);
                     return `<a class="aw-matrix-winner" href="#time/${encodeURIComponent(canon)}"><i>${teamBadge(canon)}</i><b>${escapeHtml(e.name)}</b></a>`;
                   }
-                  const href = `#jogador/${encodeURIComponent(e.name)}`;
-                  return `<div class="aw-matrix-cell"><a class="aw-matrix-winner" href="${href}"><i class="rk-avatar sm">${playerAvatar(e.name)}</i><span><b>${escapeHtml(e.name)}${e.note ? ` <em>(${escapeHtml(e.note)})</em>` : ""}</b>${e.detail ? `<small>${escapeHtml(e.detail)}</small>` : ""}</span></a></div>`;
+                  const canonP = canonicalPublicPlayer(e.name);
+                  return `<div class="aw-matrix-cell"><a class="aw-matrix-winner" href="#jogador/${encodeURIComponent(canonP)}"><i class="rk-avatar sm">${playerAvatar(canonP)}</i><span><b>${escapeHtml(canonP)}${e.note ? ` <em>(${escapeHtml(e.note)})</em>` : ""}</b>${e.detail ? `<small>${escapeHtml(e.detail)}</small>` : ""}</span></a></div>`;
                 }).join("")}
               </div>`).join("")}
           </div></div>`;
       } else {
-        const yearData = HLTPC_ANNUAL_AWARDS[Number(yr)] || {};
+        const yearNum = Number(yr);
+        const yearData = HLTPC_ANNUAL_AWARDS[yearNum] || {};
+        const top10 = HLTPC_ANNUAL_TOP10[yearNum] || [];
+        const podium = top10.slice(0, 3);
+        const restTop10 = top10.slice(3);
+
         const renderWinnerLink = (meta, entry) => {
           if (!entry) return `<div class="aw-open-state"><span>Em aberto</span><small>Nenhum lance premiado nesta edição</small></div>`;
           if (meta.kind === "team") {
@@ -2496,6 +2582,45 @@
           const teamStr = hist[0]?.team || "Atleta HLTPC";
           return `<a class="aw-winner-identity" href="#jogador/${encodeURIComponent(canonP)}"><span class="aw-winner-avatar">${playerAvatar(canonP)}</span><div><strong>${escapeHtml(canonP)}${entry.note ? ` <em>(${escapeHtml(entry.note)})</em>` : ""}</strong><small>${escapeHtml(teamStr)}</small></div></a>`;
         };
+
+        const top10Block = top10.length ? `
+          <div class="section-heading"><div><span>HLTPC TOP 10 · ${yr}</span><h2>Os 10 Melhores Jogadores de ${yr}</h2></div></div>
+          <div class="aw-podium-grid">
+            ${podium.map((entry) => {
+              const canonP = canonicalPublicPlayer(entry.name);
+              const medalLabel = entry.rank === 1 ? "TOP 1 DO ANO" : entry.rank === 2 ? "TOP 2 DO ANO" : "TOP 3 DO ANO";
+              return `
+                <a class="aw-podium-card is-rank-${entry.rank}" href="#jogador/${encodeURIComponent(canonP)}">
+                  <div class="aw-podium-head">
+                    <span class="aw-podium-rank">#${entry.rank}</span>
+                    <span class="aw-podium-kicker">${medalLabel}</span>
+                  </div>
+                  <div class="aw-podium-identity">
+                    <span class="aw-podium-avatar">${playerAvatar(canonP)}</span>
+                    <div>
+                      <strong>${escapeHtml(canonP)}${entry.note ? ` <em>(${escapeHtml(entry.note)})</em>` : ""}</strong>
+                      <small>${escapeHtml(entry.team)}</small>
+                    </div>
+                  </div>
+                  <p class="aw-podium-tag">${escapeHtml(entry.tag)}</p>
+                </a>`;
+            }).join("")}
+          </div>
+          <div class="aw-top10-list">
+            ${restTop10.map((entry) => {
+              const canonP = canonicalPublicPlayer(entry.name);
+              return `
+                <a class="aw-top10-item" href="#jogador/${encodeURIComponent(canonP)}">
+                  <span class="aw-top10-pos">#${entry.rank}</span>
+                  <i class="rk-avatar">${playerAvatar(canonP)}</i>
+                  <div class="aw-top10-copy">
+                    <b>${escapeHtml(canonP)}${entry.note ? ` <em>(${escapeHtml(entry.note)})</em>` : ""}</b>
+                    <small>${escapeHtml(entry.team)}</small>
+                  </div>
+                  <span class="aw-top10-tag">${escapeHtml(entry.tag)}</span>
+                </a>`;
+            }).join("")}
+          </div>` : "";
 
         const heroMetas = HLTPC_ANNUAL_AWARDS_META.filter((m) => m.tier === "hero");
         const roleMetas = HLTPC_ANNUAL_AWARDS_META.filter((m) => m.tier === "role");
@@ -2510,21 +2635,23 @@
               <h3>${escapeHtml(hlMeta.label)}</h3>
               ${hlEntry ? `
                 <div class="aw-hl-winner-row">
-                  <a class="aw-winner-identity" href="#jogador/${encodeURIComponent(hlEntry.name)}">
+                  <a class="aw-winner-identity" href="#jogador/${encodeURIComponent(canonicalPublicPlayer(hlEntry.name))}">
                     <span class="aw-winner-avatar">${playerAvatar(hlEntry.name)}</span>
-                    <div><strong>${escapeHtml(hlEntry.name)}</strong><small>${escapeHtml(hlEntry.eventName)}</small></div>
+                    <div><strong>${escapeHtml(canonicalPublicPlayer(hlEntry.name))}</strong><small>${escapeHtml(hlEntry.eventName)}</small></div>
                   </a>
                   <span class="aw-hl-tag">${escapeHtml(hlEntry.detail)}</span>
                 </div>
                 <p class="aw-desc">${escapeHtml(hlMeta.desc)}</p>
                 <div class="aw-hl-actions">
-                  ${hlEntry.replayId ? `<button type="button" class="aw-play-hl-btn" data-aw-play-hl="${yr}">▶ Assistir lance no Replay 2D</button>` : ""}
+                  ${hlEntry.replayId ? `<button type="button" class="aw-play-hl-btn" data-aw-play-hl="${yr}">▶ Assistir lance no Replay 2D / 3D</button>` : ""}
                   ${hlEntry.matchId ? `<a class="lt-btn lt-btn-ghost" href="#partida/${encodeURIComponent(hlEntry.matchId)}/overview">Abrir página da partida →</a>` : ""}
                 </div>` : `<div class="aw-open-state large"><span>Em aberto</span><small>Sem demos completas gravadas na temporada ${yr} para eleição do Highlight.</small></div>`}
             </div>
           </article>`;
 
         body = `${yearBar}
+          ${top10Block}
+          <div class="section-heading spaced"><div><span>PREMIAÇÕES ANUAIS · ${yr}</span><h2>HLTPC Annual Awards ${yr}</h2></div></div>
           <div class="aw-hero-grid">
             ${heroMetas.map((meta) => `
               <article class="aw-card is-hero">
@@ -2611,21 +2738,40 @@
         </div></div>`;
     }
 
-    host.innerHTML = `
-      <header class="page-heading">
-        <span>HALL DA FAMA HLTPC</span>
-        <h1>Rankings & Títulos</h1>
-        <p>Títulos oficiais, Majors, torneios Resenha, medalhas MVP, premiação anual Awards e lideranças individuais.</p>
-      </header>
+    const rankingsSubSection = isAwardsSection ? "" : `
       <div class="rk-kpi-strip">
         <article><small>TÍTULOS OFICIAIS</small><b>${finishedOfficialCount}</b><span>edições concluídas</span></article>
         <article class="is-gold"><small>MAJORS</small><b>${finishedMajorsCount}</b><span>títulos máximos</span></article>
         <article class="is-resenha"><small>TORNEIOS RESENHA</small><b>${finishedResenhaCount}</b><span>edições resenha</span></article>
         <article><small>MEDALHAS MVP</small><b>${totalOfficialMvps}${totalResenhaMvps ? ` <em>+${totalResenhaMvps}R</em>` : ""}</b><span>oficiais · resenha</span></article>
       </div>
-      <nav class="lt-nav-tabs rk-tabs" aria-label="Categorias de ranking">
-        ${navTabs.map(([key, label, icon]) => `<a class="${validTab === key ? "active" : ""}" href="#rankings/${key}">${ltIcon(icon)}<span>${label}</span></a>`).join("")}
+      <nav class="lt-nav-tabs rk-tabs" aria-label="Filtros de ranking">
+        ${rankingFilterTabs.map(([key, label, icon]) => `<a class="${validTab === key ? "active" : ""}" href="#rankings/${key}">${ltIcon(icon)}<span>${label}</span></a>`).join("")}
+      </nav>`;
+
+    host.innerHTML = `
+      <header class="page-heading">
+        <span>MEMÓRIA DO TAMPICOUNTERS</span>
+        <h1>Hall da Fama</h1>
+        <p>Premiações anuais Awards, Top 10 por temporada e os rankings históricos de títulos, Majors, MVPs e estatísticas.</p>
+      </header>
+      <nav class="hof-subtabs" aria-label="Seções do Hall da Fama">
+        <a class="hof-subtab is-awards ${isAwardsSection ? "active" : ""}" href="#rankings/awards">
+          <span class="hof-subtab-icon">${ltIcon("trophy")}</span>
+          <div>
+            <strong>Awards &amp; Top 10</strong>
+            <small>Melhores do ano, pódio e troféus por temporada</small>
+          </div>
+        </a>
+        <a class="hof-subtab ${!isAwardsSection ? "active" : ""}" href="#rankings/official">
+          <span class="hof-subtab-icon">${ltIcon("activity")}</span>
+          <div>
+            <strong>Rankings Históricos</strong>
+            <small>Títulos oficiais, Majors, Resenha, MVPs e Stats</small>
+          </div>
+        </a>
       </nav>
+      ${rankingsSubSection}
       <div class="rk-stage lt-fade-in">${body}</div>`;
 
     host.querySelectorAll("[data-rk-scope]").forEach((btn) => btn.addEventListener("click", () => {
@@ -2871,14 +3017,15 @@
 
   function navigate() {
     const requested = location.hash.slice(1) || "inicio";
-    const [requestedRoute, parameter, detail] = requested.split("/");
+    const [rawRoute, parameter, detail] = requested.split("/");
+    const requestedRoute = rawRoute === "hall-da-fama" || rawRoute === "awards" ? "rankings" : rawRoute;
     const route = document.querySelector(`[data-view="${CSS.escape(requestedRoute)}"]`) ? requestedRoute : "inicio";
     const pageKey = route === "rankings" ? "rankings" : `${route}:${decodeURIComponent(parameter || "")}`;
     const sameEntityTabSwitch = Boolean(lastNavigationPage && lastNavigationPage === pageKey);
     const prevScrollY = window.scrollY;
 
     if (route === "rankings") {
-      renderRankingsPage(parameter || "official");
+      renderRankingsPage(parameter || "awards");
     }
     if (route === "jogador" && parameter) {
       const player = decodeURIComponent(parameter);
