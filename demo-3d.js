@@ -20,34 +20,37 @@ const SOUND_BUFFERS = new Map();
 const SOUND_PENDING = new Map();
 let SHARED_FX = null;
 
-// Atmosfera calibrada para contraste cinematográfico estilo CS2/RoundIQ (sol quente vibrante + sombras frias profundas)
+// Atmosfera fiel ao CS2 (AgX + sol dourado quente + sombras frias profundas + horizonte limpo sem névoa lavada)
 const MAP_ATMOSPHERE = {
-  de_dust2:    { skyTop: 0x2e6fc0, skyHorizon: 0xdbe6f2, fog: 0xd8d0c0, fogDensity: 0.00018, hemiSky: 0x82b6f0, hemiGround: 0x241b14, hemiInt: 0.40, sunColor: 0xffcf7a, sunInt: 3.20, sunPos: [58, 66, 28], fillColor: 0x72a4e2, fillInt: 0.14 },
-  de_mirage:   { skyTop: 0x306fbe, skyHorizon: 0xdfd8c8, fog: 0xd4cab4, fogDensity: 0.00019, hemiSky: 0x86b4ec, hemiGround: 0x261c14, hemiInt: 0.40, sunColor: 0xffce78, sunInt: 3.15, sunPos: [54, 66, 36], fillColor: 0x76a6e0, fillInt: 0.14 },
-  de_anubis:   { skyTop: 0x2d69b8, skyHorizon: 0xe0d2bc, fog: 0xd2c4aa, fogDensity: 0.00019, hemiSky: 0x84b2ea, hemiGround: 0x261c12, hemiInt: 0.40, sunColor: 0xffcc74, sunInt: 3.10, sunPos: [52, 70, 34], fillColor: 0x72a0de, fillInt: 0.14 },
-  de_inferno:  { skyTop: 0x3876c2, skyHorizon: 0xdbe2e8, fog: 0xcbc9c0, fogDensity: 0.00020, hemiSky: 0x94c2f2, hemiGround: 0x28211b, hemiInt: 0.46, sunColor: 0xffdc9e, sunInt: 2.95, sunPos: [50, 66, 30], fillColor: 0x7caae2, fillInt: 0.16 },
-  de_ancient:  { skyTop: 0x426272, skyHorizon: 0xaabcb4, fog: 0x93a89f, fogDensity: 0.00038, hemiSky: 0xb8d2cc, hemiGround: 0x1d261c, hemiInt: 0.54, sunColor: 0xf4f4d4, sunInt: 2.60, sunPos: [46, 72, 28], fillColor: 0x7ca0b2, fillInt: 0.20 },
-  de_nuke:     { skyTop: 0x3f6fa6, skyHorizon: 0xc9d7e4, fog: 0xb7c6d4, fogDensity: 0.00020, hemiSky: 0xc0d8f2, hemiGround: 0x262e38, hemiInt: 0.48, sunColor: 0xffeed0, sunInt: 2.85, sunPos: [56, 72, 38], fillColor: 0x80acd8, fillInt: 0.18 },
-  de_cache:    { skyTop: 0x466b8c, skyHorizon: 0xc2cdd6, fog: 0xb0bcc6, fogDensity: 0.00024, hemiSky: 0xbed0e2, hemiGround: 0x282f34, hemiInt: 0.48, sunColor: 0xf8e6c4, sunInt: 2.80, sunPos: [52, 68, 32], fillColor: 0x7aa0be, fillInt: 0.18 },
-  de_overpass: { skyTop: 0x3e6da2, skyHorizon: 0xcad6e2, fog: 0xb8c4d0, fogDensity: 0.00022, hemiSky: 0xc0d8ee, hemiGround: 0x262c27, hemiInt: 0.48, sunColor: 0xffe6c0, sunInt: 2.85, sunPos: [54, 70, 32], fillColor: 0x7ea8d2, fillInt: 0.18 },
-  de_train:    { skyTop: 0x385c7e, skyHorizon: 0xb4c2ce, fog: 0xa2b0bc, fogDensity: 0.00028, hemiSky: 0xb2c8de, hemiGround: 0x222830, hemiInt: 0.52, sunColor: 0xf2e8d0, sunInt: 2.65, sunPos: [50, 66, 30], fillColor: 0x7898b8, fillInt: 0.20 },
-  de_vertigo:  { skyTop: 0x3c76ba, skyHorizon: 0xd4e2f0, fog: 0xc2d2e2, fogDensity: 0.00018, hemiSky: 0xc8dff8, hemiGround: 0x2e353d, hemiInt: 0.46, sunColor: 0xffebc8, sunInt: 2.95, sunPos: [58, 74, 34], fillColor: 0x80acda, fillInt: 0.18 },
-  default:     { skyTop: 0x3e6ea6, skyHorizon: 0xc6d3e0, fog: 0xb4c2d0, fogDensity: 0.00022, hemiSky: 0xbed4ec, hemiGround: 0x282e36, hemiInt: 0.48, sunColor: 0xffe6c0, sunInt: 2.85, sunPos: [52, 70, 32], fillColor: 0x7aa4d0, fillInt: 0.18 }
+  de_dust2:    { skyTop: 0x1d5fb8, skyHorizon: 0xbcd6ef, fog: 0xc2d6ea, fogDensity: 0.000042, hemiSky: 0x6ea6ec, hemiGround: 0x261a10, hemiInt: 0.34, sunColor: 0xffd07a, sunInt: 2.75, sunPos: [48, 54, 34], fillColor: 0x6094d8, fillInt: 0.10 },
+  de_mirage:   { skyTop: 0x1f62bc, skyHorizon: 0xc2d6ea, fog: 0xc4d4e4, fogDensity: 0.000045, hemiSky: 0x72a6ea, hemiGround: 0x281b10, hemiInt: 0.34, sunColor: 0xffce76, sunInt: 2.75, sunPos: [46, 56, 36], fillColor: 0x6496d6, fillInt: 0.10 },
+  de_anubis:   { skyTop: 0x1c5bb2, skyHorizon: 0xc8d4e0, fog: 0xc6d0dc, fogDensity: 0.000045, hemiSky: 0x70a2e6, hemiGround: 0x281b0f, hemiInt: 0.34, sunColor: 0xffcc70, sunInt: 2.70, sunPos: [46, 58, 34], fillColor: 0x6092d4, fillInt: 0.10 },
+  de_inferno:  { skyTop: 0x2668be, skyHorizon: 0xc6d8ea, fog: 0xc2d0dc, fogDensity: 0.000050, hemiSky: 0x82b4ec, hemiGround: 0x2a1f16, hemiInt: 0.38, sunColor: 0xffd992, sunInt: 2.65, sunPos: [44, 56, 30], fillColor: 0x6c9ed8, fillInt: 0.12 },
+  de_ancient:  { skyTop: 0x355868, skyHorizon: 0x9ab0a8, fog: 0x8aa098, fogDensity: 0.000140, hemiSky: 0xa6c4be, hemiGround: 0x192218, hemiInt: 0.46, sunColor: 0xf4f0cc, sunInt: 2.35, sunPos: [44, 64, 28], fillColor: 0x6c92a4, fillInt: 0.14 },
+  de_nuke:     { skyTop: 0x2e62a0, skyHorizon: 0xbcd0e2, fog: 0xb2c4d6, fogDensity: 0.000055, hemiSky: 0xa8c8ea, hemiGround: 0x222a34, hemiInt: 0.40, sunColor: 0xffebc6, sunInt: 2.55, sunPos: [50, 62, 36], fillColor: 0x709ed0, fillInt: 0.12 },
+  de_cache:    { skyTop: 0x365e84, skyHorizon: 0xb6c6d2, fog: 0xaab8c4, fogDensity: 0.000065, hemiSky: 0xaac2d8, hemiGround: 0x242b30, hemiInt: 0.42, sunColor: 0xf8e2bc, sunInt: 2.50, sunPos: [48, 60, 32], fillColor: 0x6c94b4, fillInt: 0.12 },
+  de_overpass: { skyTop: 0x2e629c, skyHorizon: 0xbecde0, fog: 0xb4c2d0, fogDensity: 0.000055, hemiSky: 0xacc8e6, hemiGround: 0x222822, hemiInt: 0.40, sunColor: 0xffe4b8, sunInt: 2.55, sunPos: [48, 60, 32], fillColor: 0x6e9cc8, fillInt: 0.12 },
+  de_train:    { skyTop: 0x2c5074, skyHorizon: 0xa8b8c8, fog: 0x9caab8, fogDensity: 0.000080, hemiSky: 0xa2b8d0, hemiGround: 0x1e242c, hemiInt: 0.44, sunColor: 0xf0e4c8, sunInt: 2.40, sunPos: [46, 58, 30], fillColor: 0x6888aa, fillInt: 0.14 },
+  de_vertigo:  { skyTop: 0x2868b8, skyHorizon: 0xc4d8ee, fog: 0xbacde2, fogDensity: 0.000042, hemiSky: 0xb4d2f2, hemiGround: 0x283038, hemiInt: 0.38, sunColor: 0xffe6bc, sunInt: 2.65, sunPos: [52, 64, 34], fillColor: 0x709ed4, fillInt: 0.12 },
+  default:     { skyTop: 0x2b62a6, skyHorizon: 0xbcd0e2, fog: 0xb4c4d4, fogDensity: 0.000055, hemiSky: 0xa4c4e4, hemiGround: 0x242a32, hemiInt: 0.40, sunColor: 0xffe2b4, sunInt: 2.55, sunPos: [48, 60, 32], fillColor: 0x6a96c6, fillInt: 0.12 }
 };
 
-// 11 lóbulos volumétricos reais (~7.0m largura × ~3.6m altura -> fecha passagens inteiras igual no CS2!)
+// 14 lóbulos volumétricos algodoados estilo CS2/RoundIQ (núcleo opaco + saia no chão + cúpula assimétrica!)
 const SMOKE_LOBE_OFFSETS = [
-  { x:  0.00, y: 1.55, z:  0.00, s: 1.95, p: 0.0 },
-  { x:  1.65, y: 1.25, z:  0.75, s: 1.62, p: 0.9 },
-  { x: -1.60, y: 1.30, z:  0.85, s: 1.65, p: 1.8 },
-  { x:  1.35, y: 1.20, z: -1.45, s: 1.58, p: 2.7 },
-  { x: -1.40, y: 1.25, z: -1.35, s: 1.62, p: 3.6 },
-  { x:  0.15, y: 1.22, z:  1.72, s: 1.54, p: 4.5 },
-  { x: -0.20, y: 1.22, z: -1.68, s: 1.52, p: 5.4 },
-  { x:  0.65, y: 2.55, z:  0.55, s: 1.48, p: 6.3 },
-  { x: -0.75, y: 2.48, z: -0.60, s: 1.46, p: 7.2 },
-  { x: -0.65, y: 2.42, z:  0.65, s: 1.42, p: 8.1 },
-  { x:  0.72, y: 2.45, z: -0.58, s: 1.42, p: 9.0 }
+  { x:  0.00, y: 1.48, z:  0.00, s: 2.15, p: 0.0 },
+  { x:  1.65, y: 1.15, z:  0.72, s: 1.65, p: 0.8 },
+  { x: -1.62, y: 1.18, z:  0.82, s: 1.68, p: 1.6 },
+  { x:  1.38, y: 1.12, z: -1.42, s: 1.62, p: 2.4 },
+  { x: -1.42, y: 1.16, z: -1.32, s: 1.64, p: 3.2 },
+  { x:  0.18, y: 1.10, z:  1.75, s: 1.56, p: 4.0 },
+  { x: -0.22, y: 1.12, z: -1.72, s: 1.55, p: 4.8 },
+  { x:  0.78, y: 2.38, z:  0.58, s: 1.52, p: 5.6 },
+  { x: -0.82, y: 2.32, z: -0.62, s: 1.50, p: 6.4 },
+  { x: -0.68, y: 2.28, z:  0.72, s: 1.46, p: 7.2 },
+  { x:  0.75, y: 2.30, z: -0.64, s: 1.46, p: 8.0 },
+  { x:  0.05, y: 2.75, z:  0.08, s: 1.38, p: 8.8 },
+  { x:  2.10, y: 0.88, z: -0.35, s: 1.28, p: 9.6 },
+  { x: -2.05, y: 0.90, z:  0.30, s: 1.28, p: 10.4 }
 ];
 
 const FLAME_OFFSETS = [
@@ -166,7 +169,7 @@ function loadWeapon3DModel(key) {
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const urls = [`./assets/weapons-3d/${encodeURIComponent(key)}.glb?v=7`, `/api/weapons-3d/${encodeURIComponent(key)}.glb`];
+  const urls = [`./assets/weapons-3d/${encodeURIComponent(key)}.glb?v=8`, `/api/weapons-3d/${encodeURIComponent(key)}.glb`];
 
   const prom = (async () => {
     for (const url of urls) {
@@ -423,15 +426,16 @@ function createXrayOutlineMaterial(side) {
   });
 }
 
-function createVolumetricSmokeMaterial(tintHex = 0xdbe2ea) {
+function createVolumetricSmokeMaterial(tintHex = 0xedf2f7) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime:    { value: 0 },
       uSeed:    { value: 0 },
-      uOpacity: { value: 0.82 },
-      uSunDir:  { value: new THREE.Vector3(0.55, 0.76, 0.34).normalize() },
+      uOpacity: { value: 0.94 },
+      uSunDir:  { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() },
       uLitCol:  { value: new THREE.Color(tintHex) },
-      uShadCol: { value: new THREE.Color(tintHex).multiplyScalar(0.58) }
+      uMidCol:  { value: new THREE.Color(0xc2ccd8) },
+      uShadCol: { value: new THREE.Color(0x6d7c8e) }
     },
     vertexShader: `
       uniform float uTime;
@@ -441,10 +445,13 @@ function createVolumetricSmokeMaterial(tintHex = 0xdbe2ea) {
       varying vec3 vLocalPos;
       varying float vCamDist;
       void main() {
-        float w = sin(position.x * 3.1 + uSeed + uTime * 0.42)
-                * cos(position.y * 2.7 - uTime * 0.32)
-                * sin(position.z * 3.3 + uSeed * 1.3);
-        vec3 displaced = position * (1.0 + w * 0.18);
+        // Deforma organicamente a silhueta em múltiplos harmônicos para parecer tufos de nuvem (zero bolha lisa!)
+        float w1 = sin(position.x * 3.4 + uSeed + uTime * 0.36)
+                 * cos(position.y * 3.1 - uTime * 0.28)
+                 * sin(position.z * 3.6 + uSeed * 1.4);
+        float w2 = cos(position.x * 6.2 - position.z * 5.8 + uSeed * 2.1 + uTime * 0.22)
+                 * sin(position.y * 5.4 + uSeed);
+        vec3 displaced = position * (1.0 + w1 * 0.22 + w2 * 0.11);
         vLocalPos = displaced;
         vec4 worldPos = modelMatrix * vec4(displaced, 1.0);
         vWorldNormal = normalize(mat3(modelMatrix) * normal);
@@ -460,6 +467,7 @@ function createVolumetricSmokeMaterial(tintHex = 0xdbe2ea) {
       uniform float uOpacity;
       uniform vec3 uSunDir;
       uniform vec3 uLitCol;
+      uniform vec3 uMidCol;
       uniform vec3 uShadCol;
       varying vec3 vWorldNormal;
       varying vec3 vViewDir;
@@ -486,9 +494,9 @@ function createVolumetricSmokeMaterial(tintHex = 0xdbe2ea) {
       float fbm(vec3 p) {
         float v = 0.0;
         float a = 0.54;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
           v += a * noise(p);
-          p = p * 2.04 + vec3(1.7, -1.2, 0.9);
+          p = p * 2.06 + vec3(1.7, -1.2, 0.9);
           a *= 0.5;
         }
         return v;
@@ -498,16 +506,20 @@ function createVolumetricSmokeMaterial(tintHex = 0xdbe2ea) {
         vec3 n = normalize(vWorldNormal);
         vec3 v = normalize(vViewDir);
         float ndv = clamp(abs(dot(n, v)), 0.0, 1.0);
-        // Miolo 100% OPACO igual smoke real do CS2 (tampa visão completamente!), borda macia esfumaçada
-        float coreMask = smoothstep(0.06, 0.44, ndv);
-        float nearFade = smoothstep(0.35, 1.45, vCamDist);
-        float puff = fbm(vLocalPos * 2.4 + vec3(uSeed, -uTime * 0.14, uSeed * 0.5));
-        float density = clamp(coreMask * (0.86 + puff * 0.34), 0.0, 1.0);
-        float heightShade = clamp(vLocalPos.y * 0.35 + 0.65, 0.35, 1.0);
-        float lit = clamp((dot(n, uSunDir) * 0.45 + 0.55) * heightShade + (puff - 0.5) * 0.28, 0.0, 1.0);
-        vec3 col = mix(uShadCol, uLitCol, lit);
-        float alpha = clamp(density * nearFade * uOpacity, 0.0, 0.99);
-        if (alpha < 0.02) discard;
+        float puff = fbm(vLocalPos * 2.8 + vec3(uSeed, -uTime * 0.12, uSeed * 0.6));
+        float detail = fbm(vLocalPos * 5.6 - vec3(uSeed * 0.4, uTime * 0.18, uSeed));
+        // Recorte algodoado na silhueta (tufos macios de fumaça, núcleo 100% opaco!)
+        float edgeMask = smoothstep(0.14, 0.54, ndv + (puff - 0.45) * 0.42);
+        float nearFade = smoothstep(0.32, 1.35, vCamDist);
+        // Iluminação de nuvem CS2: topo iluminado branco-prateado, base sombra azulada fria!
+        float sunWrap = clamp(dot(n, uSunDir) * 0.55 + 0.52, 0.0, 1.0);
+        float upShade = clamp(n.y * 0.42 + 0.58, 0.15, 1.0);
+        float lit = clamp(sunWrap * 0.65 + upShade * 0.35 + (puff - 0.48) * 0.34 + (detail - 0.5) * 0.18, 0.0, 1.0);
+        vec3 col = lit < 0.52
+          ? mix(uShadCol, uMidCol, lit / 0.52)
+          : mix(uMidCol, uLitCol, (lit - 0.52) / 0.48);
+        float alpha = clamp(edgeMask * nearFade * uOpacity, 0.0, 0.995);
+        if (alpha < 0.025) discard;
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -1024,11 +1036,12 @@ export class Demo3DEngine {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    // AgX preserva o ocre dourado do deserto e o azul do céu sem lavar para branco (idêntico ao CS2!)
+    this.renderer.toneMapping = THREE.AgXToneMapping !== undefined ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    // CHAVE DOS 60 FPS: a sombra solar 2K do mapa é estática — calculada UMA vez ao carregar o mapa!
+    // CHAVE DOS 60 FPS: a sombra solar 4K do mapa é estática — calculada UMA vez ao carregar o mapa (0.00ms/frame)!
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.autoClear = false;
 
@@ -1044,21 +1057,21 @@ export class Demo3DEngine {
     this.skyDome = createSkyDome(atmo.skyTop, atmo.skyHorizon);
     this.scene.add(this.skyDome);
 
-    this.scene.add(new THREE.AmbientLight(0xfff6ea, 0.05));
+    this.scene.add(new THREE.AmbientLight(0xfff6ea, 0.02));
     this.scene.add(new THREE.HemisphereLight(atmo.hemiSky, atmo.hemiGround, atmo.hemiInt));
 
     const sun = new THREE.DirectionalLight(atmo.sunColor, atmo.sunInt);
     sun.position.set(...atmo.sunPos);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(4096, 4096);
     sun.shadow.camera.near = 5;
     sun.shadow.camera.far = 260;
     sun.shadow.camera.left = -65;
     sun.shadow.camera.right = 65;
     sun.shadow.camera.top = 65;
     sun.shadow.camera.bottom = -65;
-    sun.shadow.bias = -0.00055;
-    sun.shadow.normalBias = 0.045;
+    sun.shadow.bias = -0.00038;
+    sun.shadow.normalBias = 0.032;
     this.scene.add(sun);
     this.scene.add(sun.target);
     this.sunLight = sun;
@@ -1261,7 +1274,7 @@ export class Demo3DEngine {
       this.renderer.shadowMap.enabled = true;
       if (this.sunLight) {
         this.sunLight.castShadow = true;
-        this.sunLight.shadow.mapSize.set(2048, 2048);
+        this.sunLight.shadow.mapSize.set(4096, 4096);
         this.sunLight.shadow.map?.dispose();
         this.sunLight.shadow.map = null;
       }
@@ -1271,7 +1284,7 @@ export class Demo3DEngine {
       this.renderer.shadowMap.enabled = true;
       if (this.sunLight) {
         this.sunLight.castShadow = true;
-        this.sunLight.shadow.mapSize.set(1024, 1024);
+        this.sunLight.shadow.mapSize.set(2048, 2048);
         this.sunLight.shadow.map?.dispose();
         this.sunLight.shadow.map = null;
       }
@@ -1398,31 +1411,64 @@ export class Demo3DEngine {
     }
 
     const wpnBone = clone.getObjectByName("wpn") || clone.getObjectByName("hand_R");
+    // wpnOffsetSlot sincroniza com `<weaponNode> > weapon > weapon_offset` animado pelo CS2 (corrige Butterfly, Classic, Karambit, etc.!)
+    const wpnOffsetSlot = new THREE.Group();
     const weaponSlot = new THREE.Group();
     // Desfaz a conversão dupla Z-up -> Y-up entre o osso wpn (Source 2) e o .glb da arma (glTF Y-up)!
     weaponSlot.quaternion.set(0.5, 0.5, 0.5, 0.5);
-    if (wpnBone) wpnBone.add(weaponSlot);
+    wpnOffsetSlot.add(weaponSlot);
+    if (wpnBone) wpnBone.add(wpnOffsetSlot);
 
-    // Slot da mão esquerda (hand_L): segura o isqueiro aceso da Molotov ou a 2ª pistola das Dual Berettas!
-    const handLBone = clone.getObjectByName("hand_L");
-    const leftWeaponSlot = new THREE.Group();
-    if (handLBone) handLBone.add(leftWeaponSlot);
+    // Mapeia todos os nós `weapon_offset` animados em fp_ct/fp_t (Butterfly, Karambit, M9, Classic, etc.)
+    const weaponOffsetNodes = new Map();
+    for (const child of clone.children) {
+      const offNode = child.getObjectByName("weapon_offset");
+      if (offNode) weaponOffsetNodes.set(child.name, offNode);
+    }
 
-    // Chamas vivas para Molotov (uma no isqueiro na mão esquerda, outra no pavio da garrafa)
+    // Slots oficiais da Valve para Molotov em 2 mãos (`molotov > weapon > weapon_hand_r` + `weapon_hand_l > lighter`)!
+    const molotovRoot = clone.children.find((c) => c.name === "molotov");
+    const molotovHandR = molotovRoot?.getObjectByName("weapon_hand_r") || null;
+    const molotovLighterNode = molotovRoot?.getObjectByName("lighter") || molotovRoot?.getObjectByName("weapon_hand_l") || null;
+    const molotovFlameNode = molotovRoot?.getObjectByName("lighter_flame") || molotovLighterNode;
+    const molotovRSlot = new THREE.Group();
+    molotovRSlot.quaternion.set(0.5, 0.5, 0.5, 0.5);
+    molotovRSlot.visible = false;
+    if (molotovHandR) molotovHandR.add(molotovRSlot);
+
+    const molotovLSlot = new THREE.Group();
+    molotovLSlot.quaternion.set(0.5, 0.5, 0.5, 0.5);
+    molotovLSlot.visible = false;
+    if (molotovLighterNode) molotovLighterNode.add(molotovLSlot);
+
+    // Chamas vivas da Molotov acopladas direto nos ossos oficiais `lighter_flame` e `molotov_rag_jiggle`!
     const lighterFlame = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: fx.flameTex, color: 0xffb347, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.SpriteMaterial({ map: fx.flameTex, color: 0xffb347, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    lighterFlame.scale.set(0.055, 0.085, 1);
+    lighterFlame.scale.set(0.048, 0.078, 1);
     lighterFlame.visible = false;
-    leftWeaponSlot.add(lighterFlame);
+    if (molotovFlameNode) molotovFlameNode.add(lighterFlame);
 
     const ragFlame = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: fx.flameTex, color: 0xff9f38, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.SpriteMaterial({ map: fx.flameTex, color: 0xff9f38, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    ragFlame.scale.set(0.085, 0.12, 1);
-    ragFlame.position.set(0, 0.19, 0.02);
+    ragFlame.scale.set(0.078, 0.115, 1);
+    ragFlame.position.set(0, 0.204, 0);
     ragFlame.visible = false;
-    weaponSlot.add(ragFlame);
+    molotovRSlot.add(ragFlame);
+
+    // Slots oficiais da Valve para Dual Berettas (`elite > weapon > weapon_hand_r` + `weapon_hand_l`)!
+    const eliteRoot = clone.children.find((c) => c.name === "elite");
+    const eliteHandR = eliteRoot?.getObjectByName("weapon_hand_r") || null;
+    const eliteHandL = eliteRoot?.getObjectByName("weapon_hand_l") || null;
+    const eliteRSlot = new THREE.Group();
+    eliteRSlot.quaternion.set(0.5, 0.5, 0.5, 0.5);
+    eliteRSlot.visible = false;
+    if (eliteHandR) eliteHandR.add(eliteRSlot);
+    const eliteLSlot = new THREE.Group();
+    eliteLSlot.quaternion.set(0.5, 0.5, 0.5, 0.5);
+    eliteLSlot.visible = false;
+    if (eliteHandL) eliteHandL.add(eliteLSlot);
 
     vm.fpRigContainer.add(clone);
     vm.rigsBySide.set(side, {
@@ -1430,11 +1476,15 @@ export class Demo3DEngine {
       mixer,
       actions,
       wpnBone,
+      wpnOffsetSlot,
       weaponSlot,
-      handLBone,
-      leftWeaponSlot,
+      weaponOffsetNodes,
+      molotovRSlot,
+      molotovLSlot,
       lighterFlame,
       ragFlame,
+      eliteRSlot,
+      eliteLSlot,
       curActionName: "",
       attachedWeaponKey: ""
     });
@@ -1624,9 +1674,9 @@ export class Demo3DEngine {
           if (m.emissive && (m.emissive.r > 0 || m.emissive.g > 0 || m.emissive.b > 0)) {
             m.emissiveIntensity = Math.min(m.emissiveIntensity ?? 1, 0.22);
           }
-          if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.82);
+          if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.78);
           if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.14);
-          if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.22;
+          if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.15;
           if (m.normalMap) {
             m.normalScale = new THREE.Vector2(0.85, 0.85);
             m.normalMap.anisotropy = maxAniso;
@@ -2350,19 +2400,22 @@ export class Demo3DEngine {
           const bloom = clamp(age / 0.72, 0, 1);
           const easeBloom = 1 - Math.pow(1 - bloom, 3);
           const fade = remain < 0.14 ? remain / 0.14 : 1;
-          const tint = ev.side === "CT" ? 0xd0dae6 : 0xdedad2;
-          const op = clamp(0.99 * fade * (0.40 + 0.60 * easeBloom), 0, 0.99);
+          const tintLit = ev.side === "CT" ? 0xeaf2fa : 0xf4f0e8;
+          const tintMid = ev.side === "CT" ? 0xbecad8 : 0xcbc7be;
+          const tintShad = ev.side === "CT" ? 0x67788c : 0x73706a;
+          const op = clamp(0.995 * fade * (0.44 + 0.56 * easeBloom), 0, 0.995);
 
           for (const lb of slot.lobes) {
             const lf = lb.lf;
-            const r = 1.68 * lf.s * (0.30 + 0.70 * easeBloom);
+            const r = 1.66 * lf.s * (0.30 + 0.70 * easeBloom);
             lb.mesh.position.set(lf.x * easeBloom, lf.y * easeBloom, lf.z * easeBloom);
-            lb.mesh.scale.set(r * 1.14, r * 0.86, r * 1.14);
+            lb.mesh.scale.set(r * 1.15, r * 0.88, r * 1.15);
             lb.mat.uniforms.uTime.value = nowSec;
             lb.mat.uniforms.uSeed.value = lf.p + (ev.tick % 17);
             lb.mat.uniforms.uOpacity.value = op;
-            lb.mat.uniforms.uLitCol.value.setHex(tint);
-            lb.mat.uniforms.uShadCol.value.setHex(tint).multiplyScalar(0.54);
+            lb.mat.uniforms.uLitCol.value.setHex(tintLit);
+            lb.mat.uniforms.uMidCol.value.setHex(tintMid);
+            lb.mat.uniforms.uShadCol.value.setHex(tintShad);
           }
         } else if (ev.type === "fire" && fireIdx < this.firePool.length) {
           const slot = this.firePool[fireIdx++];
@@ -2731,46 +2784,61 @@ export class Demo3DEngine {
       vm.activeFpSet = prof.fpSet;
     }
 
-    // Sincroniza arma 3D real no osso `wpn` (e isqueiro da Molotov / 2ª pistola na mão esquerda `hand_L`!)
+    // Sincroniza arma 3D real nos ossos oficiais da Valve:
+    // - Molotov -> `molotov > weapon > weapon_hand_r` (garrafa) + `weapon_hand_l > lighter` (isqueiro) + `lighter_flame`!
+    // - Dual Berettas -> `elite > weapon > weapon_hand_r` + `weapon_hand_l`!
+    // - Todas as demais (incluindo Butterfly, Karambit, Classic, M9) -> `wpn > wpnOffsetSlot` sincronizado com `weapon_offset`!
     if (activeRig && activeRig.attachedWeaponKey !== wKey) {
       activeRig.attachedWeaponKey = wKey;
-      // Preserva ragFlame / lighterFlame ao limpar
-      for (const ch of [...activeRig.weaponSlot.children]) {
-        if (ch !== activeRig.ragFlame) activeRig.weaponSlot.remove(ch);
+      activeRig.weaponSlot.clear();
+      for (const ch of [...activeRig.molotovRSlot.children]) {
+        if (ch !== activeRig.ragFlame) activeRig.molotovRSlot.remove(ch);
       }
-      for (const ch of [...activeRig.leftWeaponSlot.children]) {
-        if (ch !== activeRig.lighterFlame) activeRig.leftWeaponSlot.remove(ch);
-      }
+      activeRig.molotovLSlot.clear();
+      activeRig.eliteRSlot.clear();
+      activeRig.eliteLSlot.clear();
+
+      const isMolotov = wKey === "molotov";
+      const isElite = wKey === "elite";
+      activeRig.wpnOffsetSlot.visible = !isMolotov && !isElite;
+      activeRig.molotovRSlot.visible = isMolotov;
+      activeRig.molotovLSlot.visible = isMolotov;
+      activeRig.eliteRSlot.visible = isElite;
+      activeRig.eliteLSlot.visible = isElite;
       if (activeRig.lighterFlame) activeRig.lighterFlame.visible = false;
       if (activeRig.ragFlame) activeRig.ragFlame.visible = false;
 
-      loadWeapon3DModel(wKey).then((entry) => {
-        if (this.disposed || !entry || activeRig.attachedWeaponKey !== wKey) return;
-        for (const ch of [...activeRig.weaponSlot.children]) {
-          if (ch !== activeRig.ragFlame) activeRig.weaponSlot.remove(ch);
-        }
-        const wClone = entry.raw.clone(true);
-        const off = getWeaponGripOffset(wKey);
-        wClone.position.set(off[0], off[1], off[2]);
-        activeRig.weaponSlot.add(wClone);
-      });
-
-      // Molotov: acopla isqueiro oficial (`molotov_lighter.glb`) na mão esquerda (`hand_L`) + chamas vivas!
-      if (wKey === "molotov") {
+      if (isMolotov) {
+        loadWeapon3DModel("molotov").then((entry) => {
+          if (this.disposed || !entry || activeRig.attachedWeaponKey !== "molotov") return;
+          for (const ch of [...activeRig.molotovRSlot.children]) {
+            if (ch !== activeRig.ragFlame) activeRig.molotovRSlot.remove(ch);
+          }
+          activeRig.molotovRSlot.add(entry.raw.clone(true));
+          if (activeRig.ragFlame) activeRig.ragFlame.visible = true;
+        });
         loadWeapon3DModel("molotov_lighter").then((entry) => {
           if (this.disposed || !entry || activeRig.attachedWeaponKey !== "molotov") return;
-          for (const ch of [...activeRig.leftWeaponSlot.children]) {
-            if (ch !== activeRig.lighterFlame) activeRig.leftWeaponSlot.remove(ch);
-          }
-          const lighter = entry.centered.clone(true);
-          lighter.position.set(0.06, -0.015, 0.035);
-          lighter.rotation.set(0.15, Math.PI * 0.5, -Math.PI * 0.5);
-          activeRig.leftWeaponSlot.add(lighter);
-          if (activeRig.lighterFlame) {
-            activeRig.lighterFlame.position.set(0.085, 0.025, 0.04);
-            activeRig.lighterFlame.visible = true;
-          }
-          if (activeRig.ragFlame) activeRig.ragFlame.visible = true;
+          activeRig.molotovLSlot.clear();
+          activeRig.molotovLSlot.add(entry.raw.clone(true));
+          if (activeRig.lighterFlame) activeRig.lighterFlame.visible = true;
+        });
+      } else if (isElite) {
+        loadWeapon3DModel("elite").then((entry) => {
+          if (this.disposed || !entry || activeRig.attachedWeaponKey !== "elite") return;
+          activeRig.eliteRSlot.clear();
+          activeRig.eliteLSlot.clear();
+          activeRig.eliteRSlot.add(entry.raw.clone(true));
+          activeRig.eliteLSlot.add(entry.raw.clone(true));
+        });
+      } else {
+        loadWeapon3DModel(wKey).then((entry) => {
+          if (this.disposed || !entry || activeRig.attachedWeaponKey !== wKey) return;
+          activeRig.weaponSlot.clear();
+          const wClone = entry.raw.clone(true);
+          const off = getWeaponGripOffset(wKey);
+          wClone.position.set(off[0], off[1], off[2]);
+          activeRig.weaponSlot.add(wClone);
         });
       }
     }
@@ -2779,8 +2847,8 @@ export class Demo3DEngine {
     if (activeRig && activeRig.attachedWeaponKey === "molotov") {
       const f1 = 0.88 + Math.sin(nowSec * 24) * 0.14;
       const f2 = 0.86 + Math.cos(nowSec * 29) * 0.16;
-      if (activeRig.lighterFlame?.visible) activeRig.lighterFlame.scale.set(0.05 * f1, 0.082 * f2, 1);
-      if (activeRig.ragFlame?.visible) activeRig.ragFlame.scale.set(0.082 * f2, 0.118 * f1, 1);
+      if (activeRig.lighterFlame?.visible) activeRig.lighterFlame.scale.set(0.044 * f1, 0.074 * f2, 1);
+      if (activeRig.ragFlame?.visible) activeRig.ragFlame.scale.set(0.076 * f2, 0.112 * f1, 1);
     }
 
     // Eventos exatos do tick para disparar plant_c4 / draw / shoot / reload reais da Valve!
@@ -2811,6 +2879,22 @@ export class Demo3DEngine {
         this._playFpAction(activeRig, resolveFpAnimName(prof.fpSet, "idle", p.side), false, 0.14);
       }
       activeRig.mixer.update(Math.min(dt, 0.06));
+
+      // Sincroniza `wpnOffsetSlot` com o nó `weapon_offset` oficial da arma ativa (corrige Butterfly, Classic, Karambit, M9, etc.!)
+      const nodeAlias = wKey === "knife_ct" ? "knife_default_ct"
+        : wKey === "knife_t" ? "knife_default_t"
+        : wKey === "knife_m9_bayonet" ? "knife_m9"
+        : wKey === "galilar" ? "galil"
+        : wKey === "incgrenade" ? "incendiary"
+        : wKey;
+      const offNode = activeRig.weaponOffsetNodes?.get(nodeAlias);
+      if (offNode) {
+        activeRig.wpnOffsetSlot.position.copy(offNode.position);
+        activeRig.wpnOffsetSlot.quaternion.copy(offNode.quaternion);
+      } else {
+        activeRig.wpnOffsetSlot.position.set(0, 0, 0);
+        activeRig.wpnOffsetSlot.quaternion.identity();
+      }
       vm.fallbackAnchor.visible = false;
     } else {
       vm.fallbackAnchor.visible = true;

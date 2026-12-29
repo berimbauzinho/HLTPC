@@ -167,16 +167,16 @@ async function optimizeWeaponDoc({ rawGltf, outKey, sourceKey, keepLeftOnly = fa
   // 2) Filtra mão direita vs mão esquerda (Molotov isqueiro / Dual Berettas pistola esquerda)
   filterSideHandPrimitives(doc, sourceKey, keepLeftOnly);
 
-  // 3) Captura a translação oficial do osso de encaixe (`weapon` / `weapon_hand_l`!)
+  // 3) Captura a translação MUNDIAL oficial do osso de encaixe (`weapon` / `weapon_hand_l` -> sempre em espaço glTF Y-up!)
   let gripOffset = [0, 0, 0];
   if (keepLeftOnly) {
     for (const node of doc.getRoot().listNodes()) {
       const nm = node.getName();
-      if (nm === "weapon_hand_l" || nm === "lighter") {
-        const t = node.getTranslation();
-        if (t && t.length === 3 && (t[0] !== 0 || t[1] !== 0 || t[2] !== 0)) {
-          gripOffset = [t[0], t[1], t[2]];
-          break;
+      if (nm === "lighter" || nm === "weapon_hand_l") {
+        const wm = node.getWorldMatrix();
+        if (wm && (Math.abs(wm[12]) > 1e-5 || Math.abs(wm[13]) > 1e-5 || Math.abs(wm[14]) > 1e-5)) {
+          gripOffset = [wm[12], wm[13], wm[14]];
+          if (nm === "lighter") break;
         }
       }
     }
@@ -184,8 +184,8 @@ async function optimizeWeaponDoc({ rawGltf, outKey, sourceKey, keepLeftOnly = fa
     for (const node of doc.getRoot().listNodes()) {
       const nm = node.getName();
       if (nm === "weapon" || (sourceKey === "molotov" && nm === "weapon_hand_r")) {
-        const t = node.getTranslation();
-        if (t && t.length === 3) gripOffset = [t[0], t[1], t[2]];
+        const wm = node.getWorldMatrix();
+        if (wm) gripOffset = [wm[12], wm[13], wm[14]];
         if (nm === "weapon") break;
       }
     }

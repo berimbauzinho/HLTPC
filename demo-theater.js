@@ -692,7 +692,7 @@
 
   async function load3DModule() {
     if (!engine3DModulePromise) {
-      engine3DModulePromise = import("./demo-3d.js?v=17").catch((err) => {
+      engine3DModulePromise = import("./demo-3d.js?v=18").catch((err) => {
         engine3DModulePromise = null;
         throw err;
       });
@@ -745,6 +745,7 @@
     let lastRenderedKeyIdx = -1;
     let lastRenderedRoundIdx = -1;
     let lastKillFeedSig = "";
+    let lastHudSig = "";
     let lastHudPlayers = [];
     let rafId = null;
     let lastTs = 0;
@@ -895,6 +896,13 @@
     const ctx = canvas.getContext("2d");
     const stage3DEl = overlay.querySelector("[data-dt-stage-3d]");
     const hudEl = overlay.querySelector("[data-dt-hud]");
+    // Event delegation via pointerdown no container da sidebar -> clique 100% instantâneo mesmo em 32 Hz!
+    hudEl?.addEventListener("pointerdown", (e) => {
+      const btn = e.target?.closest?.("[data-dt-focus-player]");
+      if (!btn) return;
+      e.preventDefault();
+      focusPlayerByKey(btn.dataset.dtFocusPlayer, btn.dataset.dtFocusName);
+    });
     const killfeedEl = overlay.querySelector("[data-dt-killfeed]");
     const roundsStripEl = overlay.querySelector("[data-dt-rounds]");
     const drawerEl = overlay.querySelector("[data-dt-drawer]");
@@ -1425,6 +1433,12 @@
       if (topTScore) topTScore.textContent = String(scores.t);
       if (roundLblEl) roundLblEl.textContent = `R${round.number} · ${analysis.mapLabel}`;
 
+      // Só reconstrói o DOM da sidebar quando algo visível realmente muda (evita destruir botões 32x/seg!)
+      const hudSig = `${round.number}|${scores.ct}:${scores.t}|${ctBuy}:${tBuy}|${focusedPlayerKey}|` +
+        lastHudPlayers.map((p) => `${p.name}:${p.side}:${p.alive ? 1 : 0}:${Math.round(p.hp || 0)}:${Math.round(p.money || 0)}:${p.armor || 0}:${p.defuser ? 1 : 0}:${(p.inv || []).join(",")}`).join(";");
+      if (hudSig === lastHudSig) return;
+      lastHudSig = hudSig;
+
       let slotNum = 0;
       const renderTeamBox = (sideCls, info, score, buyLabel, list) => `
         <section class="dt-team-card side-${sideCls}">
@@ -1461,12 +1475,6 @@
       hudEl.innerHTML =
         renderTeamBox("ct", sides.ct, scores.ct, ctBuy, cts) +
         renderTeamBox("t", sides.t, scores.t, tBuy, ts);
-
-      hudEl.querySelectorAll("[data-dt-focus-player]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          focusPlayerByKey(btn.dataset.dtFocusPlayer, btn.dataset.dtFocusName);
-        });
-      });
     };
 
     const renderKillFeed = (round, currentTick) => {

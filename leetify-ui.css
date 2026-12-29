@@ -10382,3 +10382,8 @@ button.dt-p-row.is-focused {
   background: rgba(245, 158, 11, 0.24);
   color: #fde68a;
 }
+
+/* Color-grading fiel ao CS2 (realça ocre quente do deserto e azul mediterrâneo sem lavar os tons médios) */
+.dt3d-canvas {
+  filter: contrast(1.06) saturate(1.16) brightness(0.99);
+}
