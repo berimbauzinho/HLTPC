@@ -1,0 +1,17 @@
+{
+  "version": 3,
+  "map": "de_inferno",
+  "intact": true,
+  "totalTris": 3545116,
+  "totalMB": 105.85,
+  "chunks": [
+    "de_inferno_c0.glb",
+    "de_inferno_c1.glb",
+    "de_inferno_c2.glb",
+    "de_inferno_c3.glb",
+    "de_inferno_c4.glb",
+    "de_inferno_c5.glb",
+    "de_inferno_c6.glb",
+    "de_inferno_c7.glb"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "version": 3,
+  "map": "de_mirage",
+  "intact": true,
+  "totalTris": 701582,
+  "totalMB": 31.62,
+  "chunks": [
+    "de_mirage_c0.glb",
+    "de_mirage_c1.glb",
+    "de_mirage_c2.glb"
+  ]
+}
