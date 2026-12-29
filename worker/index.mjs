@@ -155,6 +155,27 @@ async function handleApi(request, pathname, env) {
     return jsonResponse(200, { ok: true });
   }
 
+  // Fallback de leitura para ambientes Preview sem variáveis Supabase configuradas
+  const isReadMethod = request.method === "GET" || request.method === "HEAD";
+  const hasDbEnv = Boolean(env?.SUPABASE_URL && env?.SUPABASE_SERVICE_ROLE_KEY);
+  const isPublicRead =
+    pathname === "/api/content" ||
+    pathname.startsWith("/api/media/") ||
+    pathname === "/api/replay" ||
+    pathname === "/api/player-cs-profile" ||
+    pathname === "/api/community";
+  if (!hasDbEnv && isReadMethod && isPublicRead) {
+    const reqUrl = new URL(request.url);
+    const upstreamUrl = `https://hltpc.pages.dev${reqUrl.pathname}${reqUrl.search}`;
+    const upRes = await fetch(upstreamUrl, { method: request.method });
+    const outHeaders = new Headers(upRes.headers);
+    outHeaders.set("Cache-Control", "no-store");
+    return new Response(request.method === "HEAD" ? null : upRes.body, {
+      status: upRes.status,
+      headers: outHeaders
+    });
+  }
+
   // Public APIs
   if (pathname === "/api/content" || pathname === "/.netlify/functions/content-v2" || pathname === "/.netlify/functions/content") {
     return contentV2(request);
