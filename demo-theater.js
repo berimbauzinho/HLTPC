@@ -131,6 +131,41 @@
     return `<img class="dt-wpn-icon ${cls}" src="${src}" alt="${esc(weaponName)}" title="${esc(weaponName)}" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='./assets/weapons/knife.svg';}" />`;
   }
 
+  const PRIMARY_WPN_RE = /(ak|m4|awp|aug|sg 553|sg556|famas|galil|ssg|scar|g3sg1|mp9|mac.?10|mp7|mp5|ump|p90|bizon|nova|xm1014|mag.?7|sawed|m249|negev)/i;
+  const PISTOL_WPN_RE = /(glock|usp|hkp|p2000|p250|five.?seven|tec.?9|cz75|deagle|desert eagle|elite|dual|revolver|r8|taser|zeus)/i;
+  const GRENADE_WPN_RE = /(smoke|flash|hegrenade|high explosive|molotov|incgrenade|incendiary|decoy)/i;
+
+  function renderPlayerEquipmentMarkup(p) {
+    if (!p?.alive) return '<span class="dt-p-dead-lbl">Eliminado</span>';
+    const inv = Array.isArray(p.inv) && p.inv.length ? p.inv : (p.weapon ? [p.weapon] : []);
+    const primary = inv.find((w) => PRIMARY_WPN_RE.test(w)) || "";
+    const pistol = inv.find((w) => PISTOL_WPN_RE.test(w)) || "";
+    const mainWpn = primary || pistol || (p.weapon && !GRENADE_WPN_RE.test(p.weapon) && !/c4/i.test(p.weapon) ? p.weapon : "");
+    const hasC4 = inv.some((w) => /c4/i.test(w)) || /c4/i.test(p.weapon || "");
+    const nades = inv.filter((w) => GRENADE_WPN_RE.test(w));
+
+    const parts = [];
+    if (p.armor === 2) {
+      parts.push(`<img class="dt-eq-icon is-gear" src="./assets/weapons/armor_helmet.svg" alt="Colete + Capacete" title="Colete + Capacete" />`);
+    } else if (p.armor === 1) {
+      parts.push(`<img class="dt-eq-icon is-gear" src="./assets/weapons/kevlar.svg" alt="Colete" title="Colete" />`);
+    }
+    if (p.defuser) {
+      parts.push(`<img class="dt-eq-icon is-defuse" src="./assets/weapons/defuser.svg" alt="Kit de Desarme" title="Kit de Desarme" />`);
+    }
+    if (hasC4) {
+      parts.push(`<img class="dt-eq-icon is-c4" src="./assets/weapons/c4.svg" alt="C4" title="Carregando C4" />`);
+    }
+    if (mainWpn) {
+      parts.push(weaponIconMarkup(mainWpn, "is-hud is-main-eq"));
+    }
+    if (nades.length) {
+      parts.push(`<span class="dt-eq-nades">${nades.map((g) => weaponIconMarkup(g, "is-nade")).join("")}</span>`);
+    }
+    if (!parts.length) return weaponIconMarkup(p.weapon || "knife", "is-hud");
+    return parts.join("");
+  }
+
   function worldToMap(x, y, mapMeta, useOfficialRadar) {
     if (useOfficialRadar && mapMeta && !mapMeta.autoBounds) {
       return {
@@ -397,6 +432,7 @@
     if (!data || data.v !== 2 || !Array.isArray(data.rounds)) return data;
     const roster = Array.isArray(data.roster) ? data.roster : [];
     const weapons = Array.isArray(data.weapons) ? data.weapons : [""];
+    const invDict = Array.isArray(data.invDict) ? data.invDict : [[]];
     const isDelta = data.enc === "delta";
 
     const rounds = data.rounds.map((r) => {
@@ -410,7 +446,7 @@
               const name = roster[pIdx] || "Jogador";
               if (pt.length <= 3) {
                 prevByP.delete(pIdx);
-                return { name, side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 0, alive: false, weapon: "", money: 0, duck: 0, scoped: false, flash: 0, keys: 0, air: false };
+                return { name, side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 0, alive: false, weapon: "", money: 0, duck: 0, scoped: false, flash: 0, keys: 0, air: false, armor: 0, defuser: false, inv: [] };
               }
               const prev = isDelta ? prevByP.get(pIdx) : null;
               const x = prev ? prev.x + pt[2] : pt[2];
@@ -422,7 +458,10 @@
               const wIdx = pt[8];
               const money = pt[9] || 0;
               const flags = pt[10] || 0;
+              const invIdx = pt[11] || 0;
               if (isDelta) prevByP.set(pIdx, { x, y, z, yaw, pitch });
+              const rawInv = invDict[invIdx] || [];
+              const inv = Array.isArray(rawInv) ? rawInv.map((idx) => (typeof idx === "number" ? (weapons[idx] || "") : String(idx))).filter(Boolean) : [];
               return {
                 name,
                 side,
@@ -439,7 +478,10 @@
                 scoped: Boolean((flags >> 7) & 1),
                 duck: ((flags >> 8) & 7) / 7,
                 flash: (((flags >> 11) & 31) * 2) / 10,
-                air: Boolean((flags >> 16) & 1)
+                air: Boolean((flags >> 16) & 1),
+                armor: (flags >> 17) & 3,
+                defuser: Boolean((flags >> 19) & 1),
+                inv
               };
             });
             return {
@@ -491,7 +533,15 @@
             : dr))
         : [];
 
-      return { ...r, frames, shots, nades, equips, reloads, drops };
+      const plants = Array.isArray(r.plants)
+        ? r.plants.map((pl) => (Array.isArray(pl) ? { startTick: pl[0], endTick: pl[1], actor: roster[pl[2]] || "" } : pl))
+        : [];
+
+      const defuses = Array.isArray(r.defuses)
+        ? r.defuses.map((df) => (Array.isArray(df) ? { startTick: df[0], endTick: df[1], actor: roster[df[2]] || "" } : df))
+        : [];
+
+      return { ...r, frames, shots, nades, equips, reloads, drops, plants, defuses };
     });
 
     return { ...data, rounds };
@@ -553,7 +603,10 @@
         keys: alpha > 0.5 ? (pb.keys || 0) : (pa.keys || 0),
         hp: alpha > 0.5 ? pb.hp : pa.hp,
         weapon: alpha > 0.5 ? pb.weapon : pa.weapon,
-        money: alpha > 0.5 ? pb.money : pa.money
+        money: alpha > 0.5 ? pb.money : pa.money,
+        armor: alpha > 0.5 ? (pb.armor || 0) : (pa.armor || 0),
+        defuser: alpha > 0.5 ? Boolean(pb.defuser) : Boolean(pa.defuser),
+        inv: alpha > 0.5 ? (pb.inv || []) : (pa.inv || [])
       };
     });
 
@@ -567,10 +620,39 @@
     };
   }
 
-  function roundScoresBefore(analysis, roundIdx) {
-    if (roundIdx <= 0) return { ct: 0, t: 0 };
-    const prev = analysis.rounds[roundIdx - 1];
-    return { ct: prev?.ctScore || 0, t: prev?.tScore || 0 };
+  function roundScoresBefore(analysis, roundIdx, currentTick = null) {
+    const cur = analysis.rounds[roundIdx];
+    if (!cur) return { ct: 0, t: 0 };
+    const afterEnd = currentTick !== null && cur.endTick && currentTick >= cur.endTick - 8;
+    // Se já temos ctScoreBefore/tScoreBefore (corrigido com halftime/overtime!), usa direto!
+    if (Number.isFinite(cur.ctScoreBefore) && Number.isFinite(cur.tScoreBefore)) {
+      return afterEnd
+        ? { ct: cur.ctScore ?? cur.ctScoreBefore, t: cur.tScore ?? cur.tScoreBefore }
+        : { ct: cur.ctScoreBefore, t: cur.tScoreBefore };
+    }
+    // Fallback para replays antigos sem ctScoreBefore: recalcula trocando lados no halftime!
+    let ct = 0, t = 0;
+    for (let i = 0; i <= roundIdx; i += 1) {
+      const r = analysis.rounds[i];
+      if (i > 0) {
+        const prevP = analysis.rounds[i - 1]?.frames?.[0]?.players || [];
+        const curP = r?.frames?.[0]?.players || [];
+        const prevMap = new Map(prevP.map((p) => [p.name, p.side]));
+        let same = 0, swap = 0;
+        for (const p of curP) {
+          const ps = prevMap.get(p.name);
+          if (!ps) continue;
+          if (ps === p.side) same += 1;
+          else swap += 1;
+        }
+        if (swap > same) [ct, t] = [t, ct];
+      }
+      if (i === roundIdx && !afterEnd) return { ct, t };
+      const win = r.winnerSide || r.winner || "";
+      if (win === "CT") ct += 1;
+      else if (win === "T") t += 1;
+    }
+    return { ct, t };
   }
 
   const TOOL_ICONS = {
@@ -610,7 +692,7 @@
 
   async function load3DModule() {
     if (!engine3DModulePromise) {
-      engine3DModulePromise = import("./demo-3d.js?v=16").catch((err) => {
+      engine3DModulePromise = import("./demo-3d.js?v=17").catch((err) => {
         engine3DModulePromise = null;
         throw err;
       });
@@ -922,6 +1004,7 @@
           mapName: analysis.mapName,
           mapMeta: analysis.mapMeta,
           weaponIconMarkup,
+          getPlayerPhoto: typeof matchContext.getPlayerPhoto === "function" ? matchContext.getPlayerPhoto : () => "",
           onSelectPlayer: (key, name) => {
             focusedPlayerKey = key;
             lastRenderedKeyIdx = -1;
@@ -1321,7 +1404,7 @@
     const renderRightHud = (round, state) => {
       if (!hudEl) return;
       const sides = resolveSideIdentities(round, matchContext);
-      const scores = roundScoresBefore(analysis, roundIdx);
+      const scores = roundScoresBefore(analysis, roundIdx, state.tick);
       const cts = state.players.filter((p) => p.side === "CT").sort((a, b) => (b.alive - a.alive) || a.name.localeCompare(b.name));
       const ts = state.players.filter((p) => p.side === "T").sort((a, b) => (b.alive - a.alive) || a.name.localeCompare(b.name));
       lastHudPlayers = [...cts, ...ts];
@@ -1367,7 +1450,7 @@
                 </div>
                 <div class="dt-p-hpbar"><i style="width:${p.alive ? clamp(p.hp, 0, 100) : 0}%"></i></div>
                 <div class="dt-p-bot">
-                  <span class="dt-p-weapon">${p.alive ? weaponIconMarkup(p.weapon || "—", "is-hud") : '<span class="dt-p-dead-lbl">Eliminado</span>'}</span>
+                  <span class="dt-p-weapon dt-p-equip">${renderPlayerEquipmentMarkup(p)}</span>
                   <span class="dt-p-hpnum">${p.alive ? `${p.hp} HP` : "✕"}</span>
                 </div>
               </button>`;
@@ -1397,9 +1480,19 @@
       killfeedEl.innerHTML = recent.map((k) => {
         const aCls = k.side === "CT" ? "ct" : "t";
         const vCls = k.side === "CT" ? "t" : "ct";
-        const wpnHtml = weaponIconMarkup(k.weapon || "kill", "is-kf");
+        const assisterHtml = k.assister
+          ? `<span class="dt-kf-plus">+</span>${k.assistFlash ? `<img class="dt-kf-mod is-flash" src="./assets/weapons/flashbang_assist.svg" alt="Flash Assist" title="Assistência de Flash" />` : ""}<b class="${aCls} is-assist">${esc(k.assister)}</b>`
+          : "";
+        const blindHtml = k.blind ? `<img class="dt-kf-mod" src="./assets/weapons/blind_kill.svg" alt="Cego" title="Kill cego pela flash" />` : "";
+        const wpnHtml = k.suicide
+          ? `<img class="dt-kf-mod" src="./assets/weapons/icon_suicide.svg" alt="Suicídio" title="Suicídio" />`
+          : weaponIconMarkup(k.weapon || "kill", "is-kf");
+        const nsHtml = k.ns ? `<img class="dt-kf-mod" src="./assets/weapons/noscope.svg" alt="No-Scope" title="Sem mira (No-Scope)" />` : "";
+        const airHtml = k.air ? `<img class="dt-kf-mod" src="./assets/weapons/inairkill.svg" alt="No ar" title="Kill pulando (No ar)" />` : "";
+        const smokeHtml = k.smoke ? `<img class="dt-kf-mod" src="./assets/weapons/smoke_kill.svg" alt="Na smoke" title="Através da smoke" />` : "";
+        const wbHtml = k.wb ? `<img class="dt-kf-mod" src="./assets/weapons/penetrate.svg" alt="Varado" title="Varado (Wallbang)" />` : "";
         const hsHtml = k.hs ? `<img class="dt-hs-icon" src="./assets/weapons/icon_headshot.svg" alt="Headshot" title="Headshot" />` : "";
-        return `<div class="dt-kf-pill"><b class="${aCls}">${esc(k.actor)}</b><span class="dt-kf-icons">${wpnHtml}${hsHtml}</span><b class="${vCls}">${esc(k.target)}</b></div>`;
+        return `<div class="dt-kf-pill"><b class="${aCls}">${esc(k.actor)}</b>${assisterHtml}<span class="dt-kf-icons">${blindHtml}${wpnHtml}${nsHtml}${airHtml}${smokeHtml}${wbHtml}${hsHtml}</span><b class="${vCls}">${esc(k.target)}</b></div>`;
       }).join("");
     };
 

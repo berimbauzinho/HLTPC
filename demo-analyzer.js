@@ -776,7 +776,7 @@
       try {
         renderStartView(`Carregando replay de ${item.label}…`, 35);
         let payload = null;
-        const staticRes = await fetch(`./assets/replays/${encodeURIComponent(item.id)}.replay.gz`);
+        const staticRes = await fetch(`./assets/replays/${encodeURIComponent(item.id)}.replay.gz?v=3`);
         if (staticRes.ok) {
           renderStartView(`Preparando mapa ${item.label}…`, 75);
           const buf = await staticRes.arrayBuffer();

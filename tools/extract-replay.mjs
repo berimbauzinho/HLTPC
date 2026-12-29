@@ -77,6 +77,7 @@ export function inflateCompactReplay(data) {
   if (!data || data.v !== 2 || !Array.isArray(data.rounds)) return data;
   const roster = Array.isArray(data.roster) ? data.roster : [];
   const weapons = Array.isArray(data.weapons) ? data.weapons : [""];
+  const invDict = Array.isArray(data.invDict) ? data.invDict : [[]];
 
   const rounds = data.rounds.map((r) => {
     const isDelta = data.enc === "delta";
@@ -90,7 +91,7 @@ export function inflateCompactReplay(data) {
             const name = roster[pIdx] || "Jogador";
             if (pt.length <= 3) {
               prevByP.delete(pIdx);
-              return { name, side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 0, alive: false, weapon: "", money: 0, duck: 0, scoped: false, flash: 0, keys: 0, air: false };
+              return { name, side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 0, alive: false, weapon: "", money: 0, duck: 0, scoped: false, flash: 0, keys: 0, air: false, armor: 0, defuser: false, inv: [] };
             }
             const prev = isDelta ? prevByP.get(pIdx) : null;
             const x = prev ? prev.x + pt[2] : pt[2];
@@ -102,7 +103,10 @@ export function inflateCompactReplay(data) {
             const wIdx = pt[8];
             const money = pt[9] || 0;
             const flags = pt[10] || 0;
+            const invIdx = pt[11] || 0;
             if (isDelta) prevByP.set(pIdx, { x, y, z, yaw, pitch });
+            const rawInv = invDict[invIdx] || [];
+            const inv = Array.isArray(rawInv) ? rawInv.map((idx) => (typeof idx === "number" ? (weapons[idx] || "") : String(idx))).filter(Boolean) : [];
             return {
               name,
               side,
@@ -119,7 +123,10 @@ export function inflateCompactReplay(data) {
               scoped: Boolean((flags >> 7) & 1),
               duck: ((flags >> 8) & 7) / 7,
               flash: (((flags >> 11) & 31) * 2) / 10,
-              air: Boolean((flags >> 16) & 1)
+              air: Boolean((flags >> 16) & 1),
+              armor: (flags >> 17) & 3,
+              defuser: Boolean((flags >> 19) & 1),
+              inv
             };
           });
           return {
@@ -171,7 +178,15 @@ export function inflateCompactReplay(data) {
           : dr))
       : [];
 
-    return { ...r, frames, shots, nades, equips, reloads, drops };
+    const plants = Array.isArray(r.plants)
+      ? r.plants.map((pl) => (Array.isArray(pl) ? { startTick: pl[0], endTick: pl[1], actor: roster[pl[2]] || "" } : pl))
+      : [];
+
+    const defuses = Array.isArray(r.defuses)
+      ? r.defuses.map((df) => (Array.isArray(df) ? { startTick: df[0], endTick: df[1], actor: roster[df[2]] || "" } : df))
+      : [];
+
+    return { ...r, frames, shots, nades, equips, reloads, drops, plants, defuses };
   });
 
   return { ...data, rounds };
@@ -184,7 +199,9 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
 
   const eventNames = [
     "begin_new_match", "round_freeze_end", "round_end", "player_death",
-    "bomb_planted", "bomb_defused", "bomb_exploded",
+    "bomb_beginplant", "bomb_abortplant", "bomb_planted",
+    "bomb_begindefuse", "bomb_abortdefuse", "bomb_defused", "bomb_exploded",
+    "bomb_dropped", "bomb_pickup",
     "smokegrenade_detonate", "inferno_startburn", "hegrenade_detonate", "flashbang_detonate"
   ];
   const allEvents = parser.parseEvents(filePath, eventNames, ["team_name", "X", "Y", "Z"], ["total_rounds_played", "is_warmup_period"]);
@@ -194,7 +211,6 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
 
   const freezeEnds = events.filter((e) => e.event_name === "round_freeze_end").sort((a, b) => num(a.tick) - num(b.tick));
   const rounds = [];
-  let ctScore = 0, tScore = 0;
 
   for (let i = 0; i < roundEnds.length; i += 1) {
     const endEv = roundEnds[i];
@@ -205,14 +221,12 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
 
     const rawWinner = String(endEv.winner || "").toUpperCase();
     const winnerSide = rawWinner === "3" || rawWinner === "CT" ? "CT" : rawWinner === "2" || rawWinner === "T" || rawWinner === "TERRORIST" ? "T" : "";
-    if (winnerSide === "CT") ctScore += 1;
-    else if (winnerSide === "T") tScore += 1;
 
     const roundEvents = events.filter((e) => num(e.tick) >= startTick && num(e.tick) <= endTick && e.event_name !== "round_freeze_end" && e.event_name !== "begin_new_match");
-    rounds.push({ number: i + 1, startTick, endTick, winnerSide, reason: String(endEv.reason || ""), ctScore, tScore, events: roundEvents, frames: [], swings: [], shots: [], nades: [], equips: [], reloads: [], drops: [] });
+    rounds.push({ number: i + 1, startTick, endTick, winnerSide, reason: String(endEv.reason || ""), ctScoreBefore: 0, tScoreBefore: 0, ctScore: 0, tScore: 0, events: roundEvents, frames: [], swings: [], shots: [], nades: [], equips: [], reloads: [], drops: [], plants: [], defuses: [] });
   }
 
-  // Dicionários compactos de nomes de jogadores e armas
+  // Dicionários compactos de nomes de jogadores, armas e inventários
   const roster = [];
   const rosterIdx = new Map();
   const getRosterIdx = (name) => {
@@ -226,6 +240,19 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     const k = String(w || "");
     if (!weaponIdx.has(k)) { weaponIdx.set(k, weapons.length); weapons.push(k); }
     return weaponIdx.get(k);
+  };
+  const invDict = [[]];
+  const invIdxMap = new Map([["", 0]]);
+  const getInvIdx = (rawInv) => {
+    if (!Array.isArray(rawInv) || !rawInv.length) return 0;
+    const cleaned = rawInv
+      .map((item) => cleanWeapon(item))
+      .filter((w) => w && !/^knife(\s|$)|karambit|butterfly|bayonet|skeleton|talon|widowmaker|huntsman|tactical|classic|css|flip|gut|falchion|stiletto|ursus|navaja|bowie|kukri|nomad|paracord|survival|canis|cord|outdoor|push|gypsy|dagger/i.test(w))
+      .map((w) => getWeaponIdx(w));
+    if (!cleaned.length) return 0;
+    const key = cleaned.join(",");
+    if (!invIdxMap.has(key)) { invIdxMap.set(key, invDict.length); invDict.push(cleaned); }
+    return invIdxMap.get(key);
   };
 
   const findRoundIdxForTick = (tick) => {
@@ -256,7 +283,8 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
   const tickFields = [
     "X", "Y", "Z", "yaw", "pitch", "health", "is_alive", "team_num", "team_name",
     "active_weapon_name", "balance", "duck_amount", "is_scoped", "flash_duration",
-    "FORWARD", "BACK", "LEFT", "RIGHT", "DUCK", "JUMP", "is_walking", "is_airborne"
+    "FORWARD", "BACK", "LEFT", "RIGHT", "DUCK", "JUMP", "is_walking", "is_airborne",
+    "inventory", "armor_value", "has_helmet", "has_defuser", "team_rounds_total"
   ];
   const tickRows = parser.parseTicks(filePath, tickFields, wantedTicks);
 
@@ -264,6 +292,7 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
   const frameMap = rounds.map(() => new Map());
   const canonName = (steamid, rawName) => canonicalBySteam.get(String(steamid || "").trim()) || String(rawName || "Jogador");
   const playerSideByRound = rounds.map(() => new Map());
+  const roundStartTeamRounds = rounds.map(() => ({ ct: null, t: null }));
 
   for (const row of tickRows) {
     const tick = num(row.tick);
@@ -275,6 +304,13 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     const pIdx = getRosterIdx(cname);
     const sideBit = side === "CT" ? 0 : 1;
     playerSideByRound[rIdx].set(pIdx, sideBit);
+
+    // Captura placar oficial de cada lado (CT/T) no início do round diretamente do servidor CS2!
+    if (row.team_rounds_total !== undefined && row.team_rounds_total !== null && tick <= rounds[rIdx].startTick + 64) {
+      const trt = Math.max(0, Math.round(num(row.team_rounds_total)));
+      if (side === "CT" && roundStartTeamRounds[rIdx].ct === null) roundStartTeamRounds[rIdx].ct = trt;
+      if (side === "T" && roundStartTeamRounds[rIdx].t === null) roundStartTeamRounds[rIdx].t = trt;
+    }
 
     const alive = row.is_alive !== undefined ? bool(row.is_alive) : num(row.health) > 0;
     const rf = frameMap[rIdx];
@@ -293,6 +329,7 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
       if (y < minY) minY = y; if (y > maxY) maxY = y;
     }
     const wIdx = getWeaponIdx(cleanWeapon(row.active_weapon_name));
+    const invIdx = getInvIdx(row.inventory);
     const duckLevel = Math.max(0, Math.min(7, Math.round(num(row.duck_amount) * 7)));
     const scopedBit = bool(row.is_scoped) ? 1 : 0;
     const flashBucket = Math.max(0, Math.min(31, Math.round((num(row.flash_duration) * 10) / 2)));
@@ -305,9 +342,12 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     if (bool(row.JUMP)) keysMask |= 32;
     if (bool(row.is_walking)) keysMask |= 64;
 
-    // Bit-pack de todos os estados extras em 1 único inteiro
     const airBit = bool(row.is_airborne) ? 1 : 0;
-    const flags = keysMask | (scopedBit << 7) | (duckLevel << 8) | (flashBucket << 11) | (airBit << 16);
+    const armorVal = num(row.armor_value);
+    const armorBits = armorVal > 0 ? (bool(row.has_helmet) ? 2 : 1) : 0;
+    const defuserBit = bool(row.has_defuser) ? 1 : 0;
+    // Bit-pack de todos os estados extras em 1 único inteiro
+    const flags = keysMask | (scopedBit << 7) | (duckLevel << 8) | (flashBucket << 11) | (airBit << 16) | (armorBits << 17) | (defuserBit << 19);
 
     const tuple = [
       pIdx,
@@ -319,11 +359,43 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
       Math.round(num(row.pitch)),
       Math.max(0, Math.round(num(row.health))),
       wIdx,
-      Math.round(num(row.balance))
+      Math.round(num(row.balance)),
+      flags
     ];
-    if (flags) tuple.push(flags);
+    if (invIdx) tuple.push(invIdx);
+    else if (!flags) tuple.pop();
     rf.get(tick).push(tuple);
   }
+
+  // Calcula placar real por lado em cada round (respeitando Halftime / Overtime!)
+  let runningCt = 0, runningT = 0;
+  for (let i = 0; i < rounds.length; i += 1) {
+    const r = rounds[i];
+    if (i > 0) {
+      // Detecta troca de lados comparando os jogadores do round atual com o anterior
+      let same = 0, swapped = 0;
+      for (const [pIdx, curSide] of playerSideByRound[i].entries()) {
+        const prevSide = playerSideByRound[i - 1].get(pIdx);
+        if (prevSide === undefined) continue;
+        if (prevSide === curSide) same += 1;
+        else swapped += 1;
+      }
+      if (swapped > same) {
+        [runningCt, runningT] = [runningT, runningCt];
+      }
+    }
+    const srv = roundStartTeamRounds[i];
+    const ctBefore = srv.ct !== null ? srv.ct : runningCt;
+    const tBefore = srv.t !== null ? srv.t : runningT;
+    r.ctScoreBefore = ctBefore;
+    r.tScoreBefore = tBefore;
+    r.ctScore = ctBefore + (r.winnerSide === "CT" ? 1 : 0);
+    r.tScore = tBefore + (r.winnerSide === "T" ? 1 : 0);
+    runningCt = r.ctScore;
+    runningT = r.tScore;
+  }
+  const ctScore = rounds.length ? rounds[rounds.length - 1].ctScore : 0;
+  const tScore = rounds.length ? rounds[rounds.length - 1].tScore : 0;
 
   // Captura todos os disparos reais (weapon_fire) filtrados nos rounds oficiais
   try {
@@ -520,7 +592,11 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
         const out = prev
           ? [pIdx, pt[1], x - prev.x, y - prev.y, z - prev.z, yaw - prev.yaw, pitch - prev.pitch, pt[7], pt[8], pt[9]]
           : [pIdx, pt[1], x, y, z, yaw, pitch, pt[7], pt[8], pt[9]];
-        if (pt.length > 10 && pt[10]) out.push(pt[10]);
+        if (pt.length > 11 && pt[11]) {
+          out.push(pt[10] || 0, pt[11]);
+        } else if (pt.length > 10 && pt[10]) {
+          out.push(pt[10]);
+        }
         prevByP.set(pIdx, { x, y, z, yaw, pitch });
         return out;
       });
@@ -547,9 +623,46 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     let firstKill = false;
     round.timelineEvents = [];
 
+    // Intervalos reais de plantando C4 (digitando) e desarmando C4
+    let openPlant = null;
+    let openDefuse = null;
+    let openBombDrop = null;
+
     for (const ev of round.events) {
       const tick = num(ev.tick);
       const sec = Math.round(Math.max(0, (tick - round.startTick) / TICK_RATE) * 10) / 10;
+      if (ev.event_name === "bomb_beginplant") {
+        const actor = canonName(ev.user_steamid, ev.user_name);
+        if (openPlant) round.plants.push([openPlant.startTick, Math.min(tick, openPlant.startTick + 210), openPlant.pIdx]);
+        openPlant = { startTick: tick, pIdx: getRosterIdx(actor) };
+        continue;
+      } else if (ev.event_name === "bomb_abortplant") {
+        if (openPlant) {
+          round.plants.push([openPlant.startTick, tick, openPlant.pIdx]);
+          openPlant = null;
+        }
+        continue;
+      } else if (ev.event_name === "bomb_begindefuse") {
+        const actor = canonName(ev.user_steamid, ev.user_name);
+        if (openDefuse) round.defuses.push([openDefuse.startTick, tick, openDefuse.pIdx]);
+        openDefuse = { startTick: tick, pIdx: getRosterIdx(actor) };
+        continue;
+      } else if (ev.event_name === "bomb_abortdefuse") {
+        if (openDefuse) {
+          round.defuses.push([openDefuse.startTick, tick, openDefuse.pIdx]);
+          openDefuse = null;
+        }
+        continue;
+      } else if (ev.event_name === "bomb_dropped") {
+        openBombDrop = { startTick: tick, x: Math.round(num(ev.user_X ?? ev.X)), y: Math.round(num(ev.user_Y ?? ev.Y)), z: Math.round(num(ev.user_Z ?? ev.Z)) };
+        continue;
+      } else if (ev.event_name === "bomb_pickup") {
+        if (openBombDrop && tick - openBombDrop.startTick >= 16) {
+          round.drops.push([openBombDrop.startTick, tick, getWeaponIdx("C4"), openBombDrop.x, openBombDrop.y, openBombDrop.z]);
+        }
+        openBombDrop = null;
+        continue;
+      }
       if (ev.event_name === "player_death") {
         const aName = canonName(ev.attacker_steamid, ev.attacker_name);
         const vName = canonName(ev.user_steamid, ev.user_name);
@@ -557,7 +670,14 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
         const vSide = teamSide(null, ev.user_team_name);
         const weapon = cleanWeapon(ev.weapon);
         const hs = bool(ev.headshot);
+        const wb = num(ev.penetrated) > 0;
+        const blind = bool(ev.attackerblind);
+        const smoke = bool(ev.thrusmoke);
+        const ns = bool(ev.noscope);
+        const air = bool(ev.attackerinair);
         const flash = bool(ev.assistedflash);
+        const assister = ev.assister_name ? canonName(ev.assister_steamid, ev.assister_name) : "";
+        const suicide = !ev.attacker_name || aName === vName;
         const beforeProb = probAtTick(tick - SAMPLE_STRIDE * 2);
         const afterProb = probAtTick(tick + SAMPLE_STRIDE * 2);
         const gain = aSide === "CT" ? afterProb - beforeProb : aSide === "T" ? beforeProb - afterProb : 0;
@@ -581,7 +701,7 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
           }
         }
         if (ev.assister_name) {
-          const asp = ensureP(String(ev.assister_steamid || ""), canonName(ev.assister_steamid, ev.assister_name), aSide);
+          const asp = ensureP(String(ev.assister_steamid || ""), assister, aSide);
           asp.assists += 1;
           if (flash) asp.wpa += Math.max(0, gain) * 0.25;
         }
@@ -593,9 +713,26 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
           swingPp: Math.round(Math.abs(gain) * 1000) / 10,
           label: `${aName} eliminou ${vName}${weapon ? ` (${weapon})` : ""}${hs ? " · HS" : ""}`
         };
+        if (wb) item.wb = true;
+        if (blind) item.blind = true;
+        if (smoke) item.smoke = true;
+        if (ns) item.ns = true;
+        if (air) item.air = true;
+        if (assister) item.assister = assister;
+        if (flash) item.assistFlash = true;
+        if (suicide) item.suicide = true;
         round.timelineEvents.push(item);
         if (item.swingPp >= 10) { round.swings.push(item); allSwings.push(item); }
       } else if (["bomb_planted", "bomb_defused", "bomb_exploded"].includes(ev.event_name)) {
+        if (ev.event_name === "bomb_planted" && openPlant) {
+          round.plants.push([openPlant.startTick, tick, openPlant.pIdx]);
+          openPlant = null;
+        }
+        if (ev.event_name === "bomb_defused" && openDefuse) {
+          round.defuses.push([openDefuse.startTick, tick, openDefuse.pIdx]);
+          openDefuse = null;
+        }
+        if (ev.event_name === "bomb_planted") openBombDrop = null;
         const beforeProb = probAtTick(tick - SAMPLE_STRIDE * 2);
         const afterProb = probAtTick(tick + SAMPLE_STRIDE * 2);
         const side = ev.event_name === "bomb_defused" ? "CT" : "T";
@@ -623,6 +760,12 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
       }
     }
 
+    if (openPlant) round.plants.push([openPlant.startTick, Math.min(round.endTick, openPlant.startTick + 210), openPlant.pIdx]);
+    if (openDefuse) round.defuses.push([openDefuse.startTick, round.endTick, openDefuse.pIdx]);
+    if (openBombDrop && round.endTick - openBombDrop.startTick >= 16) {
+      round.drops.push([openBombDrop.startTick, round.endTick, getWeaponIdx("C4"), openBombDrop.x, openBombDrop.y, openBombDrop.z]);
+    }
+
     killsInRound.forEach((c, k) => {
       const p = playerStats.get(k);
       if (!p) return;
@@ -648,6 +791,7 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     tScore,
     roster,
     weapons,
+    invDict,
     rounds,
     players,
     swings: allSwings.slice(0, 35)

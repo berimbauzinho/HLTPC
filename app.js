@@ -2917,6 +2917,7 @@
             teamBLogo: teamMeta.get(teamB)?.logo || "",
             teamAPlayers: eventObj?.entries?.find((e) => e.team === teamA)?.players || [],
             teamBPlayers: eventObj?.entries?.find((e) => e.team === teamB)?.players || [],
+            getPlayerPhoto: (name) => (playerMeta.get(canonicalPublicPlayer(name)) || playerMeta.get(name) || {}).photo || "",
             eventName: `${hl.eventName} · ${hl.name} ${hl.detail}`
           }
         });
@@ -3204,7 +3205,8 @@
     let deepCtrl = null;
     let inlineRoundsCtrl = null;
     const demoCtrl = window.HLTPCDemoAnalyzer?.mount(document.querySelector("#matchDemoAnalyzer"), {
-      teamA, teamB, teamALogo, teamBLogo, teamAPlayers, teamBPlayers, eventName, matchId: match.id, demoLinks, savedReplays
+      teamA, teamB, teamALogo, teamBLogo, teamAPlayers, teamBPlayers, eventName, matchId: match.id, demoLinks, savedReplays,
+      getPlayerPhoto: (name) => (playerMeta.get(canonicalPublicPlayer(name)) || playerMeta.get(name) || {}).photo || ""
     });
 
     if (savedReplays.length) {

@@ -10249,3 +10249,136 @@ button.dt-p-row.is-focused {
 .ds-moment-chip:hover .ds-inline-play {
   opacity: 1;
 }
+
+/* ==========================================================================
+   REPLAY 3D / THEATER V17 — AVATAR POV, EQUIPAMENTO COMPLETO & KILLFEED CS2
+   ========================================================================== */
+
+.dt3d-pov-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #141923;
+  font: 700 14px "Chakra Petch", sans-serif;
+  letter-spacing: 0.04em;
+  position: relative;
+}
+
+.dt3d-pov-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.dt3d-pov-avatar.side-ct {
+  border: 2px solid #38bdf8;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25), 0 0 12px rgba(56, 189, 248, 0.32);
+  color: #7dd3fc;
+}
+
+.dt3d-pov-avatar.side-t {
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25), 0 0 12px rgba(245, 158, 11, 0.32);
+  color: #fde68a;
+}
+
+.dt-p-equip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.dt-eq-icon {
+  height: 13px;
+  width: auto;
+  max-width: 15px;
+  object-fit: contain;
+  display: block;
+  flex: none;
+  opacity: 0.88;
+}
+
+.dt-eq-icon.is-gear {
+  filter: brightness(0) invert(1);
+  opacity: 0.72;
+}
+
+.dt-eq-icon.is-defuse {
+  filter: brightness(0) saturate(100%) invert(70%) sepia(72%) saturate(750%) hue-rotate(175deg) brightness(102%);
+  opacity: 0.95;
+}
+
+.dt-eq-icon.is-c4 {
+  filter: brightness(0) saturate(100%) invert(58%) sepia(88%) saturate(1600%) hue-rotate(340deg) brightness(104%);
+  opacity: 0.98;
+}
+
+.dt-wpn-icon.is-main-eq {
+  height: 15px;
+  max-width: 56px;
+}
+
+.dt-eq-nades {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 2px;
+  padding-left: 4px;
+  border-left: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.dt-wpn-icon.is-nade {
+  height: 13px;
+  width: auto;
+  max-width: 14px;
+  object-fit: contain;
+  display: block;
+  opacity: 0.84;
+  filter: brightness(0) invert(1);
+}
+
+.dt-kf-plus {
+  color: #94a3b8;
+  font: 700 11px Barlow, sans-serif;
+  margin: 0 -2px;
+}
+
+.dt-kf-pill b.is-assist {
+  opacity: 0.85;
+  font-weight: 600;
+}
+
+.dt-kf-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dt-kf-mod {
+  height: 14px;
+  width: auto;
+  max-width: 16px;
+  object-fit: contain;
+  display: block;
+  filter: brightness(0) invert(1);
+  opacity: 0.92;
+}
+
+.dt-kf-mod.is-flash {
+  height: 13px;
+  opacity: 0.88;
+}
+
+.dt3d-kill-toast span.is-mod {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fde68a;
+}

@@ -81,67 +81,67 @@ function forwardFromAngles(yawDeg, pitchDeg = 0) {
   };
 }
 
-// Mapeamento 1-para-1 para TODAS as 53 armas, granadas e facas oficiais HD do CS2
+// Mapeamento 1-para-1 para TODAS as 53 armas, granadas e facas oficiais HD do CS2 (cada uma com sua animação exata!)
 function classifyWeaponProfile(weaponName) {
   const wpn = String(weaponName || "").toLowerCase();
   // Snipers
-  if (/ssg/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "awp", sub: "ssg08", snd: "ssg08" };
-  if (/scar/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "awp", sub: "scar20", snd: "awp" };
-  if (/g3sg1/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "awp", sub: "g3sg1", snd: "awp" };
+  if (/ssg/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "ssg08", sub: "ssg08", snd: "ssg08" };
+  if (/scar/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "scar20", sub: "scar20", snd: "awp" };
+  if (/g3sg1/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "g3sg1", sub: "g3sg1", snd: "awp" };
   if (/awp/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "awp", sub: "awp", snd: "awp" };
   // Rifles
   if (/ak-?47|ak47/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "ak", sub: "ak47", snd: "ak47" };
-  if (/m4a1-?s|m4a1.?silencer|silencer/.test(wpn) && /m4/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "m4a1_silencer", snd: "m4a1s" };
+  if (/m4a1-?s|m4a1.?silencer|silencer/.test(wpn) && /m4/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "rifle", sub: "m4a1_silencer", snd: "m4a1s" };
   if (/m4a4|m4a1/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "m4a4", snd: "m4a4" };
-  if (/famas/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "famas", snd: "famas" };
-  if (/galil/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "ak", sub: "galilar", snd: "galil" };
-  if (/aug/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "aug", snd: "m4a4" };
-  if (/sg\s?553|sg556/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "ak", sub: "sg556", snd: "ak47" };
-  // SMGs (1-para-1 real!)
-  if (/mac-?10|mac10/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "mac10", snd: "mac10" };
-  if (/mp9/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "mp9", snd: "smg" };
-  if (/mp7/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "mp7", snd: "smg" };
-  if (/mp5/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "mp5sd", snd: "m4a1s" };
-  if (/ump/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "ump45", snd: "smg" };
-  if (/p90/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "p90", snd: "smg" };
-  if (/bizon/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "bizon", snd: "smg" };
+  if (/famas/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "famas", sub: "famas", snd: "famas" };
+  if (/galil/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "galilar", sub: "galilar", snd: "galil" };
+  if (/aug/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "aug", sub: "aug", snd: "m4a4" };
+  if (/sg\s?553|sg556/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "sg556", sub: "sg556", snd: "ak47" };
+  // SMGs (1-para-1 real + animação própria!)
+  if (/mac-?10|mac10/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "mac10", sub: "mac10", snd: "mac10" };
+  if (/mp9/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "mp9", sub: "mp9", snd: "smg" };
+  if (/mp7/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "mp7", sub: "mp7", snd: "smg" };
+  if (/mp5/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "mp5sd", sub: "mp5sd", snd: "m4a1s" };
+  if (/ump/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "ump45", sub: "ump45", snd: "smg" };
+  if (/p90/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "p90", sub: "p90", snd: "smg" };
+  if (/bizon/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "bizon", sub: "bizon", snd: "smg" };
   // Shotguns & Heavy
-  if (/nova/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "nova", snd: "deagle" };
-  if (/xm1014/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "xm1014", snd: "deagle" };
-  if (/mag-?7|mag7/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "mag7", snd: "deagle" };
-  if (/sawed/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "sawedoff", snd: "deagle" };
-  if (/m249/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "m249", snd: "ak47" };
-  if (/negev/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "negev", snd: "ak47" };
-  // Pistolas (1-para-1 real!)
+  if (/nova/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "nova", sub: "nova", snd: "deagle" };
+  if (/xm1014/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "xm1014", sub: "xm1014", snd: "deagle" };
+  if (/mag-?7|mag7/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "mag7", sub: "mag7", snd: "deagle" };
+  if (/sawed/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "sawedoff", sub: "sawedoff", snd: "deagle" };
+  if (/m249/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m249", sub: "m249", snd: "ak47" };
+  if (/negev/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "negev", sub: "negev", snd: "ak47" };
+  // Pistolas (1-para-1 real + animação própria!)
   if (/deagle|desert eagle/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "deagle", sub: "deagle", snd: "deagle" };
-  if (/revolver|r8/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "deagle", sub: "revolver", snd: "deagle" };
-  if (/usp/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "usp_silencer", snd: "usp" };
+  if (/revolver|r8/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "revolver", sub: "revolver", snd: "deagle" };
+  if (/usp/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "pistol", sub: "usp_silencer", snd: "usp" };
   if (/p2000|hkp2000/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "hkp2000", snd: "p250" };
   if (/glock/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "glock", sub: "glock18", snd: "glock" };
-  if (/p250/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "p250", snd: "p250" };
-  if (/five-?seven|fiveseven/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "fiveseven", snd: "p250" };
-  if (/tec-?9|tec9/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "glock", sub: "tec9", snd: "p250" };
-  if (/cz75/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "glock", sub: "cz75a", snd: "p250" };
-  if (/elite|dual beretta/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "glock", sub: "elite", snd: "p250" };
-  if (/zeus|taser/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "taser", snd: "deagle" };
-  // Utilitárias & C4
-  if (/c4/.test(wpn)) return { cat: "c4", animCat: "knife", fpSet: "c4", sub: "c4", snd: "knife_draw" };
-  if (/smoke/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "smokegrenade", snd: "knife_draw" };
-  if (/flash/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "flashbang", snd: "knife_draw" };
-  if (/hegrenade|high explosive/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "hegrenade", snd: "knife_draw" };
-  if (/incgrenade|incendiary/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "incgrenade", snd: "knife_draw" };
-  if (/molotov/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "molotov", snd: "knife_draw" };
-  if (/decoy/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "decoy", snd: "knife_draw" };
-  // Facas
-  if (/karambit/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_karambit", snd: "knife_draw" };
-  if (/butterfly/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_butterfly", snd: "knife_draw" };
-  if (/m9/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_m9_bayonet", snd: "knife_draw" };
-  if (/bayonet/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_bayonet", snd: "knife_draw" };
-  if (/skeleton/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_skeleton", snd: "knife_draw" };
-  if (/talon|widowmaker/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_talon", snd: "knife_draw" };
-  if (/classic|css/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_css", snd: "knife_draw" };
-  if (/huntsman|tactical/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_tactical", snd: "knife_draw" };
-  if (/flip/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_flip", snd: "knife_draw" };
+  if (/p250/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "p250", sub: "p250", snd: "p250" };
+  if (/five-?seven|fiveseven/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "fiveseven", sub: "fiveseven", snd: "p250" };
+  if (/tec-?9|tec9/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "tec9", sub: "tec9", snd: "p250" };
+  if (/cz75/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "cz75a", sub: "cz75a", snd: "p250" };
+  if (/elite|dual beretta/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "elite", sub: "elite", snd: "p250" };
+  if (/zeus|taser/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "taser", sub: "taser", snd: "deagle" };
+  // Utilitárias & C4 (cada granada com sua pegada oficial — Molotov em 2 mãos!)
+  if (/c4/.test(wpn)) return { cat: "c4", animCat: "c4", fpSet: "c4", sub: "c4", snd: "knife_draw" };
+  if (/smoke/.test(wpn)) return { cat: "grenade", animCat: "grenade", fpSet: "smoke", sub: "smokegrenade", snd: "knife_draw" };
+  if (/flash/.test(wpn)) return { cat: "grenade", animCat: "grenade", fpSet: "flashbang", sub: "flashbang", snd: "knife_draw" };
+  if (/hegrenade|high explosive/.test(wpn)) return { cat: "grenade", animCat: "grenade", fpSet: "hegrenade", sub: "hegrenade", snd: "knife_draw" };
+  if (/incgrenade|incendiary/.test(wpn)) return { cat: "grenade", animCat: "grenade", fpSet: "incendiary", sub: "incgrenade", snd: "knife_draw" };
+  if (/molotov/.test(wpn)) return { cat: "grenade", animCat: "molotov", fpSet: "molotov", sub: "molotov", snd: "knife_draw" };
+  if (/decoy/.test(wpn)) return { cat: "grenade", animCat: "grenade", fpSet: "grenade", sub: "decoy", snd: "knife_draw" };
+  // Facas (cada faca com sua pegada oficial!)
+  if (/karambit/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "karambit", sub: "knife_karambit", snd: "knife_draw" };
+  if (/butterfly/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "butterfly", sub: "knife_butterfly", snd: "knife_draw" };
+  if (/m9/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "m9", sub: "knife_m9_bayonet", snd: "knife_draw" };
+  if (/bayonet/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "bayonet", sub: "knife_bayonet", snd: "knife_draw" };
+  if (/skeleton/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "skeleton", sub: "knife_skeleton", snd: "knife_draw" };
+  if (/talon|widowmaker/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "talon", sub: "knife_talon", snd: "knife_draw" };
+  if (/classic|css/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "css", sub: "knife_css", snd: "knife_draw" };
+  if (/huntsman|tactical/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "tactical", sub: "knife_tactical", snd: "knife_draw" };
+  if (/flip/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "flip", sub: "knife_flip", snd: "knife_draw" };
   return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife", snd: "knife_draw" };
 }
 
@@ -166,7 +166,7 @@ function loadWeapon3DModel(key) {
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const urls = [`./assets/weapons-3d/${encodeURIComponent(key)}.glb?v=6`, `/api/weapons-3d/${encodeURIComponent(key)}.glb`];
+  const urls = [`./assets/weapons-3d/${encodeURIComponent(key)}.glb?v=7`, `/api/weapons-3d/${encodeURIComponent(key)}.glb`];
 
   const prom = (async () => {
     for (const url of urls) {
@@ -584,11 +584,22 @@ function getSharedFxAssets() {
     ctx.fillRect(0, 0, s, s);
   });
 
+  const blastSmokeTex = makeRadialCanvasTex(128, (ctx, s) => {
+    const g = ctx.createRadialGradient(s * 0.5, s * 0.5, 4, s * 0.5, s * 0.5, s * 0.48);
+    g.addColorStop(0.0, "rgba(42, 38, 35, 0.94)");
+    g.addColorStop(0.45, "rgba(68, 62, 56, 0.72)");
+    g.addColorStop(0.80, "rgba(96, 90, 84, 0.28)");
+    g.addColorStop(1.0, "rgba(96, 90, 84, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+  });
+
   SHARED_FX = {
     flameTex,
     emberTex,
     flashTex,
     shadowTex,
+    blastSmokeTex,
     // Materiais Skinned Silhouette (Stencil GPU -> ZERO vazamento sobre o corpo visível!)
     visOutlineCtMat: createSkinnedSilhouetteMat({ colorHex: 0xd6ecff, opacity: 0.34, side: THREE.BackSide, depthFunc: THREE.LessEqualDepth, expand: 0.013, stencilNotEqual: true }),
     visOutlineTMat:  createSkinnedSilhouetteMat({ colorHex: 0xffe8a3, opacity: 0.34, side: THREE.BackSide, depthFunc: THREE.LessEqualDepth, expand: 0.013, stencilNotEqual: true }),
@@ -708,26 +719,41 @@ function buildOfficialFirstPersonRig() {
   };
 }
 
+const IDLE1_FP_SETS = new Set(["karambit", "butterfly", "m9", "bayonet", "skeleton", "talon", "css", "tactical", "flip", "g3sg1", "m249"]);
+const GRENADE_FP_SETS = new Set(["grenade", "smoke", "flashbang", "hegrenade", "molotov", "incendiary"]);
+
 function resolveFpAnimName(fpSet, actionType, side) {
   if (fpSet === "knife") {
     const suf = side === "T" ? "default_t" : "knife";
     if (actionType === "draw") return `draw_${suf}`;
     return `idle_${suf}`;
   }
-  if (fpSet === "grenade") {
-    if (actionType === "draw") return "draw_grenade";
-    if (actionType === "shoot") return "throw_overhand_grenade";
-    return "idle_grenade";
+  if (GRENADE_FP_SETS.has(fpSet)) {
+    if (actionType === "draw") return `draw_${fpSet}`;
+    if (actionType === "shoot") return `throw_overhand_${fpSet}`;
+    return `idle_${fpSet}`;
   }
   if (fpSet === "c4") {
     if (actionType === "draw") return "draw_c4";
     if (actionType === "plant") return "plant_c4";
     return "idle_c4";
   }
+  if (fpSet === "pistol") {
+    if (actionType === "draw") return "draw_silenced_pistol";
+    if (actionType === "shoot") return "shoot1_pistol";
+    if (actionType === "reload") return "reload_pistol";
+    return "idle_pistol";
+  }
+  if (fpSet === "elite") {
+    if (actionType === "draw") return "draw_elite";
+    if (actionType === "shoot") return "shoot_right1_elite";
+    if (actionType === "reload") return "reload_elite";
+    return "idle_elite";
+  }
   if (actionType === "shoot") return `shoot1_${fpSet}`;
   if (actionType === "reload") return `reload_${fpSet}`;
   if (actionType === "draw") return `draw_${fpSet}`;
-  return `idle_${fpSet}`;
+  return IDLE1_FP_SETS.has(fpSet) ? `idle1_${fpSet}` : `idle_${fpSet}`;
 }
 
 function createOperatorBundle(side) {
@@ -828,6 +854,7 @@ export class Demo3DEngine {
     this.onSelectPlayer = options.onSelectPlayer || (() => {});
     this.onMultiChange = options.onMultiChange || (() => {});
     this.weaponIconMarkup = options.weaponIconMarkup || ((w) => esc(w || "—"));
+    this.getPlayerPhoto = typeof options.getPlayerPhoto === "function" ? options.getPlayerPhoto : () => "";
 
     this.viewMode = "3d"; // "3d" | "multi"
     this.camMode = "director"; // "director" | "pov" | "free" | "orbit"
@@ -890,7 +917,7 @@ export class Demo3DEngine {
     this.tracerPool = [];
     this.muzzlePool = [];
     this.flashPopPool = [];
-    this.heRingPool = [];
+    this.heBurstPool = [];
     this.nadeOrbPool = [];
     this.dropSlotMap = new Map(); // dropKey -> { group, weaponKey }
     this.dropGroup = new THREE.Group();
@@ -1061,24 +1088,36 @@ export class Demo3DEngine {
     this.scene.add(this.dropGroup);
     this.scene.add(this.nadeTrailGroup);
 
-    // C4 3D pulsante
+    // C4 3D oficial do CS2 (c4.glb deitada no chão + LED pulsante + anel tático discreto!)
     const bomb = new THREE.Group();
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.12, 0.20),
+    const c4ModelSlot = new THREE.Group();
+    c4ModelSlot.position.y = 0.05;
+    c4ModelSlot.rotation.set(0, 0.4, 0);
+    const fallbackBox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.26, 0.10, 0.18),
       new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.45 })
     );
-    box.position.y = 0.07;
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    led.position.y = 0.16;
+    c4ModelSlot.add(fallbackBox);
+    loadWeapon3DModel("c4").then((entry) => {
+      if (this.disposed || !entry) return;
+      c4ModelSlot.clear();
+      const c4Mesh = entry.centered.clone(true);
+      c4Mesh.scale.setScalar(1.22);
+      c4ModelSlot.add(c4Mesh);
+    });
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), new THREE.MeshBasicMaterial({ color: 0xff2b2b }));
+    led.position.set(0.02, 0.14, 0.02);
+    const ledLight = new THREE.PointLight(0xff2b2b, 1.4, 3.2);
+    ledLight.position.set(0.02, 0.20, 0.02);
     const pulseRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.38, 0.56, 24),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.78, depthTest: false })
+      new THREE.RingGeometry(0.32, 0.42, 24),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.65, depthTest: false })
     );
     pulseRing.rotation.x = -Math.PI / 2;
-    pulseRing.position.y = 0.06;
-    bomb.add(box, led, pulseRing);
+    pulseRing.position.y = 0.04;
+    bomb.add(c4ModelSlot, led, ledLight, pulseRing);
     bomb.visible = false;
-    bomb.userData = { led, pulseRing };
+    bomb.userData = { led, ledLight, pulseRing };
     this.bombGroup = bomb;
     this.scene.add(bomb);
 
@@ -1145,7 +1184,15 @@ export class Demo3DEngine {
       this.muzzlePool.push({ sp, mat });
     }
 
-    // 5) Pool de 4 flash pops + 4 HE rings
+    // 5) Pool de 4 flash pops + 4 explosões 3D reais de HE (bola de fogo + fumaça escura + faíscas + clarão!)
+    const heSmokeOffsets = [
+      { vx: 0.0,  vy: 2.2, vz: 0.0,  s: 2.3 },
+      { vx: 1.4,  vy: 1.9, vz: 0.8,  s: 1.9 },
+      { vx: -1.3, vy: 2.1, vz: 0.9,  s: 1.85 },
+      { vx: 0.8,  vy: 1.7, vz: -1.4, s: 1.95 },
+      { vx: -1.1, vy: 1.8, vz: -1.1, s: 1.8 },
+      { vx: 0.2,  vy: 3.1, vz: -0.3, s: 2.0 }
+    ];
     for (let i = 0; i < 4; i += 1) {
       const fMat = new THREE.SpriteMaterial({ map: fx.flashTex, color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
       const fSp = new THREE.Sprite(fMat);
@@ -1154,12 +1201,43 @@ export class Demo3DEngine {
       this.scene.add(fSp);
       this.flashPopPool.push({ sp: fSp, mat: fMat });
 
-      const rMat = new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
-      const rMesh = new THREE.Mesh(fx.unitRing, rMat);
-      rMesh.rotation.x = -Math.PI / 2;
-      rMesh.visible = false;
-      this.scene.add(rMesh);
-      this.heRingPool.push({ mesh: rMesh, mat: rMat });
+      const heGrp = new THREE.Group();
+      heGrp.visible = false;
+      const fireMat = new THREE.SpriteMaterial({ map: fx.flameTex, color: 0xffb347, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
+      const fireSp = new THREE.Sprite(fireMat);
+      fireSp.renderOrder = 12;
+      heGrp.add(fireSp);
+
+      const coreMat = new THREE.SpriteMaterial({ map: fx.flashTex, color: 0xfff5d6, transparent: true, opacity: 1.0, depthWrite: false, blending: THREE.AdditiveBlending });
+      const coreSp = new THREE.Sprite(coreMat);
+      coreSp.renderOrder = 13;
+      heGrp.add(coreSp);
+
+      const puffs = heSmokeOffsets.map((cfg) => {
+        const smMat = new THREE.SpriteMaterial({ map: fx.blastSmokeTex, color: 0x2f2b27, transparent: true, opacity: 0.82, depthWrite: false });
+        const smSp = new THREE.Sprite(smMat);
+        smSp.renderOrder = 11;
+        heGrp.add(smSp);
+        return { sp: smSp, mat: smMat, cfg };
+      });
+
+      const sparks = [];
+      for (let k = 0; k < 10; k += 1) {
+        const ang = (k / 10) * Math.PI * 2 + (k % 3) * 0.25;
+        const spd = 2.8 + (k % 4) * 1.1;
+        const spkMat = new THREE.MeshBasicMaterial({ color: k % 2 === 0 ? 0xfde047 : 0xf97316, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
+        const spk = new THREE.Mesh(fx.unitSphere, spkMat);
+        spk.scale.setScalar(0.055);
+        heGrp.add(spk);
+        sparks.push({ mesh: spk, mat: spkMat, vx: Math.cos(ang) * spd, vy: 2.6 + (k % 3) * 1.4, vz: Math.sin(ang) * spd });
+      }
+
+      const blastLight = new THREE.PointLight(0xff8c2b, 0, 16);
+      blastLight.position.set(0, 0.9, 0);
+      heGrp.add(blastLight);
+
+      this.scene.add(heGrp);
+      this.heBurstPool.push({ grp: heGrp, fireSp, fireMat, coreSp, coreMat, puffs, sparks, blastLight });
     }
 
     // 6) Pool de 10 granadas 3D voando (acoplam o modelo .glb real da granada!)
@@ -1281,20 +1359,20 @@ export class Demo3DEngine {
 
     // Carrega os 4 modelos oficiais animados em paralelo!
     await Promise.all([
-      loadPack(["./assets/agents-3d/ct.glb?v=4", "/api/agents-3d/ct.glb"], AGENT_CACHE, "CT", () => {
+      loadPack(["./assets/agents-3d/ct.glb?v=5", "/api/agents-3d/ct.glb"], AGENT_CACHE, "CT", () => {
         for (const bundle of this.playerPool.values()) {
           if (bundle.side === "CT") this._attachCustomAgent(bundle, "CT");
         }
       }),
-      loadPack(["./assets/agents-3d/t.glb?v=4", "/api/agents-3d/t.glb"], AGENT_CACHE, "T", () => {
+      loadPack(["./assets/agents-3d/t.glb?v=5", "/api/agents-3d/t.glb"], AGENT_CACHE, "T", () => {
         for (const bundle of this.playerPool.values()) {
           if (bundle.side === "T") this._attachCustomAgent(bundle, "T");
         }
       }),
-      loadPack(["./assets/agents-3d/fp_ct.glb?v=4", "/api/agents-3d/fp_ct.glb"], FP_AGENT_CACHE, "CT", () => {
+      loadPack(["./assets/agents-3d/fp_ct.glb?v=5", "/api/agents-3d/fp_ct.glb"], FP_AGENT_CACHE, "CT", () => {
         this._attachFpRigSide("CT");
       }),
-      loadPack(["./assets/agents-3d/fp_t.glb?v=4", "/api/agents-3d/fp_t.glb"], FP_AGENT_CACHE, "T", () => {
+      loadPack(["./assets/agents-3d/fp_t.glb?v=5", "/api/agents-3d/fp_t.glb"], FP_AGENT_CACHE, "T", () => {
         this._attachFpRigSide("T");
       })
     ]);
@@ -1304,6 +1382,7 @@ export class Demo3DEngine {
     const pack = FP_AGENT_CACHE.get(side);
     const vm = this.fpViewmodel;
     if (!pack || !vm || vm.rigsBySide.has(side)) return;
+    const fx = getSharedFxAssets();
 
     const clone = SkeletonUtils.clone(pack.scene);
     // No CS2 viewmodel, o personagem olha em +Z na altura dos olhos (0, 0, 0 após root_motion).
@@ -1324,6 +1403,27 @@ export class Demo3DEngine {
     weaponSlot.quaternion.set(0.5, 0.5, 0.5, 0.5);
     if (wpnBone) wpnBone.add(weaponSlot);
 
+    // Slot da mão esquerda (hand_L): segura o isqueiro aceso da Molotov ou a 2ª pistola das Dual Berettas!
+    const handLBone = clone.getObjectByName("hand_L");
+    const leftWeaponSlot = new THREE.Group();
+    if (handLBone) handLBone.add(leftWeaponSlot);
+
+    // Chamas vivas para Molotov (uma no isqueiro na mão esquerda, outra no pavio da garrafa)
+    const lighterFlame = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: fx.flameTex, color: 0xffb347, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    lighterFlame.scale.set(0.055, 0.085, 1);
+    lighterFlame.visible = false;
+    leftWeaponSlot.add(lighterFlame);
+
+    const ragFlame = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: fx.flameTex, color: 0xff9f38, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    ragFlame.scale.set(0.085, 0.12, 1);
+    ragFlame.position.set(0, 0.19, 0.02);
+    ragFlame.visible = false;
+    weaponSlot.add(ragFlame);
+
     vm.fpRigContainer.add(clone);
     vm.rigsBySide.set(side, {
       root: clone,
@@ -1331,6 +1431,10 @@ export class Demo3DEngine {
       actions,
       wpnBone,
       weaponSlot,
+      handLBone,
+      leftWeaponSlot,
+      lighterFlame,
+      ragFlame,
       curActionName: "",
       attachedWeaponKey: ""
     });
@@ -2116,18 +2220,25 @@ export class Demo3DEngine {
       const yawRad = (bundle.smoothedYaw * Math.PI) / 180;
       bundle.group.rotation.set(0, yawRad - Math.PI / 2, 0);
 
-      // Escolha inteligente da animação esquelética oficial do CS2 (8 estados + strafe real!)
+      // Escolha inteligente da animação esquelética oficial do CS2 (8 estados + strafe + plant C4 + granadas!)
       const duck = clamp(Number(p.duck) || 0, 0, 1);
-      const prof = classifyWeaponProfile(p.weapon);
-      const cat = prof.animCat; // "rifle" | "pistol" | "knife"
+      const curTick = state.tick || 0;
+      const isPlantingNow = (round?.plants || []).some((pl) => pl.actor === p.name && curTick >= pl.startTick && curTick <= pl.endTick);
+      const activeWeaponForModel = isPlantingNow ? "C4" : p.weapon;
+      const prof = classifyWeaponProfile(activeWeaponForModel);
+      const moveCat = ["rifle", "pistol", "knife"].includes(prof.animCat) ? prof.animCat : "knife";
 
       if (bundle.mixer) {
-        let clipName = `idle_${cat}`;
+        let clipName = `idle_${moveCat}`;
         let tScale = 1.0;
-        if (p.air) {
-          clipName = `inair_stand_${cat}`;
+        if (isPlantingNow) {
+          clipName = duck >= 0.35 ? "planting_crouch" : "planting";
+          tScale = 1.0;
+        } else if (p.air) {
+          clipName = `inair_stand_${moveCat}`;
         } else if (duck >= 0.45) {
-          clipName = bundle.lastSpeed > 0.35 ? `crouch_n_${cat}` : `idle_crouch_${cat}`;
+          if (bundle.lastSpeed <= 0.35 && prof.animCat === "c4") clipName = "idle_crouch_c4";
+          else clipName = bundle.lastSpeed > 0.35 ? `crouch_n_${moveCat}` : `idle_crouch_${moveCat}`;
           tScale = clamp(bundle.lastSpeed / 2.2, 0.55, 1.25);
         } else if (bundle.lastSpeed > 0.40) {
           const fwd = forwardFromAngles(bundle.smoothedYaw, 0);
@@ -2135,18 +2246,24 @@ export class Demo3DEngine {
           const rightZ = fwd.x;
           const localFwd = bundle.velX * fwd.x + bundle.velZ * fwd.z;
           const localRight = bundle.velX * rightX + bundle.velZ * rightZ;
-          if (cat === "knife") {
+          if (moveCat === "knife") {
             clipName = "run_n_knife";
           } else if (Math.abs(localFwd) >= Math.abs(localRight) * 0.85) {
-            clipName = localFwd >= 0 ? `run_n_${cat}` : `run_s_${cat}`;
+            clipName = localFwd >= 0 ? `run_n_${moveCat}` : `run_s_${moveCat}`;
           } else {
-            clipName = localRight >= 0 ? `run_e_${cat}` : `run_w_${cat}`;
+            clipName = localRight >= 0 ? `run_e_${moveCat}` : `run_w_${moveCat}`;
           }
           tScale = clamp(bundle.lastSpeed / 5.4, 0.48, 1.35);
+        } else if (prof.animCat === "c4") {
+          clipName = "idle_c4";
+        } else if (prof.animCat === "molotov") {
+          clipName = "idle_molotov";
+        } else if (prof.animCat === "grenade") {
+          clipName = "idle_grenade";
         }
         this._playAgentAnim(bundle, clipName, tScale);
         bundle.mixer.update(Math.min(dt, 0.06));
-        this._syncAgent3DWeapon(bundle, p.weapon);
+        this._syncAgent3DWeapon(bundle, activeWeaponForModel);
       } else {
         bundle.bodyRoot.scale.y = lerp(1.0, 0.74, duck);
       }
@@ -2197,7 +2314,7 @@ export class Demo3DEngine {
     for (const t of this.tracerPool) t.mesh.visible = false;
     for (const m of this.muzzlePool) m.sp.visible = false;
     for (const p of this.flashPopPool) p.sp.visible = false;
-    for (const r of this.heRingPool) r.mesh.visible = false;
+    for (const h of this.heBurstPool) { h.grp.visible = false; h.blastLight.intensity = 0; }
     for (const n of this.nadeOrbPool) n.holder.visible = false;
     while (this.nadeTrailGroup.children.length) {
       const l = this.nadeTrailGroup.children.pop();
@@ -2271,14 +2388,60 @@ export class Demo3DEngine {
             slot.sp.scale.set(sz, sz, 1);
             slot.mat.opacity = (1 - prog) * 0.82;
           }
-        } else if (ev.type === "he" && heIdx < this.heRingPool.length) {
-          const prog = clamp(age / 0.55, 0, 1);
-          if (prog < 1) {
-            const slot = this.heRingPool[heIdx++];
-            slot.mesh.visible = true;
-            slot.mesh.position.set(pt.x, pt.y + 0.12, pt.z);
-            slot.mesh.scale.setScalar(0.5 + prog * 3.8);
-            slot.mat.opacity = (1 - prog) * 0.78;
+        } else if (ev.type === "he" && heIdx < this.heBurstPool.length) {
+          const maxAge = 1.45;
+          if (age < maxAge) {
+            const slot = this.heBurstPool[heIdx++];
+            slot.grp.visible = true;
+            slot.grp.position.set(pt.x, pt.y + 0.12, pt.z);
+
+            // 1) Clarão + bola de fogo inicial (0.0s -> 0.28s)
+            const flashP = clamp(age / 0.22, 0, 1);
+            if (flashP < 1) {
+              slot.coreSp.visible = true;
+              const coreSz = 0.85 + Math.pow(flashP, 0.55) * 3.1;
+              slot.coreSp.position.set(0, 0.55 + flashP * 0.4, 0);
+              slot.coreSp.scale.set(coreSz, coreSz, 1);
+              slot.coreMat.opacity = Math.pow(1 - flashP, 1.6);
+            } else {
+              slot.coreSp.visible = false;
+            }
+
+            const fireP = clamp(age / 0.36, 0, 1);
+            if (fireP < 1) {
+              slot.fireSp.visible = true;
+              const fSz = 1.1 + Math.pow(fireP, 0.6) * 3.6;
+              slot.fireSp.position.set(0, 0.6 + fireP * 0.9, 0);
+              slot.fireSp.scale.set(fSz, fSz * 1.1, 1);
+              slot.fireMat.opacity = Math.pow(1 - fireP, 1.35) * 0.95;
+            } else {
+              slot.fireSp.visible = false;
+            }
+
+            slot.blastLight.intensity = age < 0.26 ? (1 - age / 0.26) * 8.5 : 0;
+
+            // 2) Coluna de fumaça escura subindo e expandindo (0.04s -> 1.45s)
+            const smP = clamp(age / maxAge, 0, 1);
+            const easeSm = 1 - Math.pow(1 - smP, 2.2);
+            const smFade = smP < 0.12 ? smP / 0.12 : clamp(1 - (smP - 0.18) / 0.82, 0, 1);
+            for (const pf of slot.puffs) {
+              const sz = pf.cfg.s * (0.45 + easeSm * 1.25);
+              pf.sp.position.set(pf.cfg.vx * easeSm, 0.35 + pf.cfg.vy * easeSm, pf.cfg.vz * easeSm);
+              pf.sp.scale.set(sz, sz, 1);
+              pf.mat.opacity = smFade * 0.78;
+            }
+
+            // 3) Faíscas/estilhaços voando com gravidade (0.0s -> 0.65s)
+            const spkP = clamp(age / 0.65, 0, 1);
+            const showSpk = spkP < 1;
+            for (const sk of slot.sparks) {
+              sk.mesh.visible = showSpk;
+              if (showSpk) {
+                const t = age;
+                sk.mesh.position.set(sk.vx * t, Math.max(0.04, 0.35 + sk.vy * t - 4.9 * t * t), sk.vz * t);
+                sk.mat.opacity = (1 - spkP) * 0.95;
+              }
+            }
           }
         }
       } else if (ev.type === "kill" && tracerIdx < this.tracerPool.length) {
@@ -2437,20 +2600,27 @@ export class Demo3DEngine {
       if (!activeDropKeys.has(k)) slot.grp.visible = false;
     }
 
-    // C4 plantada
+    // C4 plantada (modelo 3D oficial + LED piscando + anel tático discreto)
     const plantEv = events.find((e) => e.type === "bomb_planted" && e.tick <= curTick);
     const defuseEv = events.find((e) => e.type === "bomb_defused" && e.tick <= curTick);
-    if (plantEv && !defuseEv && (plantEv.x || plantEv.y) && this.bombGroup) {
+    const explodedEv = events.find((e) => e.type === "bomb_exploded" && e.tick <= curTick);
+    if (plantEv && !defuseEv && !explodedEv && (plantEv.x || plantEv.y) && this.bombGroup) {
       const bp = sourceToThree(plantEv.x, plantEv.y, hasZ && plantEv.z ? plantEv.z : 0);
       if (!hasZ || !plantEv.z) bp.y = this._resolveFloorY(bp.x, bp.z, this._nearestPlayerFloorY(bp.x, bp.z));
       this.bombGroup.visible = true;
       this.bombGroup.position.set(bp.x, bp.y, bp.z);
-      const pulse = (performance.now() % 850) / 850;
+      const elapsedPlant = Math.max(0, (curTick - plantEv.tick) / TICK_RATE);
+      const beepPeriod = clamp(0.95 - (elapsedPlant / 40) * 0.72, 0.22, 0.95);
+      const pulse = (nowSec % beepPeriod) / beepPeriod;
       const ring = this.bombGroup.userData.pulseRing;
-      ring.scale.setScalar(0.8 + pulse * 2.2);
-      ring.material.opacity = (1 - pulse) * 0.82;
+      ring.scale.setScalar(0.75 + pulse * 1.9);
+      ring.material.opacity = (1 - pulse) * 0.72;
+      const blinkOn = pulse < 0.22;
+      if (this.bombGroup.userData.led) this.bombGroup.userData.led.visible = blinkOn;
+      if (this.bombGroup.userData.ledLight) this.bombGroup.userData.ledLight.intensity = blinkOn ? 2.4 : 0;
     } else if (this.bombGroup) {
       this.bombGroup.visible = false;
+      if (this.bombGroup.userData.ledLight) this.bombGroup.userData.ledLight.intensity = 0;
     }
   }
 
@@ -2539,10 +2709,12 @@ export class Demo3DEngine {
     const vm = this.fpViewmodel;
     if (!vm || !bundle?.playerData?.alive) return;
     const p = bundle.playerData;
-    const prof = classifyWeaponProfile(p.weapon);
-    const wKey = resolveWeapon3DKey(p.weapon, p.side);
     const curTick = state.tick || 0;
     const nowSec = performance.now() * 0.001;
+    const isPlantingNow = (round?.plants || []).some((pl) => pl.actor === p.name && curTick >= pl.startTick && curTick <= pl.endTick);
+    const effectiveWpn = isPlantingNow ? "C4" : p.weapon;
+    const prof = classifyWeaponProfile(effectiveWpn);
+    const wKey = resolveWeapon3DKey(effectiveWpn, p.side);
 
     // Mostra apenas o rig do lado ativo (CT ou TR)
     let activeRig = null;
@@ -2559,28 +2731,71 @@ export class Demo3DEngine {
       vm.activeFpSet = prof.fpSet;
     }
 
-    // Sincroniza arma 3D real no osso `wpn` do rig oficial de 1ª pessoa!
+    // Sincroniza arma 3D real no osso `wpn` (e isqueiro da Molotov / 2ª pistola na mão esquerda `hand_L`!)
     if (activeRig && activeRig.attachedWeaponKey !== wKey) {
       activeRig.attachedWeaponKey = wKey;
-      activeRig.weaponSlot.clear();
+      // Preserva ragFlame / lighterFlame ao limpar
+      for (const ch of [...activeRig.weaponSlot.children]) {
+        if (ch !== activeRig.ragFlame) activeRig.weaponSlot.remove(ch);
+      }
+      for (const ch of [...activeRig.leftWeaponSlot.children]) {
+        if (ch !== activeRig.lighterFlame) activeRig.leftWeaponSlot.remove(ch);
+      }
+      if (activeRig.lighterFlame) activeRig.lighterFlame.visible = false;
+      if (activeRig.ragFlame) activeRig.ragFlame.visible = false;
+
       loadWeapon3DModel(wKey).then((entry) => {
         if (this.disposed || !entry || activeRig.attachedWeaponKey !== wKey) return;
-        activeRig.weaponSlot.clear();
+        for (const ch of [...activeRig.weaponSlot.children]) {
+          if (ch !== activeRig.ragFlame) activeRig.weaponSlot.remove(ch);
+        }
         const wClone = entry.raw.clone(true);
         const off = getWeaponGripOffset(wKey);
         wClone.position.set(off[0], off[1], off[2]);
         activeRig.weaponSlot.add(wClone);
       });
+
+      // Molotov: acopla isqueiro oficial (`molotov_lighter.glb`) na mão esquerda (`hand_L`) + chamas vivas!
+      if (wKey === "molotov") {
+        loadWeapon3DModel("molotov_lighter").then((entry) => {
+          if (this.disposed || !entry || activeRig.attachedWeaponKey !== "molotov") return;
+          for (const ch of [...activeRig.leftWeaponSlot.children]) {
+            if (ch !== activeRig.lighterFlame) activeRig.leftWeaponSlot.remove(ch);
+          }
+          const lighter = entry.centered.clone(true);
+          lighter.position.set(0.06, -0.015, 0.035);
+          lighter.rotation.set(0.15, Math.PI * 0.5, -Math.PI * 0.5);
+          activeRig.leftWeaponSlot.add(lighter);
+          if (activeRig.lighterFlame) {
+            activeRig.lighterFlame.position.set(0.085, 0.025, 0.04);
+            activeRig.lighterFlame.visible = true;
+          }
+          if (activeRig.ragFlame) activeRig.ragFlame.visible = true;
+        });
+      }
     }
 
-    // Eventos exatos do tick para disparar draw / shoot / reload reais da Valve!
+    // Cintilação das chamas da Molotov
+    if (activeRig && activeRig.attachedWeaponKey === "molotov") {
+      const f1 = 0.88 + Math.sin(nowSec * 24) * 0.14;
+      const f2 = 0.86 + Math.cos(nowSec * 29) * 0.16;
+      if (activeRig.lighterFlame?.visible) activeRig.lighterFlame.scale.set(0.05 * f1, 0.082 * f2, 1);
+      if (activeRig.ragFlame?.visible) activeRig.ragFlame.scale.set(0.082 * f2, 0.118 * f1, 1);
+    }
+
+    // Eventos exatos do tick para disparar plant_c4 / draw / shoot / reload reais da Valve!
     const recentEquip = (round?.equips || []).find((eq) => eq.actor === p.name && curTick >= eq.tick && (curTick - eq.tick) <= 18);
     const recentReload = (round?.reloads || []).find((rl) => rl.actor === p.name && curTick >= rl.tick && (curTick - rl.tick) <= 24);
     const recentShot = (round?.shots || []).find((sh) => sh.actor === p.name && curTick >= sh.tick && (curTick - sh.tick) <= 12);
     const recentKill = (round?.timelineEvents || []).find((e) => e.type === "kill" && e.actor === p.name && curTick >= e.tick && (curTick - e.tick) <= 16);
 
     if (activeRig) {
-      if (recentShot && recentShot.tick !== vm.lastFireTick) {
+      if (isPlantingNow) {
+        if (activeRig.curActionName !== "plant_c4") {
+          this._playFpAction(activeRig, "plant_c4", true, 0.06);
+        }
+        vm.oneshotUntil = nowSec + 0.35;
+      } else if (recentShot && recentShot.tick !== vm.lastFireTick) {
         vm.lastFireTick = recentShot.tick;
         this._playFpAction(activeRig, resolveFpAnimName(prof.fpSet, "shoot", p.side), true, 0.03);
         vm.oneshotUntil = nowSec + 0.24;
@@ -2642,7 +2857,15 @@ export class Demo3DEngine {
       this._chTimer = setTimeout(() => this.crosshairEl?.classList.remove("is-kill"), 280);
     }
     if (this.killToastEl) {
-      this.killToastEl.innerHTML = `${killEv.hs ? `<span class="is-hs">HEADSHOT</span>` : `<span>ELIMINAÇÃO</span>`}<b>${esc(killEv.target || "")}</b><small>${esc(killEv.weapon || "")}</small>`;
+      const tags = [];
+      if (killEv.hs) tags.push(`<span class="is-hs">HEADSHOT</span>`);
+      if (killEv.wb) tags.push(`<span class="is-mod">VARADO</span>`);
+      if (killEv.blind) tags.push(`<span class="is-mod">CEGO</span>`);
+      if (killEv.smoke) tags.push(`<span class="is-mod">NA SMOKE</span>`);
+      if (killEv.ns) tags.push(`<span class="is-mod">NO-SCOPE</span>`);
+      if (killEv.air) tags.push(`<span class="is-mod">NO AR</span>`);
+      if (!tags.length) tags.push(`<span>ELIMINAÇÃO</span>`);
+      this.killToastEl.innerHTML = `${tags.join("")}<b>${esc(killEv.target || "")}</b><small>${esc(killEv.weapon || "")}</small>`;
       this.killToastEl.hidden = false;
       this.killToastEl.classList.add("visible");
       clearTimeout(this._ktTimer);
@@ -2955,9 +3178,14 @@ export class Demo3DEngine {
         this.lastPovHudSig = sig;
         const sideCls = p.side === "CT" ? "ct" : "t";
         const hpPct = p.alive ? clamp(Math.round(p.hp), 0, 100) : 0;
+        const photoUrl = this.getPlayerPhoto(p.name) || "";
+        const initials = String(p.name || "?").trim().slice(0, 2).toUpperCase();
+        const avatarHtml = photoUrl
+          ? `<div class="dt3d-pov-avatar side-${sideCls}" title="${esc(p.name)} · ${p.side === "CT" ? "CT" : "TR"}"><img src="${esc(photoUrl)}" alt="${esc(p.name)}" onerror="this.remove();this.parentElement.textContent='${esc(initials)}';" /></div>`
+          : `<div class="dt3d-pov-avatar is-fallback side-${sideCls}" title="${esc(p.name)} · ${p.side === "CT" ? "CT" : "TR"}">${esc(initials)}</div>`;
         this.povCardEl.innerHTML = `
           <button type="button" class="dt3d-pov-nav" data-pov-cycle="-1" title="Jogador anterior">‹</button>
-          <div class="dt3d-pov-badge side-${sideCls}">${p.side === "CT" ? "CT" : "TR"}</div>
+          ${avatarHtml}
           <div class="dt3d-pov-meta">
             <div class="dt3d-pov-name-row">
               <strong>${esc(p.name)}</strong>

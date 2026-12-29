@@ -99,19 +99,19 @@ const io = new NodeIO()
 fs.mkdirSync(SCRATCH, { recursive: true });
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-// Remove primitivas de mão esquerda / isqueiro (molotov) ou segunda pistola (elite) antes de descartar o skin
-function stripLeftHandProps(doc, weaponKey) {
+// Extrai partes específicas para mão esquerda (isqueiro da Molotov, pistola esquerda das Dual Berettas)
+function filterSideHandPrimitives(doc, weaponKey, keepLeftOnly = false) {
   if (weaponKey !== "molotov" && weaponKey !== "elite") return;
-  const badJointIndices = new Set();
+  const leftJointIndices = new Set();
   for (const skin of doc.getRoot().listSkins()) {
     const joints = skin.listJoints();
     joints.forEach((j, idx) => {
       const nm = String(j.getName() || "").toLowerCase();
       if (weaponKey === "molotov" && (nm.includes("lighter") || nm.includes("hand_l"))) {
-        badJointIndices.add(idx);
+        leftJointIndices.add(idx);
       }
       if (weaponKey === "elite" && (nm.endsWith("_l") || nm.includes("hand_l"))) {
-        badJointIndices.add(idx);
+        leftJointIndices.add(idx);
       }
     });
   }
@@ -119,33 +119,132 @@ function stripLeftHandProps(doc, weaponKey) {
   for (const mesh of doc.getRoot().listMeshes()) {
     for (const prim of [...mesh.listPrimitives()]) {
       const matName = String(prim.getMaterial()?.getName() || "").toLowerCase();
+      let isLeftPrim = false;
       if (weaponKey === "molotov" && (matName.includes("lighter") || matName.includes("zippo") || matName.includes("flame"))) {
-        prim.dispose();
-        continue;
-      }
-      // Se a maioria dos vértices da primitiva pertence a ossos do isqueiro/mão esquerda, remove a primitiva!
-      if (badJointIndices.size > 0) {
+        isLeftPrim = true;
+      } else if (leftJointIndices.size > 0) {
         const jointsAttr = prim.getAttribute("JOINTS_0");
         if (jointsAttr && jointsAttr.getCount() > 0) {
-          let badHits = 0;
+          let leftHits = 0;
           const v = [0, 0, 0, 0];
           const sampleStep = Math.max(1, Math.floor(jointsAttr.getCount() / 40));
           let samples = 0;
           for (let i = 0; i < jointsAttr.getCount(); i += sampleStep) {
             jointsAttr.getElement(i, v);
             samples += 1;
-            if (badJointIndices.has(v[0])) badHits += 1;
+            if (leftJointIndices.has(v[0])) leftHits += 1;
           }
-          if (samples > 0 && badHits / samples > 0.5) {
-            prim.dispose();
-          }
+          if (samples > 0 && leftHits / samples > 0.5) isLeftPrim = true;
         }
+      }
+      if (keepLeftOnly ? !isLeftPrim : isLeftPrim) {
+        prim.dispose();
       }
     }
   }
 }
 
-for (const w of WEAPONS) {
+// Função auxiliar para gerar um .glb rígido a partir de um .gltf extraído do S2V
+async function optimizeWeaponDoc({ rawGltf, outKey, sourceKey, keepLeftOnly = false }) {
+  const doc = await io.read(rawGltf);
+
+  // 1) ELIMINA DUPLICAÇÃO `body_legacy` vs `body_hd`!
+  const allMeshes = doc.getRoot().listMeshes();
+  const hasHd = allMeshes.some((m) => /body_hd|_hd$/i.test(m.getName() || ""));
+  if (hasHd) {
+    for (const node of doc.getRoot().listNodes()) {
+      const m = node.getMesh();
+      if (m && /body_legacy|_legacy|eholster/i.test(m.getName() || "")) {
+        node.setMesh(null);
+        node.setSkin(null);
+      }
+    }
+    for (const m of allMeshes) {
+      if (/body_legacy|_legacy|eholster/i.test(m.getName() || "")) m.dispose();
+    }
+  }
+
+  // 2) Filtra mão direita vs mão esquerda (Molotov isqueiro / Dual Berettas pistola esquerda)
+  filterSideHandPrimitives(doc, sourceKey, keepLeftOnly);
+
+  // 3) Captura a translação oficial do osso de encaixe (`weapon` / `weapon_hand_l`!)
+  let gripOffset = [0, 0, 0];
+  if (keepLeftOnly) {
+    for (const node of doc.getRoot().listNodes()) {
+      const nm = node.getName();
+      if (nm === "weapon_hand_l" || nm === "lighter") {
+        const t = node.getTranslation();
+        if (t && t.length === 3 && (t[0] !== 0 || t[1] !== 0 || t[2] !== 0)) {
+          gripOffset = [t[0], t[1], t[2]];
+          break;
+        }
+      }
+    }
+  } else {
+    for (const node of doc.getRoot().listNodes()) {
+      const nm = node.getName();
+      if (nm === "weapon" || (sourceKey === "molotov" && nm === "weapon_hand_r")) {
+        const t = node.getTranslation();
+        if (t && t.length === 3) gripOffset = [t[0], t[1], t[2]];
+        if (nm === "weapon") break;
+      }
+    }
+  }
+
+  // 4) Remove skins/animações para virar malha rígida leve e limpa
+  for (const anim of doc.getRoot().listAnimations()) anim.dispose();
+  for (const skin of doc.getRoot().listSkins()) skin.dispose();
+  for (const m of doc.getRoot().listMeshes()) {
+    for (const p of m.listPrimitives()) {
+      p.setAttribute("JOINTS_0", null);
+      p.setAttribute("WEIGHTS_0", null);
+    }
+  }
+  for (const mat of doc.getRoot().listMaterials()) {
+    mat.setOcclusionTexture(null);
+    mat.setRoughnessFactor(Math.max(0.28, Math.min(0.74, mat.getRoughnessFactor())));
+    mat.setMetallicFactor(Math.min(0.82, mat.getMetallicFactor()));
+    mat.setDoubleSided(true);
+  }
+
+  await doc.transform(dedup(), flatten(), prune());
+
+  // 5) Aplica o offset inverso oficial (-tx, -ty, -tz) diretamente nos vértices já achatados!
+  if (gripOffset[0] !== 0 || gripOffset[1] !== 0 || gripOffset[2] !== 0) {
+    for (const m of doc.getRoot().listMeshes()) {
+      for (const p of m.listPrimitives()) {
+        const pos = p.getAttribute("POSITION");
+        if (!pos) continue;
+        const v = [0, 0, 0];
+        for (let idx = 0; idx < pos.getCount(); idx += 1) {
+          pos.getElement(idx, v);
+          pos.setElement(idx, [v[0] - gripOffset[0], v[1] - gripOffset[1], v[2] - gripOffset[2]]);
+        }
+      }
+    }
+  }
+
+  // 6) Qualidade HD nas texturas (1024px BaseColor q=90 + 512px Normal/Roughness) e geometria nítida!
+  await doc.transform(
+    weld({ tolerance: 0.0003 }),
+    simplify({ simplifier: MeshoptSimplifier, ratio: 0.68, error: 0.0015, lockBorder: false }),
+    prune(),
+    textureCompress({ encoder: sharp, targetFormat: "webp", slots: /^(baseColorTexture)$/, resize: [1024, 1024], quality: 90 }),
+    textureCompress({ encoder: sharp, targetFormat: "webp", slots: /^(normalTexture|metallicRoughnessTexture)$/, resize: [512, 512], quality: 82 }),
+    prune(),
+    meshopt({ encoder: MeshoptEncoder, level: "medium" })
+  );
+
+  const outGlb = path.join(OUT_DIR, `${outKey}.glb`);
+  await io.write(outGlb, doc);
+  const kb = (fs.statSync(outGlb).size / 1024).toFixed(1);
+  console.log(`[weapons] OK ${outKey.padEnd(17)} ${kb.padStart(6)} KB | hdOnly=${hasHd ? "Y" : "N"} | grip=[${gripOffset.map((n) => n.toFixed(3)).join(", ")}]`);
+}
+
+const onlyKeys = process.argv.slice(2).filter(Boolean);
+const targetList = onlyKeys.length ? WEAPONS.filter((w) => onlyKeys.includes(w.key)) : WEAPONS;
+
+for (const w of targetList) {
   const workDir = path.join(SCRATCH, w.key);
   fs.rmSync(workDir, { recursive: true, force: true });
   fs.mkdirSync(workDir, { recursive: true });
@@ -171,88 +270,12 @@ for (const w of WEAPONS) {
   }
 
   try {
-    const doc = await io.read(rawGltf);
-
-    // 1) ELIMINA DUPLICAÇÃO `body_legacy` vs `body_hd`!
-    // Muitos .vmdl_c do CS2 exportam os 2 modelos sobrepostos (ex: AK-47 duplicada!).
-    // Se existir qualquer malha `body_hd` (ou `_hd`), remove todas as `body_legacy` / `_legacy`!
-    const allMeshes = doc.getRoot().listMeshes();
-    const hasHd = allMeshes.some((m) => /body_hd|_hd$/i.test(m.getName() || ""));
-    if (hasHd) {
-      for (const node of doc.getRoot().listNodes()) {
-        const m = node.getMesh();
-        if (m && /body_legacy|_legacy/i.test(m.getName() || "")) {
-          node.setMesh(null);
-          node.setSkin(null);
-        }
-      }
-      for (const m of allMeshes) {
-        if (/body_legacy|_legacy/i.test(m.getName() || "")) m.dispose();
-      }
+    await optimizeWeaponDoc({ rawGltf, outKey: w.key, sourceKey: w.key, keepLeftOnly: false });
+    if (w.key === "molotov") {
+      await optimizeWeaponDoc({ rawGltf, outKey: "molotov_lighter", sourceKey: "molotov", keepLeftOnly: true });
+    } else if (w.key === "elite") {
+      await optimizeWeaponDoc({ rawGltf, outKey: "elite_left", sourceKey: "elite", keepLeftOnly: true });
     }
-
-    // 2) Remove isqueiro da mão esquerda na Molotov (e pistola esquerda duplicada nas Dual Berettas)
-    stripLeftHandProps(doc, w.key);
-
-    // 3) Captura a translação oficial do osso `weapon` (bind pose da Valve -> encaixe exato na luva!)
-    let gripOffset = [0, 0, 0];
-    for (const node of doc.getRoot().listNodes()) {
-      const nm = node.getName();
-      if (nm === "weapon" || (w.key === "molotov" && nm === "weapon_hand_r")) {
-        const t = node.getTranslation();
-        if (t && t.length === 3) gripOffset = [t[0], t[1], t[2]];
-        if (nm === "weapon") break;
-      }
-    }
-
-    // 4) Remove skins/animações para virar malha rígida leve e limpa
-    for (const anim of doc.getRoot().listAnimations()) anim.dispose();
-    for (const skin of doc.getRoot().listSkins()) skin.dispose();
-    for (const m of doc.getRoot().listMeshes()) {
-      for (const p of m.listPrimitives()) {
-        p.setAttribute("JOINTS_0", null);
-        p.setAttribute("WEIGHTS_0", null);
-      }
-    }
-    for (const mat of doc.getRoot().listMaterials()) {
-      mat.setOcclusionTexture(null);
-      mat.setRoughnessFactor(Math.max(0.28, Math.min(0.74, mat.getRoughnessFactor())));
-      mat.setMetallicFactor(Math.min(0.82, mat.getMetallicFactor()));
-      mat.setDoubleSided(true);
-    }
-
-    await doc.transform(dedup(), flatten(), prune());
-
-    // 5) Aplica o offset inverso oficial (-tx, -ty, -tz) diretamente nos vértices já achatados!
-    if (gripOffset[0] !== 0 || gripOffset[1] !== 0 || gripOffset[2] !== 0) {
-      for (const m of doc.getRoot().listMeshes()) {
-        for (const p of m.listPrimitives()) {
-          const pos = p.getAttribute("POSITION");
-          if (!pos) continue;
-          const v = [0, 0, 0];
-          for (let idx = 0; idx < pos.getCount(); idx += 1) {
-            pos.getElement(idx, v);
-            pos.setElement(idx, [v[0] - gripOffset[0], v[1] - gripOffset[1], v[2] - gripOffset[2]]);
-          }
-        }
-      }
-    }
-
-    // 6) Qualidade HD nas texturas (1024px BaseColor q=90 + 512px Normal/Roughness) e geometria nítida!
-    await doc.transform(
-      weld({ tolerance: 0.0003 }),
-      simplify({ simplifier: MeshoptSimplifier, ratio: 0.68, error: 0.0015, lockBorder: false }),
-      prune(),
-      textureCompress({ encoder: sharp, targetFormat: "webp", slots: /^(baseColorTexture)$/, resize: [1024, 1024], quality: 90 }),
-      textureCompress({ encoder: sharp, targetFormat: "webp", slots: /^(normalTexture|metallicRoughnessTexture)$/, resize: [512, 512], quality: 82 }),
-      prune(),
-      meshopt({ encoder: MeshoptEncoder, level: "medium" })
-    );
-
-    const outGlb = path.join(OUT_DIR, `${w.key}.glb`);
-    await io.write(outGlb, doc);
-    const kb = (fs.statSync(outGlb).size / 1024).toFixed(1);
-    console.log(`[weapons] OK ${w.key.padEnd(17)} ${kb.padStart(6)} KB | hdOnly=${hasHd ? "Y" : "N"} | grip=[${gripOffset.map((n) => n.toFixed(3)).join(", ")}]`);
   } catch (err) {
     console.error(`[weapons] ERRO ao otimizar ${w.key}:`, err?.message || err);
   } finally {
