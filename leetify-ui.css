@@ -10046,6 +10046,8 @@ button.dt-p-row.is-focused {
 
 .ds-moment-chip:hover .ds-inline-play {
   opacity: 1;
+}
+
 /* ==========================================================================
    CS2 ROLES (5 FIELDS + SVG ICONS)
    ========================================================================== */
@@ -10142,20 +10144,26 @@ button.dt-p-row.is-focused {
 .hltv-player-title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.hltv-player-title-row .hltv-player-nick {
+  min-width: 0;
 }
 .hltv-player-role-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex: 0 0 auto;
   padding: 2px 7px;
   border-radius: 999px;
-  font: 700 10.5px/1.2 "Chakra Petch", sans-serif;
+  font: 700 10px/1.2 "Chakra Petch", sans-serif;
   letter-spacing: 0.03em;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: #dbe4f0;
+  white-space: nowrap;
 }
 .hltv-player-role-chip.is-awper { background: rgba(246, 196, 83, 0.12); border-color: rgba(246, 196, 83, 0.34); color: #fde68a; }
 .hltv-player-role-chip.is-igl { background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.42); color: #fde68a; }
@@ -10345,6 +10353,11 @@ button.dt-p-row.is-focused {
   flex-wrap: wrap;
   gap: 7px;
   margin-bottom: 12px;
+}
+.dir-active-chips[hidden],
+.dir-filter-panel[hidden],
+.dir-filter-badge[hidden] {
+  display: none !important;
 }
 .dir-chip {
   height: 26px;
