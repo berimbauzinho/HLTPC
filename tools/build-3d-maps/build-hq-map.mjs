@@ -30,7 +30,7 @@ const { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } = requireFromTools("
 const sharp = requireFromTools("sharp");
 
 // Lixo Source 2 puro (NUNCA apaga caixas, portas, pisos, paredes, torres ou andaimes!)
-const JUNK_RE = /(?:^|[_\-/\.])(dust_00[12]b?|steam_00\d|lightshaft(?:_\d+)?|godray|sunbeam|retake_[ab]site|retake_barrier|window_additive|glow_off|skybox(?:_3d)?|3dsky|trigger_|tool_?tools|tools(?:nodraw|clip|invisible|skybox|trigger|playerclip)|playerclip|nodraw|physics_|fog_volume|particle|pigeon|bird_|crow_|seagull|cloud_|smoke_volume|wires_0\d|wire_attachments|satellite_dish|antenna_card)(?:$|[_\-/\.])/i;
+const JUNK_RE = /(?:^|[_\-/\.])(dust_00[12]b?|steam_00\d|lightshaft(?:_\d+)?|godray|sunbeam|retake_[ab]site|retake_barrier|window_additive|glow_off|skybox(?:_3d)?|3dsky|trigger_|tool_?tools|tools(?:nodraw|clip|invisible|skybox|trigger|playerclip)|playerclip|nodraw|physics_|fog_volume|particle|pigeon|bird_|crow_|seagull|cloud_|smoke_volume|wires_0\d|wire_attachments|satellite_dish|antenna_card|dust_weeds|weeds_cressa|zebra_grass|agave_plant)(?:$|[_\-/\.])/i;
 const MASK_MAT_RE = /(fence|chainlink|grate|grille|leaves|leaf|frond|foliage|bush|vine|ivy|shrub|tree_?branch|palm_?frond|wire|bars|netting|alpha|lattice|railing_?alpha)/i;
 const KEEP_BLEND_RE = /(glass|window|water|puddle|spray|decal|overlay|stain|transition|signage|sign_|patch|striping|graffiti|poster|rug|carpet|shadow|mud)/i;
 
@@ -316,14 +316,14 @@ async function buildHQMap(mapName, { reuseGltf = "", keepTemp = false } = {}) {
       targetFormat: "webp",
       slots: /^(baseColorTexture)$/,
       resize: [1024, 1024],
-      quality: 82
+      quality: 78
     }),
     textureCompress({
       encoder: sharp,
       targetFormat: "webp",
       slots: /^(normalTexture)$/,
       resize: [512, 512],
-      quality: 74
+      quality: 70
     }),
     prune()
   );
@@ -338,17 +338,11 @@ async function buildHQMap(mapName, { reuseGltf = "", keepTemp = false } = {}) {
   }
   console.log(`[hq-map] Geometria 100% intacta: ${totalTris.toLocaleString("en-US")} tris em ${allNodes.length} meshes, ${root.listTextures().length} texturas WebP.`);
 
-  // Remove chunks antigos do mapa antes de gravar novos
-  for (const f of fs.readdirSync(OUT_DIR)) {
-    if (f.startsWith(`${mapName}_c`) && f.endsWith(".glb")) fs.rmSync(path.join(OUT_DIR, f), { force: true });
-  }
+  console.log(`========== [${mapName} HQ] 3/3 Particionando em chunks <= 22 MiB com Meshopt ==========`);
 
-  console.log(`========== [${mapName} HQ] 3/3 Particionando em chunks <= 18 MB com Meshopt ==========`);
-
-  // Estima quantos chunks precisamos para cada chunk ficar ~10-16 MB (muito abaixo dos 24 MiB do Pages!)
-  const estMB = (totalTris * 24) / (1024 * 1024) + 10;
-  const numChunks = Math.max(1, Math.min(8, Math.ceil(estMB / 14)));
-  const buckets = Array.from({ length: numChunks }, () => ({ nodes: [], weight: 0 }));
+  const MAX_CHUNK_BYTES = 22.5 * 1024 * 1024; // Margem segura abaixo dos 25 MiB do Cloudflare Pages!
+  const estMB = (totalTris * 26) / (1024 * 1024) + 12;
+  let numChunks = Math.max(1, Math.min(12, Math.ceil(estMB / 13)));
 
   // Distribui meshes nos buckets pelo peso geométrico (greedy balanceado)
   const weightedNodes = allNodes
@@ -358,38 +352,55 @@ async function buildHQMap(mapName, { reuseGltf = "", keepTemp = false } = {}) {
     }))
     .sort((a, b) => b.weight - a.weight);
 
-  for (const item of weightedNodes) {
-    buckets.sort((a, b) => a.weight - b.weight);
-    buckets[0].nodes.push(item.node);
-    buckets[0].weight += item.weight;
-  }
-
-  const chunkFiles = [];
+  let chunkFiles = [];
   let totalBytes = 0;
 
-  for (let i = 0; i < buckets.length; i += 1) {
-    const b = buckets[i];
-    if (!b.nodes.length) continue;
-    const subDoc = new Document();
-    const subScene = subDoc.createScene("Scene");
-    const map = copyToDocument(subDoc, doc, b.nodes);
-    for (const n of b.nodes) {
-      const cloned = map.get(n);
-      if (cloned) subScene.addChild(cloned);
+  while (numChunks <= 16) {
+    // Remove chunks antigos do mapa antes de gravar nova tentativa
+    for (const f of fs.readdirSync(OUT_DIR)) {
+      if (f.startsWith(`${mapName}_c`) && f.endsWith(".glb")) fs.rmSync(path.join(OUT_DIR, f), { force: true });
     }
-    await subDoc.transform(
-      dedup(),
-      prune(),
-      meshopt({ encoder: MeshoptEncoder, level: "medium" })
-    );
-    const outName = numChunks === 1 ? `${mapName}.glb` : `${mapName}_c${i}.glb`;
-    const outPath = path.join(OUT_DIR, outName);
-    await io.write(outPath, subDoc);
-    const sz = fs.statSync(outPath).size;
-    totalBytes += sz;
-    const mb = (sz / (1024 * 1024)).toFixed(2);
-    console.log(`[hq-map] Chunk ${outName}: ${mb} MB (${b.nodes.length} meshes)`);
-    chunkFiles.push({ file: outName, bytes: sz });
+    const buckets = Array.from({ length: numChunks }, () => ({ nodes: [], weight: 0 }));
+    for (const item of weightedNodes) {
+      buckets.sort((a, b) => a.weight - b.weight);
+      buckets[0].nodes.push(item.node);
+      buckets[0].weight += item.weight;
+    }
+
+    chunkFiles = [];
+    totalBytes = 0;
+    let maxBytes = 0;
+
+    for (let i = 0; i < buckets.length; i += 1) {
+      const b = buckets[i];
+      if (!b.nodes.length) continue;
+      const subDoc = new Document();
+      const subScene = subDoc.createScene("Scene");
+      const map = copyToDocument(subDoc, doc, b.nodes);
+      for (const n of b.nodes) {
+        const cloned = map.get(n);
+        if (cloned) subScene.addChild(cloned);
+      }
+      await subDoc.transform(
+        dedup(),
+        prune(),
+        meshopt({ encoder: MeshoptEncoder, level: "medium" })
+      );
+      const outName = numChunks === 1 ? `${mapName}.glb` : `${mapName}_c${i}.glb`;
+      const outPath = path.join(OUT_DIR, outName);
+      await io.write(outPath, subDoc);
+      const sz = fs.statSync(outPath).size;
+      totalBytes += sz;
+      if (sz > maxBytes) maxBytes = sz;
+      const mb = (sz / (1024 * 1024)).toFixed(2);
+      console.log(`[hq-map] Chunk ${outName}: ${mb} MB (${b.nodes.length} meshes)`);
+      chunkFiles.push({ file: outName, bytes: sz });
+    }
+
+    if (maxBytes <= MAX_CHUNK_BYTES || numChunks >= 16) break;
+    const nextChunks = Math.min(16, Math.max(numChunks + 1, Math.ceil((maxBytes / (18 * 1024 * 1024)) * numChunks)));
+    console.log(`[hq-map] Chunk excedeu 22.5 MiB (${(maxBytes / (1024 * 1024)).toFixed(2)} MiB). Reparticionando ${numChunks} -> ${nextChunks} chunks...`);
+    numChunks = nextChunks;
   }
 
   // Se gerou múltiplos chunks, apaga o arquivo único antigo e grava o manifest.json

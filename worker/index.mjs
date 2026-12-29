@@ -166,14 +166,16 @@ async function handleApi(request, pathname, env) {
     pathname === "/api/community";
   if (!hasDbEnv && isReadMethod && isPublicRead) {
     const reqUrl = new URL(request.url);
-    const upstreamUrl = `https://hltpc.pages.dev${reqUrl.pathname}${reqUrl.search}`;
-    const upRes = await fetch(upstreamUrl, { method: request.method });
-    const outHeaders = new Headers(upRes.headers);
-    outHeaders.set("Cache-Control", "no-store");
-    return new Response(request.method === "HEAD" ? null : upRes.body, {
-      status: upRes.status,
-      headers: outHeaders
-    });
+    if (reqUrl.hostname !== "hltpc.pages.dev") {
+      const upstreamUrl = `https://hltpc.pages.dev${reqUrl.pathname}${reqUrl.search}`;
+      const upRes = await fetch(upstreamUrl, { method: request.method });
+      const outHeaders = new Headers(upRes.headers);
+      outHeaders.set("Cache-Control", "no-store");
+      return new Response(request.method === "HEAD" ? null : upRes.body, {
+        status: upRes.status,
+        headers: outHeaders
+      });
+    }
   }
 
   // Public APIs

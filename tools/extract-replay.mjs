@@ -5,7 +5,8 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const parser = require("@laihoe/demoparser2");
+let parser = null;
+try { parser = require("@laihoe/demoparser2"); } catch (_) { parser = null; }
 
 const TICK_RATE = 64;
 const SAMPLE_STRIDE = 2; // 32 Hz reais -> flicks e movimentação ultra-fluidos em formato delta gzipado
