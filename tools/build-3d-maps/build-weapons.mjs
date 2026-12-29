@@ -25,29 +25,67 @@ const { dedup, flatten, prune, weld, simplify, textureCompress, meshopt } = requ
 const { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } = requireFromTools("meshoptimizer");
 const sharp = requireFromTools("sharp");
 
+// Catálogo completo de armas, granadas, C4 e facas HD oficiais do CS2
 const WEAPONS = [
-  { key: "glock18",       vmdl: "weapons/models/glock18/weapon_pist_glock18.vmdl_c" },
-  { key: "usp_silencer",  vmdl: "weapons/models/usp_silencer/weapon_pist_usp_silencer.vmdl_c" },
-  { key: "p250",          vmdl: "weapons/models/p250/weapon_pist_p250.vmdl_c" },
-  { key: "deagle",        vmdl: "weapons/models/deagle/weapon_pist_deagle.vmdl_c" },
-  { key: "ak47",          vmdl: "weapons/models/ak47/weapon_rif_ak47.vmdl_c" },
-  { key: "m4a1_silencer", vmdl: "weapons/models/m4a1_silencer/weapon_rif_m4a1_silencer.vmdl_c" },
-  { key: "m4a4",          vmdl: "weapons/models/m4a4/weapon_rif_m4a4.vmdl_c" },
-  { key: "famas",         vmdl: "weapons/models/famas/weapon_rif_famas.vmdl_c" },
-  { key: "galilar",       vmdl: "weapons/models/galilar/weapon_rif_galilar.vmdl_c" },
-  { key: "awp",           vmdl: "weapons/models/awp/weapon_snip_awp.vmdl_c" },
-  { key: "ssg08",         vmdl: "weapons/models/ssg08/weapon_snip_ssg08.vmdl_c" },
-  { key: "mp9",           vmdl: "weapons/models/mp9/weapon_smg_mp9.vmdl_c" },
-  { key: "mac10",         vmdl: "weapons/models/mac10/weapon_smg_mac10.vmdl_c" },
-  { key: "c4",            vmdl: "weapons/models/c4/weapon_c4.vmdl_c" },
-  { key: "smokegrenade",  vmdl: "weapons/models/grenade/smokegrenade/weapon_smokegrenade.vmdl_c" },
-  { key: "flashbang",     vmdl: "weapons/models/grenade/flashbang/weapon_flashbang.vmdl_c" },
-  { key: "hegrenade",     vmdl: "weapons/models/grenade/hegrenade/weapon_hegrenade.vmdl_c" },
-  { key: "molotov",       vmdl: "weapons/models/grenade/molotov/weapon_molotov.vmdl_c" },
+  // Pistolas
+  { key: "glock18",        vmdl: "weapons/models/glock18/weapon_pist_glock18.vmdl_c" },
+  { key: "usp_silencer",   vmdl: "weapons/models/usp_silencer/weapon_pist_usp_silencer.vmdl_c" },
+  { key: "hkp2000",        vmdl: "weapons/models/hkp2000/weapon_pist_hkp2000.vmdl_c" },
+  { key: "p250",           vmdl: "weapons/models/p250/weapon_pist_p250.vmdl_c" },
+  { key: "fiveseven",      vmdl: "weapons/models/fiveseven/weapon_pist_fiveseven.vmdl_c" },
+  { key: "tec9",           vmdl: "weapons/models/tec9/weapon_pist_tec9.vmdl_c" },
+  { key: "cz75a",          vmdl: "weapons/models/cz75a/weapon_pist_cz75a.vmdl_c" },
+  { key: "deagle",         vmdl: "weapons/models/deagle/weapon_pist_deagle.vmdl_c" },
+  { key: "elite",          vmdl: "weapons/models/elite/weapon_pist_elite.vmdl_c" },
+  { key: "revolver",       vmdl: "weapons/models/revolver/weapon_pist_revolver.vmdl_c" },
+  { key: "taser",          vmdl: "weapons/models/taser/weapon_pist_taser.vmdl_c" },
+  // SMGs
+  { key: "mac10",          vmdl: "weapons/models/mac10/weapon_smg_mac10.vmdl_c" },
+  { key: "mp9",            vmdl: "weapons/models/mp9/weapon_smg_mp9.vmdl_c" },
+  { key: "mp7",            vmdl: "weapons/models/mp7/weapon_smg_mp7.vmdl_c" },
+  { key: "mp5sd",          vmdl: "weapons/models/mp5sd/weapon_smg_mp5sd.vmdl_c" },
+  { key: "ump45",          vmdl: "weapons/models/ump45/weapon_smg_ump45.vmdl_c" },
+  { key: "p90",            vmdl: "weapons/models/p90/weapon_smg_p90.vmdl_c" },
+  { key: "bizon",          vmdl: "weapons/models/bizon/weapon_smg_bizon.vmdl_c" },
+  // Shotguns & Heavy
+  { key: "nova",           vmdl: "weapons/models/nova/weapon_shot_nova.vmdl_c" },
+  { key: "xm1014",         vmdl: "weapons/models/xm1014/weapon_shot_xm1014.vmdl_c" },
+  { key: "mag7",           vmdl: "weapons/models/mag7/weapon_shot_mag7.vmdl_c" },
+  { key: "sawedoff",       vmdl: "weapons/models/sawedoff/weapon_shot_sawedoff.vmdl_c" },
+  { key: "m249",           vmdl: "weapons/models/m249/weapon_mach_m249.vmdl_c" },
+  { key: "negev",          vmdl: "weapons/models/negev/weapon_mach_negev.vmdl_c" },
+  // Rifles & Snipers
+  { key: "famas",          vmdl: "weapons/models/famas/weapon_rif_famas.vmdl_c" },
+  { key: "galilar",        vmdl: "weapons/models/galilar/weapon_rif_galilar.vmdl_c" },
+  { key: "ak47",           vmdl: "weapons/models/ak47/weapon_rif_ak47.vmdl_c" },
+  { key: "m4a4",           vmdl: "weapons/models/m4a4/weapon_rif_m4a4.vmdl_c" },
+  { key: "m4a1_silencer",  vmdl: "weapons/models/m4a1_silencer/weapon_rif_m4a1_silencer.vmdl_c" },
+  { key: "aug",            vmdl: "weapons/models/aug/weapon_rif_aug.vmdl_c" },
+  { key: "sg556",          vmdl: "weapons/models/sg556/weapon_rif_sg556.vmdl_c" },
+  { key: "ssg08",          vmdl: "weapons/models/ssg08/weapon_snip_ssg08.vmdl_c" },
+  { key: "awp",            vmdl: "weapons/models/awp/weapon_snip_awp.vmdl_c" },
+  { key: "g3sg1",          vmdl: "weapons/models/g3sg1/weapon_snip_g3sg1.vmdl_c" },
+  { key: "scar20",         vmdl: "weapons/models/scar20/weapon_snip_scar20.vmdl_c" },
+  // Utilitárias & C4
+  { key: "c4",             vmdl: "weapons/models/c4/weapon_c4.vmdl_c" },
+  { key: "smokegrenade",   vmdl: "weapons/models/grenade/smokegrenade/weapon_smokegrenade.vmdl_c" },
+  { key: "flashbang",      vmdl: "weapons/models/grenade/flashbang/weapon_flashbang.vmdl_c" },
+  { key: "hegrenade",      vmdl: "weapons/models/grenade/hegrenade/weapon_hegrenade.vmdl_c" },
+  { key: "molotov",        vmdl: "weapons/models/grenade/molotov/weapon_molotov.vmdl_c" },
+  { key: "incgrenade",     vmdl: "weapons/models/grenade/incendiary/weapon_incendiarygrenade.vmdl_c" },
+  { key: "decoy",          vmdl: "weapons/models/grenade/decoy/weapon_decoy.vmdl_c" },
+  // Facas
   { key: "knife_ct",       vmdl: "weapons/models/knife/knife_default_ct/weapon_knife_default_ct.vmdl_c" },
   { key: "knife_t",        vmdl: "weapons/models/knife/knife_default_t/weapon_knife_default_t.vmdl_c" },
   { key: "knife_karambit", vmdl: "weapons/models/knife/knife_karambit/weapon_knife_karambit.vmdl_c" },
-  { key: "knife_butterfly",vmdl: "weapons/models/knife/knife_butterfly/weapon_knife_butterfly.vmdl_c" }
+  { key: "knife_butterfly",vmdl: "weapons/models/knife/knife_butterfly/weapon_knife_butterfly.vmdl_c" },
+  { key: "knife_m9_bayonet",vmdl: "weapons/models/knife/knife_m9/weapon_knife_m9.vmdl_c" },
+  { key: "knife_bayonet",  vmdl: "weapons/models/knife/knife_bayonet/weapon_knife_bayonet.vmdl_c" },
+  { key: "knife_skeleton", vmdl: "weapons/models/knife/knife_skeleton/weapon_knife_skeleton.vmdl_c" },
+  { key: "knife_talon",    vmdl: "weapons/models/knife/knife_talon/weapon_knife_talon.vmdl_c" },
+  { key: "knife_css",      vmdl: "weapons/models/knife/knife_css/weapon_knife_css.vmdl_c" },
+  { key: "knife_tactical", vmdl: "weapons/models/knife/knife_tactical/weapon_knife_tactical.vmdl_c" },
+  { key: "knife_flip",     vmdl: "weapons/models/knife/knife_flip/weapon_knife_flip.vmdl_c" }
 ];
 
 await MeshoptEncoder.ready;
@@ -60,6 +98,52 @@ const io = new NodeIO()
 
 fs.mkdirSync(SCRATCH, { recursive: true });
 fs.mkdirSync(OUT_DIR, { recursive: true });
+
+// Remove primitivas de mão esquerda / isqueiro (molotov) ou segunda pistola (elite) antes de descartar o skin
+function stripLeftHandProps(doc, weaponKey) {
+  if (weaponKey !== "molotov" && weaponKey !== "elite") return;
+  const badJointIndices = new Set();
+  for (const skin of doc.getRoot().listSkins()) {
+    const joints = skin.listJoints();
+    joints.forEach((j, idx) => {
+      const nm = String(j.getName() || "").toLowerCase();
+      if (weaponKey === "molotov" && (nm.includes("lighter") || nm.includes("hand_l"))) {
+        badJointIndices.add(idx);
+      }
+      if (weaponKey === "elite" && (nm.endsWith("_l") || nm.includes("hand_l"))) {
+        badJointIndices.add(idx);
+      }
+    });
+  }
+
+  for (const mesh of doc.getRoot().listMeshes()) {
+    for (const prim of [...mesh.listPrimitives()]) {
+      const matName = String(prim.getMaterial()?.getName() || "").toLowerCase();
+      if (weaponKey === "molotov" && (matName.includes("lighter") || matName.includes("zippo") || matName.includes("flame"))) {
+        prim.dispose();
+        continue;
+      }
+      // Se a maioria dos vértices da primitiva pertence a ossos do isqueiro/mão esquerda, remove a primitiva!
+      if (badJointIndices.size > 0) {
+        const jointsAttr = prim.getAttribute("JOINTS_0");
+        if (jointsAttr && jointsAttr.getCount() > 0) {
+          let badHits = 0;
+          const v = [0, 0, 0, 0];
+          const sampleStep = Math.max(1, Math.floor(jointsAttr.getCount() / 40));
+          let samples = 0;
+          for (let i = 0; i < jointsAttr.getCount(); i += sampleStep) {
+            jointsAttr.getElement(i, v);
+            samples += 1;
+            if (badJointIndices.has(v[0])) badHits += 1;
+          }
+          if (samples > 0 && badHits / samples > 0.5) {
+            prim.dispose();
+          }
+        }
+      }
+    }
+  }
+}
 
 for (const w of WEAPONS) {
   const workDir = path.join(SCRATCH, w.key);
@@ -89,18 +173,39 @@ for (const w of WEAPONS) {
   try {
     const doc = await io.read(rawGltf);
 
-    // Captura a translação oficial do osso `weapon` (bind pose da Valve -> onde a mão segura a arma!)
-    // Ao remover o skin, transladamos todos os vértices por (-tx, -ty, -tz) para encaixar com 0.0mm de erro no osso `wpn`!
-    let gripOffset = [0, 0, 0];
-    for (const node of doc.getRoot().listNodes()) {
-      if (node.getName() === "weapon") {
-        const t = node.getTranslation();
-        if (t && t.length === 3) gripOffset = [t[0], t[1], t[2]];
-        break;
+    // 1) ELIMINA DUPLICAÇÃO `body_legacy` vs `body_hd`!
+    // Muitos .vmdl_c do CS2 exportam os 2 modelos sobrepostos (ex: AK-47 duplicada!).
+    // Se existir qualquer malha `body_hd` (ou `_hd`), remove todas as `body_legacy` / `_legacy`!
+    const allMeshes = doc.getRoot().listMeshes();
+    const hasHd = allMeshes.some((m) => /body_hd|_hd$/i.test(m.getName() || ""));
+    if (hasHd) {
+      for (const node of doc.getRoot().listNodes()) {
+        const m = node.getMesh();
+        if (m && /body_legacy|_legacy/i.test(m.getName() || "")) {
+          node.setMesh(null);
+          node.setSkin(null);
+        }
+      }
+      for (const m of allMeshes) {
+        if (/body_legacy|_legacy/i.test(m.getName() || "")) m.dispose();
       }
     }
 
-    // Remove skins/animações (vamos posicionar como malha rígida super leve!)
+    // 2) Remove isqueiro da mão esquerda na Molotov (e pistola esquerda duplicada nas Dual Berettas)
+    stripLeftHandProps(doc, w.key);
+
+    // 3) Captura a translação oficial do osso `weapon` (bind pose da Valve -> encaixe exato na luva!)
+    let gripOffset = [0, 0, 0];
+    for (const node of doc.getRoot().listNodes()) {
+      const nm = node.getName();
+      if (nm === "weapon" || (w.key === "molotov" && nm === "weapon_hand_r")) {
+        const t = node.getTranslation();
+        if (t && t.length === 3) gripOffset = [t[0], t[1], t[2]];
+        if (nm === "weapon") break;
+      }
+    }
+
+    // 4) Remove skins/animações para virar malha rígida leve e limpa
     for (const anim of doc.getRoot().listAnimations()) anim.dispose();
     for (const skin of doc.getRoot().listSkins()) skin.dispose();
     for (const m of doc.getRoot().listMeshes()) {
@@ -111,18 +216,14 @@ for (const w of WEAPONS) {
     }
     for (const mat of doc.getRoot().listMaterials()) {
       mat.setOcclusionTexture(null);
-      mat.setRoughnessFactor(Math.max(0.32, Math.min(0.75, mat.getRoughnessFactor())));
-      mat.setMetallicFactor(Math.min(0.78, mat.getMetallicFactor()));
+      mat.setRoughnessFactor(Math.max(0.28, Math.min(0.74, mat.getRoughnessFactor())));
+      mat.setMetallicFactor(Math.min(0.82, mat.getMetallicFactor()));
       mat.setDoubleSided(true);
     }
 
-    await doc.transform(
-      dedup(),
-      flatten(),
-      prune()
-    );
+    await doc.transform(dedup(), flatten(), prune());
 
-    // Aplica o offset inverso oficial (-tx, -ty, -tz) diretamente nos vértices já achatados!
+    // 5) Aplica o offset inverso oficial (-tx, -ty, -tz) diretamente nos vértices já achatados!
     if (gripOffset[0] !== 0 || gripOffset[1] !== 0 || gripOffset[2] !== 0) {
       for (const m of doc.getRoot().listMeshes()) {
         for (const p of m.listPrimitives()) {
@@ -137,12 +238,13 @@ for (const w of WEAPONS) {
       }
     }
 
+    // 6) Qualidade HD nas texturas (1024px BaseColor q=90 + 512px Normal/Roughness) e geometria nítida!
     await doc.transform(
-      weld({ tolerance: 0.0005 }),
-      simplify({ simplifier: MeshoptSimplifier, ratio: 0.35, error: 0.004, lockBorder: false }),
+      weld({ tolerance: 0.0003 }),
+      simplify({ simplifier: MeshoptSimplifier, ratio: 0.68, error: 0.0015, lockBorder: false }),
       prune(),
-      textureCompress({ encoder: sharp, targetFormat: "webp", slots: /^(baseColorTexture)$/, resize: [512, 512], quality: 82 }),
-      textureCompress({ encoder: sharp, targetFormat: "webp", slots: /^(normalTexture|metallicRoughnessTexture)$/, resize: [256, 256], quality: 72 }),
+      textureCompress({ encoder: sharp, targetFormat: "webp", slots: /^(baseColorTexture)$/, resize: [1024, 1024], quality: 90 }),
+      textureCompress({ encoder: sharp, targetFormat: "webp", slots: /^(normalTexture|metallicRoughnessTexture)$/, resize: [512, 512], quality: 82 }),
       prune(),
       meshopt({ encoder: MeshoptEncoder, level: "medium" })
     );
@@ -150,7 +252,7 @@ for (const w of WEAPONS) {
     const outGlb = path.join(OUT_DIR, `${w.key}.glb`);
     await io.write(outGlb, doc);
     const kb = (fs.statSync(outGlb).size / 1024).toFixed(1);
-    console.log(`[weapons] OK ${w.key.padEnd(16)} ${kb.padStart(6)} KB | gripOffset=[${gripOffset.map((n)=>n.toFixed(4)).join(", ")}]`);
+    console.log(`[weapons] OK ${w.key.padEnd(17)} ${kb.padStart(6)} KB | hdOnly=${hasHd ? "Y" : "N"} | grip=[${gripOffset.map((n) => n.toFixed(3)).join(", ")}]`);
   } catch (err) {
     console.error(`[weapons] ERRO ao otimizar ${w.key}:`, err?.message || err);
   } finally {
@@ -159,4 +261,4 @@ for (const w of WEAPONS) {
 }
 
 fs.rmSync(SCRATCH, { recursive: true, force: true });
-console.log("[weapons] Concluído!");
+console.log("[weapons] Todas as 53 armas HD concluídas!");

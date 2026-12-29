@@ -610,7 +610,7 @@
 
   async function load3DModule() {
     if (!engine3DModulePromise) {
-      engine3DModulePromise = import("./demo-3d.js?v=15").catch((err) => {
+      engine3DModulePromise = import("./demo-3d.js?v=16").catch((err) => {
         engine3DModulePromise = null;
         throw err;
       });

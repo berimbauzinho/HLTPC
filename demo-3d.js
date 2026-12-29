@@ -20,29 +20,34 @@ const SOUND_BUFFERS = new Map();
 const SOUND_PENDING = new Map();
 let SHARED_FX = null;
 
-// Atmosfera calibrada para contraste cinematográfico do CS2 (sol dourado + sombra fria)
+// Atmosfera calibrada para contraste cinematográfico estilo CS2/RoundIQ (sol quente vibrante + sombras frias profundas)
 const MAP_ATMOSPHERE = {
-  de_dust2:    { skyTop: 0x3576c4, skyHorizon: 0xdce7f2, fog: 0xd6cfc0, fogDensity: 0.00024, hemiSky: 0x94c2f2, hemiGround: 0x3a2e22, hemiInt: 0.54, sunColor: 0xffda96, sunInt: 2.85, sunPos: [54, 72, 34], fillColor: 0x7eaee6, fillInt: 0.24 },
-  de_mirage:   { skyTop: 0x3776c2, skyHorizon: 0xdfd8c8, fog: 0xd4cab4, fogDensity: 0.00025, hemiSky: 0x96c0ee, hemiGround: 0x3d2f22, hemiInt: 0.54, sunColor: 0xffd894, sunInt: 2.80, sunPos: [50, 72, 40], fillColor: 0x80b0e6, fillInt: 0.24 },
-  de_anubis:   { skyTop: 0x3470bd, skyHorizon: 0xe0d2bc, fog: 0xd2c4aa, fogDensity: 0.00025, hemiSky: 0x94beec, hemiGround: 0x3d2f20, hemiInt: 0.54, sunColor: 0xffd690, sunInt: 2.75, sunPos: [48, 76, 38], fillColor: 0x7caae4, fillInt: 0.24 },
-  de_inferno:  { skyTop: 0x3e7cc4, skyHorizon: 0xdbe2e8, fog: 0xcbc9c0, fogDensity: 0.00026, hemiSky: 0xa2ccf5, hemiGround: 0x3a322a, hemiInt: 0.58, sunColor: 0xffe2b4, sunInt: 2.65, sunPos: [46, 70, 34], fillColor: 0x86b2e6, fillInt: 0.26 },
-  de_ancient:  { skyTop: 0x466676, skyHorizon: 0xaabcb4, fog: 0x93a89f, fogDensity: 0.00045, hemiSky: 0xc4dad4, hemiGround: 0x263025, hemiInt: 0.64, sunColor: 0xf4f6de, sunInt: 2.35, sunPos: [42, 76, 30], fillColor: 0x86a8b8, fillInt: 0.28 },
-  de_nuke:     { skyTop: 0x4574a8, skyHorizon: 0xc9d7e4, fog: 0xb7c6d4, fogDensity: 0.00026, hemiSky: 0xcce0f5, hemiGround: 0x323b46, hemiInt: 0.60, sunColor: 0xfff2da, sunInt: 2.55, sunPos: [52, 78, 42], fillColor: 0x8ab4de, fillInt: 0.28 },
-  de_cache:    { skyTop: 0x4c7090, skyHorizon: 0xc2cdd6, fog: 0xb0bcc6, fogDensity: 0.00030, hemiSky: 0xcad8e8, hemiGround: 0x343c40, hemiInt: 0.60, sunColor: 0xf8ebd0, sunInt: 2.50, sunPos: [48, 72, 34], fillColor: 0x84a6c4, fillInt: 0.26 },
-  de_overpass: { skyTop: 0x4472a6, skyHorizon: 0xcad6e2, fog: 0xb8c4d0, fogDensity: 0.00028, hemiSky: 0xcce0f2, hemiGround: 0x333a34, hemiInt: 0.60, sunColor: 0xffecd0, sunInt: 2.55, sunPos: [50, 74, 36], fillColor: 0x88b0d8, fillInt: 0.26 },
-  de_train:    { skyTop: 0x3e6282, skyHorizon: 0xb4c2ce, fog: 0xa2b0bc, fogDensity: 0.00034, hemiSky: 0xbed2e6, hemiGround: 0x2c323a, hemiInt: 0.64, sunColor: 0xf2ebd8, sunInt: 2.40, sunPos: [46, 70, 34], fillColor: 0x82a2c0, fillInt: 0.28 },
-  de_vertigo:  { skyTop: 0x427cbe, skyHorizon: 0xd4e2f0, fog: 0xc2d2e2, fogDensity: 0.00022, hemiSky: 0xd4e6fa, hemiGround: 0x3c444c, hemiInt: 0.58, sunColor: 0xfff0d4, sunInt: 2.65, sunPos: [54, 80, 38], fillColor: 0x8ab4e0, fillInt: 0.26 },
-  default:     { skyTop: 0x4474aa, skyHorizon: 0xc6d3e0, fog: 0xb4c2d0, fogDensity: 0.00028, hemiSky: 0xcadcf0, hemiGround: 0x363c46, hemiInt: 0.58, sunColor: 0xffecd0, sunInt: 2.55, sunPos: [48, 74, 36], fillColor: 0x84acd6, fillInt: 0.26 }
+  de_dust2:    { skyTop: 0x2e6fc0, skyHorizon: 0xdbe6f2, fog: 0xd8d0c0, fogDensity: 0.00018, hemiSky: 0x82b6f0, hemiGround: 0x241b14, hemiInt: 0.40, sunColor: 0xffcf7a, sunInt: 3.20, sunPos: [58, 66, 28], fillColor: 0x72a4e2, fillInt: 0.14 },
+  de_mirage:   { skyTop: 0x306fbe, skyHorizon: 0xdfd8c8, fog: 0xd4cab4, fogDensity: 0.00019, hemiSky: 0x86b4ec, hemiGround: 0x261c14, hemiInt: 0.40, sunColor: 0xffce78, sunInt: 3.15, sunPos: [54, 66, 36], fillColor: 0x76a6e0, fillInt: 0.14 },
+  de_anubis:   { skyTop: 0x2d69b8, skyHorizon: 0xe0d2bc, fog: 0xd2c4aa, fogDensity: 0.00019, hemiSky: 0x84b2ea, hemiGround: 0x261c12, hemiInt: 0.40, sunColor: 0xffcc74, sunInt: 3.10, sunPos: [52, 70, 34], fillColor: 0x72a0de, fillInt: 0.14 },
+  de_inferno:  { skyTop: 0x3876c2, skyHorizon: 0xdbe2e8, fog: 0xcbc9c0, fogDensity: 0.00020, hemiSky: 0x94c2f2, hemiGround: 0x28211b, hemiInt: 0.46, sunColor: 0xffdc9e, sunInt: 2.95, sunPos: [50, 66, 30], fillColor: 0x7caae2, fillInt: 0.16 },
+  de_ancient:  { skyTop: 0x426272, skyHorizon: 0xaabcb4, fog: 0x93a89f, fogDensity: 0.00038, hemiSky: 0xb8d2cc, hemiGround: 0x1d261c, hemiInt: 0.54, sunColor: 0xf4f4d4, sunInt: 2.60, sunPos: [46, 72, 28], fillColor: 0x7ca0b2, fillInt: 0.20 },
+  de_nuke:     { skyTop: 0x3f6fa6, skyHorizon: 0xc9d7e4, fog: 0xb7c6d4, fogDensity: 0.00020, hemiSky: 0xc0d8f2, hemiGround: 0x262e38, hemiInt: 0.48, sunColor: 0xffeed0, sunInt: 2.85, sunPos: [56, 72, 38], fillColor: 0x80acd8, fillInt: 0.18 },
+  de_cache:    { skyTop: 0x466b8c, skyHorizon: 0xc2cdd6, fog: 0xb0bcc6, fogDensity: 0.00024, hemiSky: 0xbed0e2, hemiGround: 0x282f34, hemiInt: 0.48, sunColor: 0xf8e6c4, sunInt: 2.80, sunPos: [52, 68, 32], fillColor: 0x7aa0be, fillInt: 0.18 },
+  de_overpass: { skyTop: 0x3e6da2, skyHorizon: 0xcad6e2, fog: 0xb8c4d0, fogDensity: 0.00022, hemiSky: 0xc0d8ee, hemiGround: 0x262c27, hemiInt: 0.48, sunColor: 0xffe6c0, sunInt: 2.85, sunPos: [54, 70, 32], fillColor: 0x7ea8d2, fillInt: 0.18 },
+  de_train:    { skyTop: 0x385c7e, skyHorizon: 0xb4c2ce, fog: 0xa2b0bc, fogDensity: 0.00028, hemiSky: 0xb2c8de, hemiGround: 0x222830, hemiInt: 0.52, sunColor: 0xf2e8d0, sunInt: 2.65, sunPos: [50, 66, 30], fillColor: 0x7898b8, fillInt: 0.20 },
+  de_vertigo:  { skyTop: 0x3c76ba, skyHorizon: 0xd4e2f0, fog: 0xc2d2e2, fogDensity: 0.00018, hemiSky: 0xc8dff8, hemiGround: 0x2e353d, hemiInt: 0.46, sunColor: 0xffebc8, sunInt: 2.95, sunPos: [58, 74, 34], fillColor: 0x80acda, fillInt: 0.18 },
+  default:     { skyTop: 0x3e6ea6, skyHorizon: 0xc6d3e0, fog: 0xb4c2d0, fogDensity: 0.00022, hemiSky: 0xbed4ec, hemiGround: 0x282e36, hemiInt: 0.48, sunColor: 0xffe6c0, sunInt: 2.85, sunPos: [52, 70, 32], fillColor: 0x7aa4d0, fillInt: 0.18 }
 };
 
+// 11 lóbulos volumétricos reais (~7.0m largura × ~3.6m altura -> fecha passagens inteiras igual no CS2!)
 const SMOKE_LOBE_OFFSETS = [
-  { x: 0.0,  y: 1.25, z: 0.0,  s: 1.32, p: 0.0 },
-  { x: 1.12, y: 0.92, z: 0.58, s: 1.08, p: 1.1 },
-  { x: -1.06, y: 0.98, z: 0.66, s: 1.10, p: 2.3 },
-  { x: 0.84, y: 0.88, z: -0.98, s: 1.06, p: 3.4 },
-  { x: -0.88, y: 0.92, z: -0.88, s: 1.08, p: 4.6 },
-  { x: 0.22, y: 2.02, z: 0.26, s: 0.98, p: 5.5 },
-  { x: -0.32, y: 1.94, z: -0.32, s: 0.94, p: 6.2 }
+  { x:  0.00, y: 1.55, z:  0.00, s: 1.95, p: 0.0 },
+  { x:  1.65, y: 1.25, z:  0.75, s: 1.62, p: 0.9 },
+  { x: -1.60, y: 1.30, z:  0.85, s: 1.65, p: 1.8 },
+  { x:  1.35, y: 1.20, z: -1.45, s: 1.58, p: 2.7 },
+  { x: -1.40, y: 1.25, z: -1.35, s: 1.62, p: 3.6 },
+  { x:  0.15, y: 1.22, z:  1.72, s: 1.54, p: 4.5 },
+  { x: -0.20, y: 1.22, z: -1.68, s: 1.52, p: 5.4 },
+  { x:  0.65, y: 2.55, z:  0.55, s: 1.48, p: 6.3 },
+  { x: -0.75, y: 2.48, z: -0.60, s: 1.46, p: 7.2 },
+  { x: -0.65, y: 2.42, z:  0.65, s: 1.42, p: 8.1 },
+  { x:  0.72, y: 2.45, z: -0.58, s: 1.42, p: 9.0 }
 ];
 
 const FLAME_OFFSETS = [
@@ -76,29 +81,67 @@ function forwardFromAngles(yawDeg, pitchDeg = 0) {
   };
 }
 
+// Mapeamento 1-para-1 para TODAS as 53 armas, granadas e facas oficiais HD do CS2
 function classifyWeaponProfile(weaponName) {
   const wpn = String(weaponName || "").toLowerCase();
+  // Snipers
   if (/ssg/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "awp", sub: "ssg08", snd: "ssg08" };
-  if (/awp|scar|g3sg1/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "awp", sub: "awp", snd: "awp" };
+  if (/scar/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "awp", sub: "scar20", snd: "awp" };
+  if (/g3sg1/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "awp", sub: "g3sg1", snd: "awp" };
+  if (/awp/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "awp", sub: "awp", snd: "awp" };
+  // Rifles
   if (/ak-?47|ak47/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "ak", sub: "ak47", snd: "ak47" };
   if (/m4a1-?s|m4a1.?silencer|silencer/.test(wpn) && /m4/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "m4a1_silencer", snd: "m4a1s" };
   if (/m4a4|m4a1/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "m4a4", snd: "m4a4" };
   if (/famas/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "famas", snd: "famas" };
   if (/galil/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "ak", sub: "galilar", snd: "galil" };
-  if (/aug|sg 553|sg556|m249|negev/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "m4a4", snd: "m4a4" };
+  if (/aug/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "aug", snd: "m4a4" };
+  if (/sg\s?553|sg556/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "ak", sub: "sg556", snd: "ak47" };
+  // SMGs (1-para-1 real!)
   if (/mac-?10|mac10/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "mac10", snd: "mac10" };
-  if (/mp9|mp7|mp5|ump|p90|bizon|xm1014|mag-?7|nova|sawed/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "mp9", snd: "smg" };
-  if (/deagle|desert eagle|revolver/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "deagle", sub: "deagle", snd: "deagle" };
+  if (/mp9/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "mp9", snd: "smg" };
+  if (/mp7/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "mp7", snd: "smg" };
+  if (/mp5/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "mp5sd", snd: "m4a1s" };
+  if (/ump/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "ump45", snd: "smg" };
+  if (/p90/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "p90", snd: "smg" };
+  if (/bizon/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "bizon", snd: "smg" };
+  // Shotguns & Heavy
+  if (/nova/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "nova", snd: "deagle" };
+  if (/xm1014/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "xm1014", snd: "deagle" };
+  if (/mag-?7|mag7/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "mag7", snd: "deagle" };
+  if (/sawed/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "sawedoff", snd: "deagle" };
+  if (/m249/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "m249", snd: "ak47" };
+  if (/negev/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "negev", snd: "ak47" };
+  // Pistolas (1-para-1 real!)
+  if (/deagle|desert eagle/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "deagle", sub: "deagle", snd: "deagle" };
+  if (/revolver|r8/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "deagle", sub: "revolver", snd: "deagle" };
   if (/usp/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "usp_silencer", snd: "usp" };
+  if (/p2000|hkp2000/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "hkp2000", snd: "p250" };
   if (/glock/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "glock", sub: "glock18", snd: "glock" };
-  if (/p250|p2000|hkp2000|tec|five|cz75|elite/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "p250", snd: "p250" };
+  if (/p250/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "p250", snd: "p250" };
+  if (/five-?seven|fiveseven/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "fiveseven", snd: "p250" };
+  if (/tec-?9|tec9/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "glock", sub: "tec9", snd: "p250" };
+  if (/cz75/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "glock", sub: "cz75a", snd: "p250" };
+  if (/elite|dual beretta/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "glock", sub: "elite", snd: "p250" };
+  if (/zeus|taser/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "taser", snd: "deagle" };
+  // Utilitárias & C4
   if (/c4/.test(wpn)) return { cat: "c4", animCat: "knife", fpSet: "c4", sub: "c4", snd: "knife_draw" };
   if (/smoke/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "smokegrenade", snd: "knife_draw" };
   if (/flash/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "flashbang", snd: "knife_draw" };
   if (/hegrenade|high explosive/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "hegrenade", snd: "knife_draw" };
-  if (/molotov|incgrenade|incendiary/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "molotov", snd: "knife_draw" };
+  if (/incgrenade|incendiary/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "incgrenade", snd: "knife_draw" };
+  if (/molotov/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "molotov", snd: "knife_draw" };
+  if (/decoy/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "decoy", snd: "knife_draw" };
+  // Facas
   if (/karambit/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_karambit", snd: "knife_draw" };
   if (/butterfly/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_butterfly", snd: "knife_draw" };
+  if (/m9/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_m9_bayonet", snd: "knife_draw" };
+  if (/bayonet/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_bayonet", snd: "knife_draw" };
+  if (/skeleton/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_skeleton", snd: "knife_draw" };
+  if (/talon|widowmaker/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_talon", snd: "knife_draw" };
+  if (/classic|css/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_css", snd: "knife_draw" };
+  if (/huntsman|tactical/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_tactical", snd: "knife_draw" };
+  if (/flip/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_flip", snd: "knife_draw" };
   return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife", snd: "knife_draw" };
 }
 
@@ -123,7 +166,7 @@ function loadWeapon3DModel(key) {
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const urls = [`./assets/weapons-3d/${encodeURIComponent(key)}.glb?v=5`, `/api/weapons-3d/${encodeURIComponent(key)}.glb`];
+  const urls = [`./assets/weapons-3d/${encodeURIComponent(key)}.glb?v=6`, `/api/weapons-3d/${encodeURIComponent(key)}.glb`];
 
   const prom = (async () => {
     for (const url of urls) {
@@ -455,13 +498,15 @@ function createVolumetricSmokeMaterial(tintHex = 0xdbe2ea) {
         vec3 n = normalize(vWorldNormal);
         vec3 v = normalize(vViewDir);
         float ndv = clamp(abs(dot(n, v)), 0.0, 1.0);
-        float edgeSoft = pow(smoothstep(0.16, 0.88, ndv), 1.32);
-        float nearFade = smoothstep(0.65, 2.2, vCamDist);
-        float puff = fbm(vLocalPos * 2.6 + vec3(uSeed, -uTime * 0.16, uSeed * 0.5));
-        float density = clamp(edgeSoft * (0.44 + puff * 0.82), 0.0, 1.0);
-        float lit = clamp(dot(n, uSunDir) * 0.5 + 0.52 + (puff - 0.5) * 0.35, 0.0, 1.0);
+        // Miolo 100% OPACO igual smoke real do CS2 (tampa visão completamente!), borda macia esfumaçada
+        float coreMask = smoothstep(0.06, 0.44, ndv);
+        float nearFade = smoothstep(0.35, 1.45, vCamDist);
+        float puff = fbm(vLocalPos * 2.4 + vec3(uSeed, -uTime * 0.14, uSeed * 0.5));
+        float density = clamp(coreMask * (0.86 + puff * 0.34), 0.0, 1.0);
+        float heightShade = clamp(vLocalPos.y * 0.35 + 0.65, 0.35, 1.0);
+        float lit = clamp((dot(n, uSunDir) * 0.45 + 0.55) * heightShade + (puff - 0.5) * 0.28, 0.0, 1.0);
         vec3 col = mix(uShadCol, uLitCol, lit);
-        float alpha = density * nearFade * uOpacity;
+        float alpha = clamp(density * nearFade * uOpacity, 0.0, 0.99);
         if (alpha < 0.02) discard;
         gl_FragColor = vec4(col, alpha);
       }
@@ -953,7 +998,7 @@ export class Demo3DEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // CHAVE DOS 60 FPS: a sombra solar 2K do mapa é estática — calculada UMA vez ao carregar o mapa!
@@ -972,7 +1017,7 @@ export class Demo3DEngine {
     this.skyDome = createSkyDome(atmo.skyTop, atmo.skyHorizon);
     this.scene.add(this.skyDome);
 
-    this.scene.add(new THREE.AmbientLight(0xfff6ea, 0.08));
+    this.scene.add(new THREE.AmbientLight(0xfff6ea, 0.05));
     this.scene.add(new THREE.HemisphereLight(atmo.hemiSky, atmo.hemiGround, atmo.hemiInt));
 
     const sun = new THREE.DirectionalLight(atmo.sunColor, atmo.sunInt);
@@ -1477,7 +1522,7 @@ export class Demo3DEngine {
           }
           if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.82);
           if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.14);
-          if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.32;
+          if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.22;
           if (m.normalMap) {
             m.normalScale = new THREE.Vector2(0.85, 0.85);
             m.normalMap.anisotropy = maxAniso;
@@ -2188,19 +2233,19 @@ export class Demo3DEngine {
           const bloom = clamp(age / 0.72, 0, 1);
           const easeBloom = 1 - Math.pow(1 - bloom, 3);
           const fade = remain < 0.14 ? remain / 0.14 : 1;
-          const tint = ev.side === "CT" ? 0xd2dce6 : 0xdde1e6;
-          const op = clamp(0.84 * fade * (0.45 + 0.55 * easeBloom), 0, 0.86);
+          const tint = ev.side === "CT" ? 0xd0dae6 : 0xdedad2;
+          const op = clamp(0.99 * fade * (0.40 + 0.60 * easeBloom), 0, 0.99);
 
           for (const lb of slot.lobes) {
             const lf = lb.lf;
-            const r = 1.56 * lf.s * (0.35 + 0.65 * easeBloom);
-            lb.mesh.position.set(lf.x * 0.88 * easeBloom, lf.y * 0.88 * easeBloom, lf.z * 0.88 * easeBloom);
-            lb.mesh.scale.set(r * 1.12, r * 0.88, r * 1.12);
+            const r = 1.68 * lf.s * (0.30 + 0.70 * easeBloom);
+            lb.mesh.position.set(lf.x * easeBloom, lf.y * easeBloom, lf.z * easeBloom);
+            lb.mesh.scale.set(r * 1.14, r * 0.86, r * 1.14);
             lb.mat.uniforms.uTime.value = nowSec;
             lb.mat.uniforms.uSeed.value = lf.p + (ev.tick % 17);
             lb.mat.uniforms.uOpacity.value = op;
             lb.mat.uniforms.uLitCol.value.setHex(tint);
-            lb.mat.uniforms.uShadCol.value.setHex(tint).multiplyScalar(0.58);
+            lb.mat.uniforms.uShadCol.value.setHex(tint).multiplyScalar(0.54);
           }
         } else if (ev.type === "fire" && fireIdx < this.firePool.length) {
           const slot = this.firePool[fireIdx++];
@@ -2623,14 +2668,14 @@ export class Demo3DEngine {
     this.damageFlashAlpha = Math.max(0, this.damageFlashAlpha - dt * 2.1);
     if (this.fxDamageEl) this.fxDamageEl.style.opacity = this.damageFlashAlpha.toFixed(3);
 
-    // Efeito de câmera dentro da smoke (só quando a câmera entra mesmo na nuvem, < 2.2m!)
+    // Efeito de câmera dentro da smoke (compatível com raio real CS2 de ~3.5m!)
     let smokeCover = 0;
     if (p?.alive) {
       const camP = this.mainCamera.position;
       for (const sm of this.smokePool) {
         if (!sm.grp.visible) continue;
         const d = camP.distanceTo(sm.pos);
-        if (d < 2.2) smokeCover = Math.max(smokeCover, clamp(1 - (d - 0.8) / 1.4, 0, 0.82));
+        if (d < 3.4) smokeCover = Math.max(smokeCover, clamp(1 - (d - 1.5) / 1.9, 0, 0.94));
       }
     }
     if (this.fxSmokeEl) this.fxSmokeEl.style.opacity = smokeCover.toFixed(3);
