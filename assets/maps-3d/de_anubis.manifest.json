@@ -1,0 +1,13 @@
+{
+  "version": 3,
+  "map": "de_anubis",
+  "intact": true,
+  "totalTris": 1461901,
+  "totalMB": 50.11,
+  "chunks": [
+    "de_anubis_c0.glb",
+    "de_anubis_c1.glb",
+    "de_anubis_c2.glb",
+    "de_anubis_c3.glb"
+  ]
+}
