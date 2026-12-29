@@ -269,6 +269,28 @@ async function buildSkinnedAsset({ label, vmdl, meshList, animList, outName, tex
     }
   }
 
+  // DESAMBIGUAÇÃO CRÍTICA PARA THREE.JS AnimationMixer + SkeletonUtils.clone:
+  // No Source 2, cada arma anexada ao skeleton de 1ª pessoa tem filhos com nomes repetidos
+  // (`weapon`, `weapon_offset`, `weapon_hand_r`, `weapon_hand_l`, `molotov`).
+  // Renomear com prefixo único (`knife_butterfly__weapon_offset`, `molotov__bottle`, `molotov__lighter`, etc.)
+  // garante que o AnimationMixer anime 100% o nó exato de cada arma sem colisão!
+  const scene = doc.getRoot().listScenes()[0];
+  if (scene) {
+    const renameSubtree = (node, prefix) => {
+      for (const child of node.listChildren()) {
+        const rawName = child.getName() || "node";
+        const cleanName = prefix === "molotov" && rawName === "molotov" ? "bottle" : rawName;
+        child.setName(`${prefix}__${cleanName}`);
+        renameSubtree(child, prefix);
+      }
+    };
+    for (const top of scene.listChildren()) {
+      const topName = top.getName() || "";
+      if (!topName || /^(ctm_|tm_)/i.test(topName) || top.getMesh()) continue;
+      renameSubtree(top, topName);
+    }
+  }
+
   // Encurta nomes das animações para a parte final limpa (ex: "run_n_rifle", "draw_glock")
   for (const anim of doc.getRoot().listAnimations()) {
     const parts = anim.getName().split("/");

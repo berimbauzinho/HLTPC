@@ -169,7 +169,7 @@ function loadWeapon3DModel(key) {
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const urls = [`./assets/weapons-3d/${encodeURIComponent(key)}.glb?v=8`, `/api/weapons-3d/${encodeURIComponent(key)}.glb`];
+  const urls = [`./assets/weapons-3d/${encodeURIComponent(key)}.glb?v=9`, `/api/weapons-3d/${encodeURIComponent(key)}.glb`];
 
   const prom = (async () => {
     for (const url of urls) {
@@ -1382,10 +1382,10 @@ export class Demo3DEngine {
           if (bundle.side === "T") this._attachCustomAgent(bundle, "T");
         }
       }),
-      loadPack(["./assets/agents-3d/fp_ct.glb?v=5", "/api/agents-3d/fp_ct.glb"], FP_AGENT_CACHE, "CT", () => {
+      loadPack(["./assets/agents-3d/fp_ct.glb?v=6", "/api/agents-3d/fp_ct.glb"], FP_AGENT_CACHE, "CT", () => {
         this._attachFpRigSide("CT");
       }),
-      loadPack(["./assets/agents-3d/fp_t.glb?v=5", "/api/agents-3d/fp_t.glb"], FP_AGENT_CACHE, "T", () => {
+      loadPack(["./assets/agents-3d/fp_t.glb?v=6", "/api/agents-3d/fp_t.glb"], FP_AGENT_CACHE, "T", () => {
         this._attachFpRigSide("T");
       })
     ]);
@@ -1419,48 +1419,47 @@ export class Demo3DEngine {
     wpnOffsetSlot.add(weaponSlot);
     if (wpnBone) wpnBone.add(wpnOffsetSlot);
 
-    // Mapeia todos os nós `weapon_offset` animados em fp_ct/fp_t (Butterfly, Karambit, M9, Classic, etc.)
+    // Mapeia todos os nós `<arma>__weapon_offset` únicos animados em fp_ct/fp_t (Butterfly, Karambit, M9, Classic, etc.)
     const weaponOffsetNodes = new Map();
     for (const child of clone.children) {
-      const offNode = child.getObjectByName("weapon_offset");
+      const offNode = child.getObjectByName(`${child.name}__weapon_offset`) || child.getObjectByName("weapon_offset");
       if (offNode) weaponOffsetNodes.set(child.name, offNode);
     }
 
-    // Slots oficiais da Valve para Molotov em 2 mãos (`molotov > weapon > weapon_hand_r` + `weapon_hand_l > lighter`)!
-    const molotovRoot = clone.children.find((c) => c.name === "molotov");
-    const molotovHandR = molotovRoot?.getObjectByName("weapon_hand_r") || null;
-    const molotovLighterNode = molotovRoot?.getObjectByName("lighter") || molotovRoot?.getObjectByName("weapon_hand_l") || null;
-    const molotovFlameNode = molotovRoot?.getObjectByName("lighter_flame") || molotovLighterNode;
+    // Slots oficiais da Valve com nomes únicos para Molotov em 2 mãos (`molotov__bottle` na direita + `molotov__lighter` na esquerda)!
+    const molotovBottleNode = clone.getObjectByName("molotov__bottle") || clone.getObjectByName("molotov__weapon_hand_r");
+    const molotovLighterNode = clone.getObjectByName("molotov__lighter") || clone.getObjectByName("molotov__weapon_hand_l");
     const molotovRSlot = new THREE.Group();
     molotovRSlot.quaternion.set(0.5, 0.5, 0.5, 0.5);
     molotovRSlot.visible = false;
-    if (molotovHandR) molotovHandR.add(molotovRSlot);
+    if (molotovBottleNode) molotovBottleNode.add(molotovRSlot);
 
     const molotovLSlot = new THREE.Group();
     molotovLSlot.quaternion.set(0.5, 0.5, 0.5, 0.5);
     molotovLSlot.visible = false;
     if (molotovLighterNode) molotovLighterNode.add(molotovLSlot);
 
-    // Chamas vivas da Molotov acopladas direto nos ossos oficiais `lighter_flame` e `molotov_rag_jiggle`!
+    // Chamas vivas da Molotov: no Zippo (coordenada oficial `lighter_flame`: [0, 0.046, -0.003] imune ao scale=0 do mixer!)
+    // e no pavio da garrafa verde (coordenada oficial `molotov_rag_jiggle`: [0, 0.204, 0])!
     const lighterFlame = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: fx.flameTex, color: 0xffb347, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.SpriteMaterial({ map: fx.flameTex, color: 0xffb347, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     lighterFlame.scale.set(0.048, 0.078, 1);
+    lighterFlame.position.set(0, 0.048, -0.003);
     lighterFlame.visible = false;
-    if (molotovFlameNode) molotovFlameNode.add(lighterFlame);
+    molotovLSlot.add(lighterFlame);
 
     const ragFlame = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: fx.flameTex, color: 0xff9f38, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.SpriteMaterial({ map: fx.flameTex, color: 0xff9f38, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    ragFlame.scale.set(0.078, 0.115, 1);
+    ragFlame.scale.set(0.082, 0.122, 1);
     ragFlame.position.set(0, 0.204, 0);
     ragFlame.visible = false;
     molotovRSlot.add(ragFlame);
 
-    // Slots oficiais da Valve para Dual Berettas (`elite > weapon > weapon_hand_r` + `weapon_hand_l`)!
-    const eliteRoot = clone.children.find((c) => c.name === "elite");
-    const eliteHandR = eliteRoot?.getObjectByName("weapon_hand_r") || null;
-    const eliteHandL = eliteRoot?.getObjectByName("weapon_hand_l") || null;
+    // Slots oficiais da Valve com nomes únicos para Dual Berettas (`elite__weapon_hand_r` + `elite__weapon_hand_l`)!
+    const eliteHandR = clone.getObjectByName("elite__weapon_hand_r");
+    const eliteHandL = clone.getObjectByName("elite__weapon_hand_l");
     const eliteRSlot = new THREE.Group();
     eliteRSlot.quaternion.set(0.5, 0.5, 0.5, 0.5);
     eliteRSlot.visible = false;
@@ -2794,7 +2793,9 @@ export class Demo3DEngine {
       for (const ch of [...activeRig.molotovRSlot.children]) {
         if (ch !== activeRig.ragFlame) activeRig.molotovRSlot.remove(ch);
       }
-      activeRig.molotovLSlot.clear();
+      for (const ch of [...activeRig.molotovLSlot.children]) {
+        if (ch !== activeRig.lighterFlame) activeRig.molotovLSlot.remove(ch);
+      }
       activeRig.eliteRSlot.clear();
       activeRig.eliteLSlot.clear();
 
@@ -2819,7 +2820,9 @@ export class Demo3DEngine {
         });
         loadWeapon3DModel("molotov_lighter").then((entry) => {
           if (this.disposed || !entry || activeRig.attachedWeaponKey !== "molotov") return;
-          activeRig.molotovLSlot.clear();
+          for (const ch of [...activeRig.molotovLSlot.children]) {
+            if (ch !== activeRig.lighterFlame) activeRig.molotovLSlot.remove(ch);
+          }
           activeRig.molotovLSlot.add(entry.raw.clone(true));
           if (activeRig.lighterFlame) activeRig.lighterFlame.visible = true;
         });

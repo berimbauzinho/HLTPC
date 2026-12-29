@@ -99,7 +99,7 @@ const io = new NodeIO()
 fs.mkdirSync(SCRATCH, { recursive: true });
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
-// Extrai partes específicas para mão esquerda (isqueiro da Molotov, pistola esquerda das Dual Berettas)
+// Separa por TRIÂNGULO mão direita (garrafa+pano+líquido) vs mão esquerda (isqueiro Zippo) na Molotov!
 function filterSideHandPrimitives(doc, weaponKey, keepLeftOnly = false) {
   if (weaponKey !== "molotov" && weaponKey !== "elite") return;
   const leftJointIndices = new Set();
@@ -119,26 +119,43 @@ function filterSideHandPrimitives(doc, weaponKey, keepLeftOnly = false) {
   for (const mesh of doc.getRoot().listMeshes()) {
     for (const prim of [...mesh.listPrimitives()]) {
       const matName = String(prim.getMaterial()?.getName() || "").toLowerCase();
-      let isLeftPrim = false;
-      if (weaponKey === "molotov" && (matName.includes("lighter") || matName.includes("zippo") || matName.includes("flame"))) {
-        isLeftPrim = true;
-      } else if (leftJointIndices.size > 0) {
-        const jointsAttr = prim.getAttribute("JOINTS_0");
-        if (jointsAttr && jointsAttr.getCount() > 0) {
-          let leftHits = 0;
-          const v = [0, 0, 0, 0];
-          const sampleStep = Math.max(1, Math.floor(jointsAttr.getCount() / 40));
-          let samples = 0;
-          for (let i = 0; i < jointsAttr.getCount(); i += sampleStep) {
-            jointsAttr.getElement(i, v);
-            samples += 1;
-            if (leftJointIndices.has(v[0])) leftHits += 1;
-          }
-          if (samples > 0 && leftHits / samples > 0.5) isLeftPrim = true;
+      // Remove malha estática de chama da Molotov (usamos sprite animada viva no Three.js!)
+      if (weaponKey === "molotov" && matName.includes("flame")) {
+        prim.dispose();
+        continue;
+      }
+      // Líquido dentro da garrafa pertence SEMPRE à mão direita (garrafa)
+      if (weaponKey === "molotov" && matName.includes("liquid")) {
+        if (keepLeftOnly) prim.dispose();
+        continue;
+      }
+      if (leftJointIndices.size === 0) continue;
+
+      const jointsAttr = prim.getAttribute("JOINTS_0");
+      const indicesAttr = prim.getIndices();
+      if (!jointsAttr || !indicesAttr) continue;
+
+      const srcIdx = indicesAttr.getArray();
+      const kept = [];
+      const j0 = [0, 0, 0, 0];
+      const j1 = [0, 0, 0, 0];
+      const j2 = [0, 0, 0, 0];
+      for (let i = 0; i + 2 < srcIdx.length; i += 3) {
+        const i0 = srcIdx[i], i1 = srcIdx[i + 1], i2 = srcIdx[i + 2];
+        jointsAttr.getElement(i0, j0);
+        jointsAttr.getElement(i1, j1);
+        jointsAttr.getElement(i2, j2);
+        const leftVotes = (leftJointIndices.has(j0[0]) ? 1 : 0) + (leftJointIndices.has(j1[0]) ? 1 : 0) + (leftJointIndices.has(j2[0]) ? 1 : 0);
+        const isLeftTri = leftVotes >= 2;
+        if (keepLeftOnly ? isLeftTri : !isLeftTri) {
+          kept.push(i0, i1, i2);
         }
       }
-      if (keepLeftOnly ? !isLeftPrim : isLeftPrim) {
+      if (kept.length === 0) {
         prim.dispose();
+      } else {
+        const nextArr = srcIdx instanceof Uint32Array ? new Uint32Array(kept) : new Uint16Array(kept);
+        indicesAttr.setArray(nextArr);
       }
     }
   }
