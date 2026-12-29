@@ -1664,7 +1664,6 @@
               <span class="hltv-hero-kicker">PERFIL DE ATLETA HLTPC</span>
               <h1>${escapeHtml(player)}</h1>
               ${current ? `<div class="hltv-hero-last-team"><small>Último time jogado</small><a class="hltv-hero-team-pill" href="#time/${encodeURIComponent(current.team)}"><i>${teamBadge(current.team)}</i><b>${escapeHtml(current.team)}</b></a></div>` : ""}
-              ${window.HLTPCRoles?.renderRoleHeroStrip ? window.HLTPCRoles.renderRoleHeroStrip(getResolvedPlayerRoles(player, s)) : ""}
             </div>
             ${trophyIcons ? `<div class="hltv-hero-trophies" aria-label="Troféus e medalhas">${trophyIcons}</div>` : ""}
           </div>

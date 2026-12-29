@@ -54,11 +54,25 @@ const SMOKE_LOBE_OFFSETS = [
 ];
 
 const FLAME_OFFSETS = [
-  { x: 0.0,  z: 0.0,  s: 1.32, phase: 0.0 },
-  { x: 1.05, z: 0.55, s: 1.02, phase: 1.2 },
-  { x: -0.98, z: 0.62, s: 1.08, phase: 2.4 },
-  { x: 0.72, z: -0.96, s: 1.04, phase: 3.6 },
-  { x: -0.82, z: -0.82, s: 0.98, phase: 4.8 }
+  { x:  0.00, z:  0.00, w: 1.25, h: 1.28, rot: 0.2,  phase: 0.0 },
+  { x:  0.92, z:  0.48, w: 1.05, h: 1.08, rot: 0.8,  phase: 1.1 },
+  { x: -0.88, z:  0.54, w: 1.08, h: 1.12, rot: 1.4,  phase: 2.3 },
+  { x:  0.65, z: -0.88, w: 1.02, h: 1.04, rot: 2.1,  phase: 3.4 },
+  { x: -0.78, z: -0.76, w: 0.98, h: 1.02, rot: 2.7,  phase: 4.5 },
+  { x:  1.45, z: -0.25, w: 0.88, h: 0.86, rot: 0.5,  phase: 5.2 },
+  { x: -1.42, z: -0.18, w: 0.86, h: 0.84, rot: 1.9,  phase: 6.1 },
+  { x:  0.18, z:  1.38, w: 0.90, h: 0.88, rot: 1.1,  phase: 7.0 },
+  { x: -0.24, z: -1.35, w: 0.88, h: 0.86, rot: 2.4,  phase: 8.2 },
+  { x:  1.15, z:  1.05, w: 0.76, h: 0.74, rot: 0.9,  phase: 9.4 },
+  { x: -1.12, z:  1.08, w: 0.74, h: 0.72, rot: 1.7,  phase: 10.5 },
+  { x:  0.42, z: -0.18, w: 0.92, h: 1.16, rot: 2.9,  phase: 11.6 }
+];
+
+const FIRE_SMOKE_OFFSETS = [
+  { x:  0.00, z:  0.00, s: 1.95, phase: 0.0 },
+  { x:  0.85, z:  0.45, s: 1.55, phase: 1.8 },
+  { x: -0.82, z:  0.52, s: 1.50, phase: 3.4 },
+  { x:  0.15, z: -0.80, s: 1.60, phase: 5.1 }
 ];
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -429,13 +443,17 @@ function createXrayOutlineMaterial(side) {
 function createVolumetricSmokeMaterial(tintHex = 0xedf2f7) {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uTime:    { value: 0 },
-      uSeed:    { value: 0 },
-      uOpacity: { value: 0.94 },
-      uSunDir:  { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() },
-      uLitCol:  { value: new THREE.Color(tintHex) },
-      uMidCol:  { value: new THREE.Color(0xc2ccd8) },
-      uShadCol: { value: new THREE.Color(0x6d7c8e) }
+      uTime:      { value: 0 },
+      uSeed:      { value: 0 },
+      uOpacity:   { value: 0.95 },
+      uSunDir:    { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() },
+      uLitCol:    { value: new THREE.Color(tintHex) },
+      uMidCol:    { value: new THREE.Color(0xc5ccd4) },
+      uShadCol:   { value: new THREE.Color(0x6b7480) },
+      uBlastPos0: { value: new THREE.Vector3(0, -9999, 0) },
+      uBlastAmt0: { value: 0 },
+      uBlastPos1: { value: new THREE.Vector3(0, -9999, 0) },
+      uBlastAmt1: { value: 0 }
     },
     vertexShader: `
       uniform float uTime;
@@ -443,17 +461,19 @@ function createVolumetricSmokeMaterial(tintHex = 0xedf2f7) {
       varying vec3 vWorldNormal;
       varying vec3 vViewDir;
       varying vec3 vLocalPos;
+      varying vec3 vWorldPos;
       varying float vCamDist;
       void main() {
-        // Deforma organicamente a silhueta em múltiplos harmônicos para parecer tufos de nuvem (zero bolha lisa!)
-        float w1 = sin(position.x * 3.4 + uSeed + uTime * 0.36)
-                 * cos(position.y * 3.1 - uTime * 0.28)
-                 * sin(position.z * 3.6 + uSeed * 1.4);
-        float w2 = cos(position.x * 6.2 - position.z * 5.8 + uSeed * 2.1 + uTime * 0.22)
-                 * sin(position.y * 5.4 + uSeed);
-        vec3 displaced = position * (1.0 + w1 * 0.22 + w2 * 0.11);
+        // Silhueta orgânica macia em múltiplos harmônicos (nuvem densa estilo CS2, zero bolha lisa!)
+        float w1 = sin(position.x * 3.2 + uSeed + uTime * 0.34)
+                 * cos(position.y * 2.9 - uTime * 0.25)
+                 * sin(position.z * 3.4 + uSeed * 1.3);
+        float w2 = cos(position.x * 5.8 - position.z * 5.4 + uSeed * 2.1 + uTime * 0.20)
+                 * sin(position.y * 5.1 + uSeed);
+        vec3 displaced = position * (1.0 + w1 * 0.20 + w2 * 0.09);
         vLocalPos = displaced;
         vec4 worldPos = modelMatrix * vec4(displaced, 1.0);
+        vWorldPos = worldPos.xyz;
         vWorldNormal = normalize(mat3(modelMatrix) * normal);
         vec3 toCam = cameraPosition - worldPos.xyz;
         vCamDist = length(toCam);
@@ -469,9 +489,14 @@ function createVolumetricSmokeMaterial(tintHex = 0xedf2f7) {
       uniform vec3 uLitCol;
       uniform vec3 uMidCol;
       uniform vec3 uShadCol;
+      uniform vec3 uBlastPos0;
+      uniform float uBlastAmt0;
+      uniform vec3 uBlastPos1;
+      uniform float uBlastAmt1;
       varying vec3 vWorldNormal;
       varying vec3 vViewDir;
       varying vec3 vLocalPos;
+      varying vec3 vWorldPos;
       varying float vCamDist;
 
       float hash(vec3 p) {
@@ -494,9 +519,9 @@ function createVolumetricSmokeMaterial(tintHex = 0xedf2f7) {
       float fbm(vec3 p) {
         float v = 0.0;
         float a = 0.54;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 3; i++) {
           v += a * noise(p);
-          p = p * 2.06 + vec3(1.7, -1.2, 0.9);
+          p = p * 2.08 + vec3(1.7, -1.2, 0.9);
           a *= 0.5;
         }
         return v;
@@ -506,26 +531,222 @@ function createVolumetricSmokeMaterial(tintHex = 0xedf2f7) {
         vec3 n = normalize(vWorldNormal);
         vec3 v = normalize(vViewDir);
         float ndv = clamp(abs(dot(n, v)), 0.0, 1.0);
-        float puff = fbm(vLocalPos * 2.8 + vec3(uSeed, -uTime * 0.12, uSeed * 0.6));
-        float detail = fbm(vLocalPos * 5.6 - vec3(uSeed * 0.4, uTime * 0.18, uSeed));
-        // Recorte algodoado na silhueta (tufos macios de fumaça, núcleo 100% opaco!)
-        float edgeMask = smoothstep(0.14, 0.54, ndv + (puff - 0.45) * 0.42);
-        float nearFade = smoothstep(0.32, 1.35, vCamDist);
-        // Iluminação de nuvem CS2: topo iluminado branco-prateado, base sombra azulada fria!
-        float sunWrap = clamp(dot(n, uSunDir) * 0.55 + 0.52, 0.0, 1.0);
-        float upShade = clamp(n.y * 0.42 + 0.58, 0.15, 1.0);
-        float lit = clamp(sunWrap * 0.65 + upShade * 0.35 + (puff - 0.48) * 0.34 + (detail - 0.5) * 0.18, 0.0, 1.0);
-        vec3 col = lit < 0.52
-          ? mix(uShadCol, uMidCol, lit / 0.52)
-          : mix(uMidCol, uLitCol, (lit - 0.52) / 0.48);
-        float alpha = clamp(edgeMask * nearFade * uOpacity, 0.0, 0.995);
-        if (alpha < 0.025) discard;
+        float puff = fbm(vLocalPos * 2.5 + vec3(uSeed, -uTime * 0.14, uSeed * 0.6));
+        float detail = noise(vLocalPos * 6.2 - vec3(uSeed * 0.4, uTime * 0.20, uSeed));
+
+        // Mecânica CS2: explosão de HE abre um buraco volumétrico real na smoke por ~2 segundos!
+        float blastCut = 1.0;
+        float blastRim = 0.0;
+        if (uBlastAmt0 > 0.005) {
+          float d0 = length(vWorldPos - uBlastPos0);
+          float holeR0 = 3.10 * uBlastAmt0 + (puff - 0.5) * 1.15 + (detail - 0.5) * 0.45;
+          float c0 = smoothstep(holeR0 - 0.72, holeR0 + 0.55, d0);
+          blastCut *= c0;
+          blastRim = max(blastRim, (1.0 - c0) * smoothstep(holeR0 - 1.1, holeR0 - 0.1, d0) * uBlastAmt0);
+        }
+        if (uBlastAmt1 > 0.005) {
+          float d1 = length(vWorldPos - uBlastPos1);
+          float holeR1 = 3.10 * uBlastAmt1 + (puff - 0.5) * 1.15 + (detail - 0.5) * 0.45;
+          float c1 = smoothstep(holeR1 - 0.72, holeR1 + 0.55, d1);
+          blastCut *= c1;
+          blastRim = max(blastRim, (1.0 - c1) * smoothstep(holeR1 - 1.1, holeR1 - 0.1, d1) * uBlastAmt1);
+        }
+        if (blastCut < 0.04) discard;
+
+        // Silhueta algodoada macia + núcleo 100% espesso
+        float edgeMask = smoothstep(0.10, 0.58, ndv + (puff - 0.46) * 0.46);
+        float nearFade = smoothstep(0.28, 1.25, vCamDist);
+
+        // Iluminação volumétrica CS2: luz solar + subsurface scatter nas bordas contra o sol!
+        float sunDot = dot(n, uSunDir);
+        float sunWrap = clamp(sunDot * 0.52 + 0.54, 0.0, 1.0);
+        float upShade = clamp(n.y * 0.46 + 0.56, 0.14, 1.0);
+        float rimScatter = pow(1.0 - ndv, 2.2) * clamp(dot(-v, uSunDir) * 0.5 + 0.5, 0.0, 1.0) * 0.24;
+        float lit = clamp(sunWrap * 0.62 + upShade * 0.34 + rimScatter + (puff - 0.48) * 0.32 + (detail - 0.5) * 0.14, 0.0, 1.0);
+        vec3 col = lit < 0.50
+          ? mix(uShadCol, uMidCol, lit / 0.50)
+          : mix(uMidCol, uLitCol, (lit - 0.50) / 0.50);
+
+        // Leve fuligem/poeira nas bordas recém-rasgadas pela HE
+        col = mix(col, vec3(0.36, 0.33, 0.29), clamp(blastRim * 0.55, 0.0, 0.55));
+
+        float alpha = clamp(edgeMask * nearFade * uOpacity * blastCut, 0.0, 0.992);
+        if (alpha < 0.03) discard;
         gl_FragColor = vec4(col, alpha);
       }
     `,
     transparent: true,
     depthWrite: false,
     side: THREE.FrontSide
+  });
+}
+
+// Shader procedural para a poça de combustão da Molotov no chão (bordas irregulares + brasa + veias de fogo)
+function createMolotovGroundMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime:   { value: 0 },
+      uSeed:   { value: 0 },
+      uSpread: { value: 1 },
+      uFade:   { value: 1 }
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uSeed;
+      uniform float uSpread;
+      uniform float uFade;
+      varying vec2 vUv;
+
+      float hash2(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+          mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+      float fbm2(vec2 p) {
+        float v = 0.0;
+        float a = 0.55;
+        for (int i = 0; i < 3; i++) {
+          v += a * noise2(p);
+          p = p * 2.15 + vec2(1.7, 2.3);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float dist = length(p);
+        float ang = atan(p.y, p.x);
+        // Contorno orgânico irregular (líquido incendiário espalhado, nunca um círculo perfeito!)
+        float edgeNoise = fbm2(vec2(cos(ang) * 1.8 + uSeed, sin(ang) * 1.8 - uSeed * 0.7)) * 0.34;
+        float maxR = clamp(uSpread, 0.12, 1.0) * (0.64 + edgeNoise);
+        float mask = 1.0 - smoothstep(maxR - 0.22, maxR + 0.04, dist);
+        if (mask < 0.02) discard;
+
+        float fireN = fbm2(p * 3.6 + vec2(uSeed * 1.3, -uTime * 1.65));
+        float emberN = fbm2(p * 6.2 - vec2(uTime * 0.7, uSeed * 0.8));
+        float heat = clamp(mask * (0.58 + fireN * 0.72) + emberN * 0.18 - dist * 0.25, 0.0, 1.0);
+
+        vec3 soot = vec3(0.11, 0.04, 0.02);
+        vec3 deepRed = vec3(0.78, 0.14, 0.02);
+        vec3 brightOrange = vec3(1.00, 0.48, 0.05);
+        vec3 hotYellow = vec3(1.00, 0.90, 0.46);
+
+        vec3 col = mix(soot, deepRed, smoothstep(0.15, 0.45, heat));
+        col = mix(col, brightOrange, smoothstep(0.42, 0.74, heat));
+        col = mix(col, hotYellow, smoothstep(0.74, 0.96, heat));
+
+        float alpha = clamp(mask * (0.72 + fireN * 0.28) * uFade, 0.0, 0.92);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
+  });
+}
+
+// Shader procedural para labaredas 3D reais da Molotov (línguas de fogo subindo + flicker natural)
+function createMolotovFlameMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uSeed: { value: 0 },
+      uFade: { value: 1 }
+    },
+    vertexShader: `
+      uniform float uTime;
+      uniform float uSeed;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 pos = position;
+        // Oscilação orgânica no topo das labaredas pelo vento/calor
+        float sway = sin(uTime * 8.5 + uSeed * 2.1 + uv.y * 4.0) * 0.11 * uv.y;
+        pos.x += sway;
+        pos.z += cos(uTime * 7.2 + uSeed * 1.7 + uv.y * 3.5) * 0.09 * uv.y;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uSeed;
+      uniform float uFade;
+      varying vec2 vUv;
+
+      float hash2(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.5);
+        return fract(p.x * p.y);
+      }
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+          mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+      float fbm2(vec2 p) {
+        float v = 0.0;
+        float a = 0.55;
+        for (int i = 0; i < 3; i++) {
+          v += a * noise2(p);
+          p = p * 2.1 + vec2(0.4, -0.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        float x = (vUv.x - 0.5) * 2.0;
+        float y = vUv.y;
+        // Afinamento natural da chama para cima
+        float widthAtY = mix(0.82, 0.08, pow(y, 0.85));
+        float n1 = fbm2(vec2(vUv.x * 3.4 + uSeed, y * 2.8 - uTime * 3.6));
+        float n2 = noise2(vec2(vUv.x * 7.0 - uSeed, y * 5.2 - uTime * 5.4));
+        float tongue = abs(x + (n1 - 0.5) * 0.65 * (0.35 + y)) / max(0.04, widthAtY);
+        float shape = (1.0 - smoothstep(0.35, 1.05, tongue)) * (1.0 - smoothstep(0.55, 0.98, y + (n1 - 0.45) * 0.45));
+        shape *= smoothstep(0.0, 0.14, y);
+        float intensity = clamp(shape * (0.68 + n1 * 0.45 + n2 * 0.22), 0.0, 1.0);
+        if (intensity < 0.06) discard;
+
+        vec3 tipRed = vec3(0.92, 0.16, 0.02);
+        vec3 midOrange = vec3(1.00, 0.50, 0.05);
+        vec3 coreYellow = vec3(1.00, 0.95, 0.68);
+
+        vec3 col = mix(tipRed, midOrange, smoothstep(0.18, 0.58, intensity));
+        col = mix(col, coreYellow, smoothstep(0.62, 0.94, intensity * (1.15 - y * 0.55)));
+
+        float alpha = clamp(intensity * 0.92 * uFade, 0.0, 0.94);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide
   });
 }
 
@@ -606,12 +827,21 @@ function getSharedFxAssets() {
     ctx.fillRect(0, 0, s, s);
   });
 
-  SHARED_FX = {
-    flameTex,
-    emberTex,
-    flashTex,
-    shadowTex,
-    blastSmokeTex,
+    // Geometria de plano cruzado em X (pivô na base y=0) para labaredas 3D da Molotov
+    const p1 = new THREE.PlaneGeometry(1, 1);
+    p1.translate(0, 0.5, 0);
+    const p2 = new THREE.PlaneGeometry(1, 1);
+    p2.rotateY(Math.PI / 2);
+    p2.translate(0, 0.5, 0);
+
+    SHARED_FX = {
+      flameTex,
+      emberTex,
+      flashTex,
+      shadowTex,
+      blastSmokeTex,
+      flamePlaneA: p1,
+      flamePlaneB: p2,
     // Materiais Skinned Silhouette (Stencil GPU -> ZERO vazamento sobre o corpo visível!)
     visOutlineCtMat: createSkinnedSilhouetteMat({ colorHex: 0xd6ecff, opacity: 0.34, side: THREE.BackSide, depthFunc: THREE.LessEqualDepth, expand: 0.013, stencilNotEqual: true }),
     visOutlineTMat:  createSkinnedSilhouetteMat({ colorHex: 0xffe8a3, opacity: 0.34, side: THREE.BackSide, depthFunc: THREE.LessEqualDepth, expand: 0.013, stencilNotEqual: true }),
@@ -931,10 +1161,23 @@ export class Demo3DEngine {
     this.flashPopPool = [];
     this.heBurstPool = [];
     this.nadeOrbPool = [];
+    this.nadeTrailPool = [];
+    this.activeHeBlasts = [];
     this.dropSlotMap = new Map(); // dropKey -> { group, weaponKey }
     this.dropGroup = new THREE.Group();
-    this.nadeTrailGroup = new THREE.Group();
     this.bombGroup = null;
+
+    // Vetores e estado temporário pré-alocados (ZERO GC por frame -> fluidez constante!)
+    this._tmpUp = new THREE.Vector3(0, 1, 0);
+    this._tmpDir = new THREE.Vector3();
+    this._tmpMid = new THREE.Vector3();
+    this._tmpStart = new THREE.Vector3();
+    this._tmpEnd = new THREE.Vector3();
+    this._tmpProj = new THREE.Vector3();
+    this._tmpChest = new THREE.Vector3();
+    this._lastFovApplied = -1;
+    this._lastAspectApplied = -1;
+    this._lastMinimapAt = 0;
 
     this.lastState = null;
     this.lastRound = null;
@@ -1032,7 +1275,7 @@ export class Demo3DEngine {
       alpha: false,
       stencil: true,
       powerPreference: "high-performance",
-      preserveDrawingBuffer: true
+      preserveDrawingBuffer: false
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1099,9 +1342,9 @@ export class Demo3DEngine {
     this.mapRoot = new THREE.Group();
     this.scene.add(this.mapRoot);
     this.scene.add(this.dropGroup);
-    this.scene.add(this.nadeTrailGroup);
 
-    // C4 3D oficial do CS2 (c4.glb deitada no chão + LED pulsante + anel tático discreto!)
+    // C4 3D oficial do CS2 (c4.glb deitada no chão + LED pulsante com glow aditivo sem PointLight!)
+    const fxC4 = getSharedFxAssets();
     const bomb = new THREE.Group();
     const c4ModelSlot = new THREE.Group();
     c4ModelSlot.position.y = 0.05;
@@ -1120,17 +1363,20 @@ export class Demo3DEngine {
     });
     const led = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), new THREE.MeshBasicMaterial({ color: 0xff2b2b }));
     led.position.set(0.02, 0.14, 0.02);
-    const ledLight = new THREE.PointLight(0xff2b2b, 1.4, 3.2);
-    ledLight.position.set(0.02, 0.20, 0.02);
+    const ledGlow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: fxC4.flashTex, color: 0xff3b30, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    ledGlow.position.set(0.02, 0.16, 0.02);
+    ledGlow.scale.set(0.42, 0.42, 1);
     const pulseRing = new THREE.Mesh(
       new THREE.RingGeometry(0.32, 0.42, 24),
       new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.65, depthTest: false })
     );
     pulseRing.rotation.x = -Math.PI / 2;
     pulseRing.position.y = 0.04;
-    bomb.add(c4ModelSlot, led, ledLight, pulseRing);
+    bomb.add(c4ModelSlot, led, ledGlow, pulseRing);
     bomb.visible = false;
-    bomb.userData = { led, ledLight, pulseRing };
+    bomb.userData = { led, ledGlow, pulseRing };
     this.bombGroup = bomb;
     this.scene.add(bomb);
 
@@ -1140,14 +1386,17 @@ export class Demo3DEngine {
   // PRÉ-ALOCA TODOS OS EFEITOS (ZERO alocação/compilação de shader no loop 60 FPS!)
   _initFxPools() {
     const fx = getSharedFxAssets();
+    const sp = this.atmo?.sunPos || [48, 60, 32];
+    const mapSunDir = new THREE.Vector3(sp[0], sp[1], sp[2]).normalize();
 
-    // 1) Pool de 6 Smokes volumétricas (7 lóbulos cada)
+    // 1) Pool de 6 Smokes volumétricas (14 lóbulos cada + suporte a 2 cortes de HE simultâneos)
     for (let s = 0; s < 6; s += 1) {
       const grp = new THREE.Group();
       grp.visible = false;
       const lobes = [];
       for (let i = 0; i < SMOKE_LOBE_OFFSETS.length; i += 1) {
-        const mat = createVolumetricSmokeMaterial(0xdbe2ea);
+        const mat = createVolumetricSmokeMaterial(0xebeef2);
+        mat.uniforms.uSunDir.value.copy(mapSunDir);
         const mesh = new THREE.Mesh(fx.smokeSphere, mat);
         mesh.renderOrder = 10 + i;
         grp.add(mesh);
@@ -1157,26 +1406,45 @@ export class Demo3DEngine {
       this.smokePool.push({ grp, lobes, pos: new THREE.Vector3() });
     }
 
-    // 2) Pool de 6 Molotovs / Incendiárias
+    // 2) Pool de 6 Molotovs / Incendiárias (poça orgânica GLSL + 12 labaredas 3D em X + fumaça quente — ZERO PointLight!)
     for (let f = 0; f < 6; f += 1) {
       const grp = new THREE.Group();
       grp.visible = false;
-      const emberMat = new THREE.MeshBasicMaterial({ map: fx.emberTex, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
-      const ember = new THREE.Mesh(fx.unitPlane, emberMat);
-      ember.rotation.x = -Math.PI / 2;
-      ember.position.y = 0.06;
-      ember.scale.set(4.8, 4.8, 1);
-      grp.add(ember);
+
+      const groundMat = createMolotovGroundMaterial();
+      const groundMesh = new THREE.Mesh(fx.unitPlane, groundMat);
+      groundMesh.rotation.x = -Math.PI / 2;
+      groundMesh.position.y = 0.055;
+      groundMesh.scale.set(5.8, 5.8, 1);
+      groundMesh.renderOrder = 7;
+      grp.add(groundMesh);
+
       const flames = [];
       for (const fl of FLAME_OFFSETS) {
-        const smat = new THREE.SpriteMaterial({ map: fx.flameTex, transparent: true, opacity: 0.68, depthWrite: false, blending: THREE.AdditiveBlending });
-        const sp = new THREE.Sprite(smat);
-        sp.renderOrder = 8;
-        grp.add(sp);
-        flames.push({ sp, smat, fl });
+        const fmat = createMolotovFlameMaterial();
+        const holder = new THREE.Group();
+        holder.position.set(fl.x, 0.04, fl.z);
+        holder.rotation.y = fl.rot;
+        const mA = new THREE.Mesh(fx.flamePlaneA, fmat);
+        const mB = new THREE.Mesh(fx.flamePlaneB, fmat);
+        mA.renderOrder = 9;
+        mB.renderOrder = 9;
+        holder.add(mA, mB);
+        grp.add(holder);
+        flames.push({ holder, fmat, fl });
       }
+
+      const smokeWisps = [];
+      for (const sw of FIRE_SMOKE_OFFSETS) {
+        const smat = new THREE.SpriteMaterial({ map: fx.blastSmokeTex, color: 0x26221e, transparent: true, opacity: 0.32, depthWrite: false });
+        const spMesh = new THREE.Sprite(smat);
+        spMesh.renderOrder = 8;
+        grp.add(spMesh);
+        smokeWisps.push({ sp: spMesh, smat, sw });
+      }
+
       this.scene.add(grp);
-      this.firePool.push({ grp, emberMat, flames });
+      this.firePool.push({ grp, groundMat, groundMesh, flames, smokeWisps });
     }
 
     // 3) Pool de 24 traçantes de tiros
@@ -1197,7 +1465,7 @@ export class Demo3DEngine {
       this.muzzlePool.push({ sp, mat });
     }
 
-    // 5) Pool de 4 flash pops + 4 explosões 3D reais de HE (bola de fogo + fumaça escura + faíscas + clarão!)
+    // 5) Pool de 4 flash pops + 4 explosões 3D reais de HE (ZERO PointLight -> ZERO stutter/shader-recompile!)
     const heSmokeOffsets = [
       { vx: 0.0,  vy: 2.2, vz: 0.0,  s: 2.3 },
       { vx: 1.4,  vy: 1.9, vz: 0.8,  s: 1.9 },
@@ -1216,6 +1484,15 @@ export class Demo3DEngine {
 
       const heGrp = new THREE.Group();
       heGrp.visible = false;
+
+      // Clarão instantâneo no chão (substitui PointLight com 0.00ms de CPU e zero recompilação GLSL!)
+      const gFlashMat = new THREE.MeshBasicMaterial({ map: fx.flashTex, color: 0xffa040, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+      const gFlash = new THREE.Mesh(fx.unitPlane, gFlashMat);
+      gFlash.rotation.x = -Math.PI / 2;
+      gFlash.position.y = 0.08;
+      gFlash.renderOrder = 11;
+      heGrp.add(gFlash);
+
       const fireMat = new THREE.SpriteMaterial({ map: fx.flameTex, color: 0xffb347, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
       const fireSp = new THREE.Sprite(fireMat);
       fireSp.renderOrder = 12;
@@ -1245,15 +1522,11 @@ export class Demo3DEngine {
         sparks.push({ mesh: spk, mat: spkMat, vx: Math.cos(ang) * spd, vy: 2.6 + (k % 3) * 1.4, vz: Math.sin(ang) * spd });
       }
 
-      const blastLight = new THREE.PointLight(0xff8c2b, 0, 16);
-      blastLight.position.set(0, 0.9, 0);
-      heGrp.add(blastLight);
-
       this.scene.add(heGrp);
-      this.heBurstPool.push({ grp: heGrp, fireSp, fireMat, coreSp, coreMat, puffs, sparks, blastLight });
+      this.heBurstPool.push({ grp: heGrp, gFlash, gFlashMat, fireSp, fireMat, coreSp, coreMat, puffs, sparks });
     }
 
-    // 6) Pool de 10 granadas 3D voando (acoplam o modelo .glb real da granada!)
+    // 6) Pool de 10 granadas 3D voando + 10 rastros pré-alocados (ZERO new BufferGeometry/dispose por frame!)
     for (let i = 0; i < 10; i += 1) {
       const holder = new THREE.Group();
       holder.visible = false;
@@ -1262,6 +1535,20 @@ export class Demo3DEngine {
       holder.add(fallbackOrb);
       this.scene.add(holder);
       this.nadeOrbPool.push({ holder, fallbackOrb, loadedType: "", modelSlot: null });
+
+      const maxPts = 24;
+      const positions = new Float32Array(maxPts * 3);
+      const tGeo = new THREE.BufferGeometry();
+      const posAttr = new THREE.BufferAttribute(positions, 3);
+      posAttr.setUsage(THREE.DynamicDrawUsage);
+      tGeo.setAttribute("position", posAttr);
+      tGeo.setDrawRange(0, 0);
+      const tMat = new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.65, depthWrite: false });
+      const tLine = new THREE.Line(tGeo, tMat);
+      tLine.frustumCulled = false;
+      tLine.visible = false;
+      this.scene.add(tLine);
+      this.nadeTrailPool.push({ line: tLine, geo: tGeo, posAttr, positions, mat: tMat, maxPts });
     }
   }
 
@@ -2080,8 +2367,10 @@ export class Demo3DEngine {
   }
 
   getDataURL() {
-    try { return this.canvas.toDataURL("image/png"); }
-    catch { return ""; }
+    try {
+      if (this.lastRound && this.lastState) this.render(this.lastRound, this.lastState, 0.001);
+      return this.canvas.toDataURL("image/png");
+    } catch { return ""; }
   }
 
   _pickDirectorTarget(round, state) {
@@ -2256,14 +2545,20 @@ export class Demo3DEngine {
 
       const targetYaw = Number(p.yaw) || 0;
       const targetPitch = Number(p.pitch) || 0;
+      const angleSmooth = 1 - Math.exp(-Math.min(dt, 0.08) * 34);
       if (!bundle.hasInitAngles) {
         bundle.smoothedYaw = targetYaw;
         bundle.smoothedPitch = targetPitch;
         bundle.hasInitAngles = true;
       } else {
         const diff = ((targetYaw - bundle.smoothedYaw + 540) % 360) - 180;
-        bundle.smoothedYaw += diff * smoothA;
-        bundle.smoothedPitch = lerp(bundle.smoothedPitch, targetPitch, smoothA);
+        if (Math.abs(diff) > 110) {
+          bundle.smoothedYaw = targetYaw;
+          bundle.smoothedPitch = targetPitch;
+        } else {
+          bundle.smoothedYaw += diff * angleSmooth;
+          bundle.smoothedPitch = lerp(bundle.smoothedPitch, targetPitch, angleSmooth);
+        }
       }
 
       const yawRad = (bundle.smoothedYaw * Math.PI) / 180;
@@ -2363,20 +2658,45 @@ export class Demo3DEngine {
     for (const t of this.tracerPool) t.mesh.visible = false;
     for (const m of this.muzzlePool) m.sp.visible = false;
     for (const p of this.flashPopPool) p.sp.visible = false;
-    for (const h of this.heBurstPool) { h.grp.visible = false; h.blastLight.intensity = 0; }
+    for (const h of this.heBurstPool) h.grp.visible = false;
     for (const n of this.nadeOrbPool) n.holder.visible = false;
-    while (this.nadeTrailGroup.children.length) {
-      const l = this.nadeTrailGroup.children.pop();
-      l.geometry?.dispose?.();
-      l.material?.dispose?.();
-    }
+    for (const tr of this.nadeTrailPool) tr.line.visible = false;
 
     const events = round?.timelineEvents || [];
     const nowSec = performance.now() * 0.001;
     const curTick = state.tick || 0;
-    const upAxis = new THREE.Vector3(0, 1, 0);
-    const dirVec = new THREE.Vector3();
-    const midVec = new THREE.Vector3();
+    const upAxis = this._tmpUp;
+    const dirVec = this._tmpDir;
+    const midVec = this._tmpMid;
+    const startVec = this._tmpStart;
+    const endVec = this._tmpEnd;
+
+    // Pré-coleta explosões de HE recentes (0.0s .. 2.65s) para abrir buraco volumétrico real nas smokes (mecânica CS2!)
+    const activeHeBlasts = this.activeHeBlasts;
+    activeHeBlasts.length = 0;
+    for (let i = 0; i < events.length; i += 1) {
+      const ev = events[i];
+      if (ev.type !== "he" || (!ev.x && !ev.y)) continue;
+      const hAge = (curTick - ev.tick) / TICK_RATE;
+      if (hAge < 0 || hAge > 2.65) continue;
+      const hp = sourceToThree(ev.x, ev.y, hasZ && ev.z ? ev.z : 0);
+      if (!hasZ || !ev.z) hp.y = this._resolveFloorY(hp.x, hp.z, this._nearestPlayerFloorY(hp.x, hp.z));
+      // 0..0.12s abre de golpe; 0.12..1.45s fica escancarado; 1.45..2.65s fecha de volta suavemente
+      let amt = 0;
+      if (hAge < 0.12) {
+        const t = hAge / 0.12;
+        amt = 1 - Math.pow(1 - t, 3);
+      } else if (hAge < 1.45) {
+        amt = 1.0 - ((hAge - 0.12) / 1.33) * 0.10;
+      } else {
+        const t = clamp((hAge - 1.45) / 1.20, 0, 1);
+        const s = t * t * (3 - 2 * t);
+        amt = 0.90 * (1 - s);
+      }
+      if (amt > 0.01) {
+        activeHeBlasts.push({ x: hp.x, y: hp.y + 1.05, z: hp.z, amt, age: hAge });
+      }
+    }
 
     let smokeIdx = 0, fireIdx = 0, tracerIdx = 0, muzzleIdx = 0, flashIdx = 0, heIdx = 0;
 
@@ -2396,39 +2716,106 @@ export class Demo3DEngine {
           slot.grp.position.set(pt.x, pt.y, pt.z);
           slot.pos.set(pt.x, pt.y + 1.3, pt.z);
           const remain = clamp(1 - age / dur, 0, 1);
-          const bloom = clamp(age / 0.72, 0, 1);
+          const bloom = clamp(age / 0.68, 0, 1);
           const easeBloom = 1 - Math.pow(1 - bloom, 3);
           const fade = remain < 0.14 ? remain / 0.14 : 1;
-          const tintLit = ev.side === "CT" ? 0xeaf2fa : 0xf4f0e8;
-          const tintMid = ev.side === "CT" ? 0xbecad8 : 0xcbc7be;
-          const tintShad = ev.side === "CT" ? 0x67788c : 0x73706a;
-          const op = clamp(0.995 * fade * (0.44 + 0.56 * easeBloom), 0, 0.995);
+          // Cores orgânicas CS2 (leve toque frio para CT e creme neutro para TR, sem parecer azul artificial)
+          const tintLit = ev.side === "CT" ? 0xeef3f8 : 0xf4f1ea;
+          const tintMid = ev.side === "CT" ? 0xc2cbd4 : 0xcbc7bf;
+          const tintShad = ev.side === "CT" ? 0x6b7684 : 0x73706a;
+          const op = clamp(0.992 * fade * (0.42 + 0.58 * easeBloom), 0, 0.992);
+
+          // Seleciona até 2 explosões de HE próximas desta smoke (raio <= 8.5m)
+          let b0 = null, b1 = null;
+          for (let bi = 0; bi < activeHeBlasts.length; bi += 1) {
+            const bl = activeHeBlasts[bi];
+            const distSq = (bl.x - pt.x) ** 2 + (bl.z - pt.z) ** 2;
+            if (distSq <= 8.5 * 8.5) {
+              if (!b0) b0 = bl;
+              else if (!b1) { b1 = bl; break; }
+            }
+          }
 
           for (const lb of slot.lobes) {
             const lf = lb.lf;
-            const r = 1.66 * lf.s * (0.30 + 0.70 * easeBloom);
-            lb.mesh.position.set(lf.x * easeBloom, lf.y * easeBloom, lf.z * easeBloom);
+            const r = 1.68 * lf.s * (0.30 + 0.70 * easeBloom);
+            let lx = lf.x * easeBloom;
+            let ly = lf.y * easeBloom;
+            let lz = lf.z * easeBloom;
+
+            // Onda de choque da HE empurra suavemente os lóbulos adjacentes para fora!
+            if (b0 && b0.amt > 0.02) {
+              const wx = pt.x + lx - b0.x;
+              const wy = pt.y + ly - b0.y;
+              const wz = pt.z + lz - b0.z;
+              const wd = Math.hypot(wx, wy, wz);
+              if (wd > 0.05 && wd < 4.8) {
+                const push = (1 - wd / 4.8) * b0.amt * 0.62;
+                lx += (wx / wd) * push;
+                ly += Math.max(0, (wy / wd) * push * 0.6);
+                lz += (wz / wd) * push;
+              }
+            }
+
+            lb.mesh.position.set(lx, ly, lz);
             lb.mesh.scale.set(r * 1.15, r * 0.88, r * 1.15);
-            lb.mat.uniforms.uTime.value = nowSec;
-            lb.mat.uniforms.uSeed.value = lf.p + (ev.tick % 17);
-            lb.mat.uniforms.uOpacity.value = op;
-            lb.mat.uniforms.uLitCol.value.setHex(tintLit);
-            lb.mat.uniforms.uMidCol.value.setHex(tintMid);
-            lb.mat.uniforms.uShadCol.value.setHex(tintShad);
+            const u = lb.mat.uniforms;
+            u.uTime.value = nowSec;
+            u.uSeed.value = lf.p + (ev.tick % 17);
+            u.uOpacity.value = op;
+            u.uLitCol.value.setHex(tintLit);
+            u.uMidCol.value.setHex(tintMid);
+            u.uShadCol.value.setHex(tintShad);
+            if (b0) {
+              u.uBlastPos0.value.set(b0.x, b0.y, b0.z);
+              u.uBlastAmt0.value = b0.amt;
+            } else {
+              u.uBlastAmt0.value = 0;
+            }
+            if (b1) {
+              u.uBlastPos1.value.set(b1.x, b1.y, b1.z);
+              u.uBlastAmt1.value = b1.amt;
+            } else {
+              u.uBlastAmt1.value = 0;
+            }
           }
         } else if (ev.type === "fire" && fireIdx < this.firePool.length) {
           const slot = this.firePool[fireIdx++];
           slot.grp.visible = true;
           slot.grp.position.set(pt.x, pt.y, pt.z);
           const remain = clamp(1 - age / dur, 0, 1);
-          const fade = remain < 0.15 ? remain / 0.15 : 1;
-          slot.emberMat.opacity = 0.85 * fade;
+          const spread = clamp(age / 0.48, 0.15, 1);
+          const easeSpread = 1 - Math.pow(1 - spread, 2.5);
+          const fade = remain < 0.16 ? remain / 0.16 : 1;
+          const fireSeed = (ev.tick % 31) * 0.73;
+
+          slot.groundMat.uniforms.uTime.value = nowSec;
+          slot.groundMat.uniforms.uSeed.value = fireSeed;
+          slot.groundMat.uniforms.uSpread.value = easeSpread;
+          slot.groundMat.uniforms.uFade.value = fade;
+
           for (const fl of slot.flames) {
-            const flicker = 0.84 + Math.sin(nowSec * 15 + fl.fl.phase) * 0.16;
-            const h = 0.74 * fl.fl.s * flicker;
-            fl.sp.position.set(fl.fl.x * 0.75, h * 0.42, fl.fl.z * 0.75);
-            fl.sp.scale.set(0.84 * fl.fl.s, h, 1);
-            fl.smat.opacity = 0.66 * fade;
+            const cfg = fl.fl;
+            const pulse = 0.86 + Math.sin(nowSec * 11.5 + cfg.phase) * 0.14;
+            const sc = easeSpread * (0.45 + 0.55 * fade);
+            fl.holder.position.set(cfg.x * easeSpread, 0.03, cfg.z * easeSpread);
+            fl.holder.scale.set(cfg.w * sc, cfg.h * sc * pulse, cfg.w * sc);
+            fl.fmat.uniforms.uTime.value = nowSec;
+            fl.fmat.uniforms.uSeed.value = cfg.phase + fireSeed;
+            fl.fmat.uniforms.uFade.value = fade;
+          }
+
+          for (const sw of slot.smokeWisps) {
+            const cycle = ((nowSec * 0.52 + sw.sw.phase) % 1);
+            const riseY = 0.85 + cycle * 2.1;
+            const sScale = sw.sw.s * (0.65 + cycle * 0.85) * easeSpread;
+            sw.sp.position.set(
+              sw.sw.x * easeSpread + Math.sin(nowSec * 1.4 + sw.sw.phase) * 0.25,
+              riseY,
+              sw.sw.z * easeSpread + Math.cos(nowSec * 1.2 + sw.sw.phase) * 0.25
+            );
+            sw.sp.scale.set(sScale, sScale, 1);
+            sw.smat.opacity = Math.sin(cycle * Math.PI) * 0.28 * fade;
           }
         } else if (ev.type === "flash" && flashIdx < this.flashPopPool.length) {
           const prog = clamp(age / 0.55, 0, 1);
@@ -2447,7 +2834,7 @@ export class Demo3DEngine {
             slot.grp.visible = true;
             slot.grp.position.set(pt.x, pt.y + 0.12, pt.z);
 
-            // 1) Clarão + bola de fogo inicial (0.0s -> 0.28s)
+            // 1) Clarão no chão + bola de fogo inicial (0.0s -> 0.32s, ZERO PointLight!)
             const flashP = clamp(age / 0.22, 0, 1);
             if (flashP < 1) {
               slot.coreSp.visible = true;
@@ -2455,8 +2842,14 @@ export class Demo3DEngine {
               slot.coreSp.position.set(0, 0.55 + flashP * 0.4, 0);
               slot.coreSp.scale.set(coreSz, coreSz, 1);
               slot.coreMat.opacity = Math.pow(1 - flashP, 1.6);
+
+              slot.gFlash.visible = true;
+              const gfSz = 3.2 + flashP * 5.8;
+              slot.gFlash.scale.set(gfSz, gfSz, 1);
+              slot.gFlashMat.opacity = Math.pow(1 - flashP, 1.4) * 0.72;
             } else {
               slot.coreSp.visible = false;
+              slot.gFlash.visible = false;
             }
 
             const fireP = clamp(age / 0.36, 0, 1);
@@ -2469,8 +2862,6 @@ export class Demo3DEngine {
             } else {
               slot.fireSp.visible = false;
             }
-
-            slot.blastLight.intensity = age < 0.26 ? (1 - age / 0.26) * 8.5 : 0;
 
             // 2) Coluna de fumaça escura subindo e expandindo (0.04s -> 1.45s)
             const smP = clamp(age / maxAge, 0, 1);
@@ -2503,8 +2894,8 @@ export class Demo3DEngine {
         if (!hasZ || !ev.z) vPos.y = this._resolveFloorY(vPos.x, vPos.z, this._nearestPlayerFloorY(vPos.x, vPos.z));
         const shotOrigin = this._findPlayerPosAtTick(round, ev.actor, ev.tick, hasZ);
         if (shotOrigin) {
-          const startVec = new THREE.Vector3(shotOrigin.x, shotOrigin.y + 1.48, shotOrigin.z);
-          const endVec = new THREE.Vector3(vPos.x, vPos.y + 1.38, vPos.z);
+          startVec.set(shotOrigin.x, shotOrigin.y + 1.48, shotOrigin.z);
+          endVec.set(vPos.x, vPos.y + 1.38, vPos.z);
           dirVec.subVectors(endVec, startVec);
           const dist = dirVec.length();
           if (dist > 0.35 && dist < 140) {
@@ -2536,9 +2927,9 @@ export class Demo3DEngine {
         const orig = sourceToThree(sh.x, sh.y, hasZ ? sh.z : 0);
         if (!hasZ) orig.y = this._resolveFloorY(orig.x, orig.z, this._nearestPlayerFloorY(orig.x, orig.z));
         const fwd = forwardFromAngles(sh.yaw, sh.pitch);
-        const startVec = new THREE.Vector3(orig.x + fwd.x * 0.45, orig.y + 1.48 + fwd.y * 0.45, orig.z + fwd.z * 0.45);
+        startVec.set(orig.x + fwd.x * 0.45, orig.y + 1.48 + fwd.y * 0.45, orig.z + fwd.z * 0.45);
         const dist = 20;
-        const endVec = new THREE.Vector3(startVec.x + fwd.x * dist, startVec.y + fwd.y * dist, startVec.z + fwd.z * dist);
+        endVec.set(startVec.x + fwd.x * dist, startVec.y + fwd.y * dist, startVec.z + fwd.z * dist);
         dirVec.subVectors(endVec, startVec).normalize();
         midVec.addVectors(startVec, endVec).multiplyScalar(0.5);
 
@@ -2562,39 +2953,52 @@ export class Demo3DEngine {
       }
     }
 
-    // Granadas 3D reais girando no ar (modelos oficiais CS2 + rastro limpo!)
+    // Granadas 3D reais girando no ar (modelos oficiais CS2 + rastro em pool ZERO-GC!)
     const nades = round?.nades || [];
     if (nades.length) {
       const nadeColors = { smoke: 0x94a3b8, flash: 0xf8fafc, he: 0xf97316, fire: 0xf59e0b, decoy: 0xa78bfa };
       const nadeModelKey = { smoke: "smokegrenade", flash: "flashbang", he: "hegrenade", fire: "molotov", decoy: "flashbang" };
       let nadeSlotIdx = 0;
+      let trailSlotIdx = 0;
       for (const nd of nades) {
         const pts = nd.pts;
         if (!pts || pts.length < 2) continue;
         const t0 = pts[0][0], t1 = pts[pts.length - 1][0];
         if (curTick < t0 || curTick > t1 + 16) continue;
         const colorHex = nadeColors[nd.type] || 0xf8fafc;
-        const trailVerts = [];
+        const trailPts = [];
         let curPos = null;
         for (let i = 0; i < pts.length; i += 1) {
           const [ptTick, gx, gy, gz] = pts[i];
           if (ptTick <= curTick) {
             const tp = sourceToThree(gx, gy, gz);
-            trailVerts.push(new THREE.Vector3(tp.x, tp.y, tp.z));
+            trailPts.push(tp);
             curPos = tp;
           } else if (i > 0) {
             const [prevT, px, py, pz] = pts[i - 1];
             const a = clamp((curTick - prevT) / Math.max(1, ptTick - prevT), 0, 1);
             const ip = sourceToThree(lerp(px, gx, a), lerp(py, gy, a), lerp(pz, gz, a));
-            trailVerts.push(new THREE.Vector3(ip.x, ip.y, ip.z));
+            trailPts.push(ip);
             curPos = ip;
             break;
           }
         }
-        if (trailVerts.length >= 2) {
-          const geo = new THREE.BufferGeometry().setFromPoints(trailVerts.slice(-18));
+        if (trailPts.length >= 2 && trailSlotIdx < this.nadeTrailPool.length) {
+          const tr = this.nadeTrailPool[trailSlotIdx++];
+          const startI = Math.max(0, trailPts.length - tr.maxPts);
+          const count = trailPts.length - startI;
+          for (let j = 0; j < count; j += 1) {
+            const tp = trailPts[startI + j];
+            tr.positions[j * 3] = tp.x;
+            tr.positions[j * 3 + 1] = tp.y;
+            tr.positions[j * 3 + 2] = tp.z;
+          }
+          tr.posAttr.needsUpdate = true;
+          tr.geo.setDrawRange(0, count);
           const lineFade = curTick > t1 ? clamp(1 - (curTick - t1) / 16, 0, 1) : 1;
-          this.nadeTrailGroup.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.65 * lineFade, depthWrite: false })));
+          tr.mat.color.setHex(colorHex);
+          tr.mat.opacity = 0.65 * lineFade;
+          tr.line.visible = true;
         }
         if (curPos && curTick <= t1 && nadeSlotIdx < this.nadeOrbPool.length) {
           const ns = this.nadeOrbPool[nadeSlotIdx++];
@@ -2669,10 +3073,10 @@ export class Demo3DEngine {
       ring.material.opacity = (1 - pulse) * 0.72;
       const blinkOn = pulse < 0.22;
       if (this.bombGroup.userData.led) this.bombGroup.userData.led.visible = blinkOn;
-      if (this.bombGroup.userData.ledLight) this.bombGroup.userData.ledLight.intensity = blinkOn ? 2.4 : 0;
+      if (this.bombGroup.userData.ledGlow) this.bombGroup.userData.ledGlow.visible = blinkOn;
     } else if (this.bombGroup) {
       this.bombGroup.visible = false;
-      if (this.bombGroup.userData.ledLight) this.bombGroup.userData.ledLight.intensity = 0;
+      if (this.bombGroup.userData.ledGlow) this.bombGroup.userData.ledGlow.visible = false;
     }
   }
 
@@ -2978,7 +3382,7 @@ export class Demo3DEngine {
     this.damageFlashAlpha = Math.max(0, this.damageFlashAlpha - dt * 2.1);
     if (this.fxDamageEl) this.fxDamageEl.style.opacity = this.damageFlashAlpha.toFixed(3);
 
-    // Efeito de câmera dentro da smoke (compatível com raio real CS2 de ~3.5m!)
+    // Efeito de câmera dentro da smoke (abre junto quando uma HE dissipa a smoke ao redor!)
     let smokeCover = 0;
     if (p?.alive) {
       const camP = this.mainCamera.position;
@@ -2986,6 +3390,16 @@ export class Demo3DEngine {
         if (!sm.grp.visible) continue;
         const d = camP.distanceTo(sm.pos);
         if (d < 3.4) smokeCover = Math.max(smokeCover, clamp(1 - (d - 1.5) / 1.9, 0, 0.94));
+      }
+      if (smokeCover > 0.02 && this.activeHeBlasts.length) {
+        for (const bl of this.activeHeBlasts) {
+          const dh = Math.hypot(camP.x - bl.x, camP.y - bl.y, camP.z - bl.z);
+          const clearR = 3.2 * bl.amt;
+          if (dh < clearR) {
+            const cut = clamp(1 - dh / Math.max(0.1, clearR), 0, 1) * bl.amt;
+            smokeCover *= (1 - cut * 0.92);
+          }
+        }
       }
     }
     if (this.fxSmokeEl) this.fxSmokeEl.style.opacity = smokeCover.toFixed(3);
@@ -3053,8 +3467,8 @@ export class Demo3DEngine {
     const w = this.width || this.canvas.clientWidth || 800;
     const h = this.height || this.canvas.clientHeight || 600;
     const camPos = camera.position;
-    const proj = new THREE.Vector3();
-    const chestPos = new THREE.Vector3();
+    const proj = this._tmpProj;
+    const chestPos = this._tmpChest;
     const activeKeys = new Set();
 
     for (const [key, bundle] of this.playerPool.entries()) {
@@ -3293,7 +3707,9 @@ export class Demo3DEngine {
       }
     }
 
-    if (this.minimapCtx) {
+    const nowMm = performance.now();
+    if (this.minimapCtx && (nowMm - this._lastMinimapAt >= 48)) {
+      this._lastMinimapAt = nowMm;
       const ctx = this.minimapCtx;
       const S = 188;
       ctx.clearRect(0, 0, S, S);
@@ -3425,9 +3841,14 @@ export class Demo3DEngine {
 
       const fovSmooth = 1 - Math.exp(-Math.min(dt, 0.1) * 18);
       this.currentFov = lerp(this.currentFov, targetFov, fovSmooth);
-      this.mainCamera.fov = this.currentFov;
-      this.mainCamera.aspect = w / h;
-      this.mainCamera.updateProjectionMatrix();
+      const nextAspect = w / h;
+      if (Math.abs(this.currentFov - this._lastFovApplied) > 0.02 || Math.abs(nextAspect - this._lastAspectApplied) > 0.0005) {
+        this._lastFovApplied = this.currentFov;
+        this._lastAspectApplied = nextAspect;
+        this.mainCamera.fov = this.currentFov;
+        this.mainCamera.aspect = nextAspect;
+        this.mainCamera.updateProjectionMatrix();
+      }
       this.mainCamera.updateMatrixWorld();
 
       this._syncSpatialAudio(round, state, this.mainCamera);

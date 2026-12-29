@@ -538,15 +538,15 @@
             <span class="ds-kicker">ATRIBUTOS HLTV 3.0 · FUNÇÕES CS2</span>
             <div class="ds-archetype-row">
               <h3>${esc(player)}</h3>
-              ${roles ? `<span class="role-badge is-primary is-${roleSlug}">${rIco(roles.primary, "is-xs")}<b>${esc(roles.primary)}</b><em>${esc(roles.subrole)}</em></span>` : `<span class="ds-pill is-${archetype.tone}">${esc(archetype.label)}</span>`}
+              ${!roles ? `<span class="ds-pill is-${archetype.tone}">${esc(archetype.label)}</span>` : ""}
             </div>
-            ${rolesCardHtml}
           </div>
           <div class="hltv3-rating-box">
             <span class="hltv3-rating-lbl">Rating 3.0</span>
             <div class="hltv3-rating-val">${signalBarsSvg(ratingVal)}<strong>${ratingVal ? ratingVal.toFixed(2) : "—"}</strong></div>
           </div>
         </div>
+        ${rolesCardHtml}
         <div class="hltv3-bars">
           ${attrs.map((a) => `
             <div class="hltv3-bar-item" title="${esc(a.tip)}">

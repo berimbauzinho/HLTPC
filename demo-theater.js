@@ -437,9 +437,16 @@
 
     const rounds = data.rounds.map((r) => {
       const prevByP = new Map();
-      const frames = Array.isArray(r.frames) && r.frames.length && Array.isArray(r.frames[0])
-        ? r.frames.map((fr) => {
+      const rawFrames = Array.isArray(r.frames) ? r.frames : [];
+      const firstTick = rawFrames.length && Array.isArray(rawFrames[0])
+        ? Number(rawFrames[0][0] || 0)
+        : Number(r.startTick || 0);
+      const frames = rawFrames.length && Array.isArray(rawFrames[0])
+        ? rawFrames.map((fr) => {
             const [tick, elapsed10, ctProb1000, plantedBit, pTuples] = fr;
+            const exactElapsed = Number.isFinite(tick) && tick >= firstTick
+              ? (tick - firstTick) / TICK_RATE
+              : (elapsed10 / 10);
             const players = (pTuples || []).map((pt) => {
               const pIdx = pt[0];
               const side = pt[1] === 0 ? "CT" : "T";
@@ -486,7 +493,7 @@
             });
             return {
               tick,
-              elapsedSec: elapsed10 / 10,
+              elapsedSec: exactElapsed,
               ctProb: ctProb1000 / 1000,
               planted: Boolean(plantedBit),
               players
@@ -547,7 +554,8 @@
     return { ...data, rounds };
   }
 
-  // Interpolação contínua a 60 FPS entre keyframes (incluindo z, pitch, duck, scoped, flash e teclas!)
+  // Interpolação contínua a 60+ FPS entre keyframes 32 Hz (zero alocação de Map por frame!)
+  const _sampleBMap = new Map();
   function sampleRoundState(round, playSec) {
     const frames = round?.frames || [];
     if (!frames.length) {
@@ -576,13 +584,14 @@
     const span = Math.max(0.0001, fB.elapsedSec - fA.elapsedSec);
     const alpha = clamp((playSec - fA.elapsedSec) / span, 0, 1);
 
-    const bByKey = new Map();
-    for (const pb of fB.players) {
-      bByKey.set(pb.steamid || pb.name, pb);
+    _sampleBMap.clear();
+    for (let i = 0; i < fB.players.length; i += 1) {
+      const pb = fB.players[i];
+      _sampleBMap.set(pb.steamid || pb.name, pb);
     }
 
     const players = fA.players.map((pa) => {
-      const pb = bByKey.get(pa.steamid || pa.name);
+      const pb = _sampleBMap.get(pa.steamid || pa.name);
       if (!pb || !pa.alive || !pb.alive) return pa;
       const dx = pb.x - pa.x;
       const dy = pb.y - pa.y;
@@ -692,7 +701,7 @@
 
   async function load3DModule() {
     if (!engine3DModulePromise) {
-      engine3DModulePromise = import("./demo-3d.js?v=19").catch((err) => {
+      engine3DModulePromise = import("./demo-3d.js?v=20").catch((err) => {
         engine3DModulePromise = null;
         throw err;
       });
@@ -1623,12 +1632,28 @@
         if (ev.type === "smoke") {
           const remain = isActive ? clamp(1 - age / dur, 0, 1) : 0.4;
           const r = 34;
+          // Verifica se alguma HE abriu buraco nesta smoke nos últimos 2.65s (mecânica CS2)
+          let heCut = 0;
+          if (isActive) {
+            for (const heEv of (round.timelineEvents || [])) {
+              if (heEv.type !== "he" || (!heEv.x && !heEv.y)) continue;
+              const hAge = (state.tick - heEv.tick) / TICK_RATE;
+              if (hAge < 0 || hAge > 2.65) continue;
+              if (Math.hypot((heEv.x || 0) - ev.x, (heEv.y || 0) - ev.y) < 320) {
+                const open = hAge < 0.14 ? hAge / 0.14 : hAge < 1.45 ? 1 : clamp(1 - (hAge - 1.45) / 1.2, 0, 1);
+                heCut = Math.max(heCut, open);
+              }
+            }
+          }
+          const alphaScale = 1 - heCut * 0.72;
           const grad = ctx.createRadialGradient(mx, my, 4, mx, my, r);
-          grad.addColorStop(0, `rgba(226, 232, 240, ${isActive ? 0.52 * remain + 0.14 : 0.16})`);
-          grad.addColorStop(1, `rgba(148, 163, 184, ${isActive ? 0.18 : 0.04})`);
+          grad.addColorStop(0, `rgba(226, 232, 240, ${(isActive ? 0.52 * remain + 0.14 : 0.16) * alphaScale})`);
+          grad.addColorStop(1, `rgba(148, 163, 184, ${(isActive ? 0.18 : 0.04) * alphaScale})`);
           ctx.fillStyle = grad;
           ctx.beginPath(); ctx.arc(mx, my, r, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = isActive ? "rgba(255, 255, 255, 0.55)" : "rgba(203, 213, 225, 0.25)";
+          ctx.strokeStyle = heCut > 0.15
+            ? `rgba(251, 146, 60, ${0.45 + heCut * 0.4})`
+            : (isActive ? "rgba(255, 255, 255, 0.55)" : "rgba(203, 213, 225, 0.25)");
           ctx.lineWidth = 2 / cam.zoom;
           ctx.beginPath();
           ctx.arc(mx, my, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (isActive ? remain : 1));
@@ -1784,6 +1809,11 @@
       if (activeDrawer === "analytics" && analyticsTab === "journal") renderDrawer();
     };
 
+    let lastClockTxt = "";
+    let lastClockPlanted = false;
+    let lastReadoutTxt = "";
+    let lastWpCt = -1;
+
     const tickLoop = (ts) => {
       const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
       lastTs = ts;
@@ -1835,24 +1865,36 @@
 
       const plantEv = (activeRound.timelineEvents || []).find((e) => e.type === "bomb_planted" && e.tick <= state.tick);
       if (clockEl) {
-        if (plantEv) {
-          const c4Left = Math.max(0, 40 - (state.tick - plantEv.tick) / TICK_RATE);
-          clockEl.textContent = formatClock(c4Left);
-          clockEl.classList.add("is-planted");
-        } else {
-          const left = Math.max(0, 115 - playSec);
-          clockEl.textContent = formatClock(left);
-          clockEl.classList.remove("is-planted");
+        const nextPlanted = Boolean(plantEv);
+        const nextClockTxt = plantEv
+          ? formatClock(Math.max(0, 40 - (state.tick - plantEv.tick) / TICK_RATE))
+          : formatClock(Math.max(0, 115 - playSec));
+        if (nextClockTxt !== lastClockTxt) {
+          lastClockTxt = nextClockTxt;
+          clockEl.textContent = nextClockTxt;
+        }
+        if (nextPlanted !== lastClockPlanted) {
+          lastClockPlanted = nextPlanted;
+          clockEl.classList.toggle("is-planted", nextPlanted);
         }
       }
-      if (timeReadoutEl) timeReadoutEl.textContent = `${formatClock(playSec)} / ${formatClock(activeMaxSec)}`;
+      if (timeReadoutEl) {
+        const nextReadout = `${formatClock(playSec)} / ${formatClock(activeMaxSec)}`;
+        if (nextReadout !== lastReadoutTxt) {
+          lastReadoutTxt = nextReadout;
+          timeReadoutEl.textContent = nextReadout;
+        }
+      }
 
       const ctPct = Math.round(state.ctProb * 100);
-      const tPct = 100 - ctPct;
-      if (wpCtBar) wpCtBar.style.width = `${ctPct}%`;
-      if (wpTBar) wpTBar.style.width = `${tPct}%`;
-      if (wpCtLbl) wpCtLbl.textContent = `${ctPct}%`;
-      if (wpTLbl) wpTLbl.textContent = `${tPct}%`;
+      if (ctPct !== lastWpCt) {
+        lastWpCt = ctPct;
+        const tPct = 100 - ctPct;
+        if (wpCtBar) wpCtBar.style.width = `${ctPct}%`;
+        if (wpTBar) wpTBar.style.width = `${tPct}%`;
+        if (wpCtLbl) wpCtLbl.textContent = `${ctPct}%`;
+        if (wpTLbl) wpTLbl.textContent = `${tPct}%`;
+      }
 
       if (state.keyIndex !== lastRenderedKeyIdx || roundIdx !== lastRenderedRoundIdx) {
         lastRenderedKeyIdx = state.keyIndex;
