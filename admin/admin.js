@@ -553,7 +553,29 @@
   }
 
   function formFields(item) {
-    if (section === "players") return `<div class="editor-tabs"><button type="button" class="active" data-editor-tab="profile">Dados do jogador</button><button type="button" data-editor-tab="teams">Equipes</button><button type="button" data-editor-tab="awards">Premiações</button></div><div data-editor-panel="profile">${textField("name", "Nick principal", item.name, "Ex.: lanches", true)}<div class="field-row">${textField("alias", "Aliases conhecidos", item.alias, "Ex.: GJ, outro nick")}${selectField("status", item.status)}</div>${textField("steamId", "SteamID64", item.steamId, "Ex.: 76561198300371519")}${imageFileField("photo", "Foto do jogador", item.photo, "photo")}<div class="helper">Separe aliases por vírgula. O SteamID64 é a identidade principal e conecta automaticamente qualquer nick usado na demo ou no Leetify ao perfil correto.</div></div><div data-editor-panel="teams" hidden><span class="field-title">Equipes defendidas</span><div class="team-checklist">${state.teams.map((team) => `<label><input type="checkbox" name="teams" value="${escapeHtml(team.name)}" ${(item.teams || []).includes(team.name) ? "checked" : ""} /><span><b>${escapeHtml(team.name)}</b><small>${escapeHtml(team.acronym)}</small></span></label>`).join("")}</div><div class="helper">As equipes encontradas nas escalações históricas já aparecem marcadas. Use esta área para complementar ou corrigir o perfil.</div></div><div data-editor-panel="awards" hidden>${awardsPanelMarkup(item)}</div>`;
+    if (section === "players") {
+      const r = item.roles || {};
+      const rSec = Array.isArray(r.secondary) ? r.secondary : [];
+      const opt = (list, current) => `<option value="">Automático (HLTV)</option>${list.map((v) => `<option value="${escapeHtml(v)}" ${current === v ? "selected" : ""}>${escapeHtml(v)}</option>`).join("")}`;
+      const primOpts = ["AWPer", "Rifler", "Suporte", "IGL"];
+      const tOpts = ["Opener (Solo)", "Opener / Entry", "Entry (Pack)", "Pack / Trade", "Pack / Closer", "Lurker", "Lurker / Tático", "Closer", "Suporte (Bomb)", "Suporte (Pack)", "AWPer", "Flex"];
+      const ctOpts = ["Âncora", "Âncora (Agressivo)", "Âncora / Flex", "Rotator (Miolo)", "Rotator / Agressivo", "Agressivo / Info", "AWPer CT", "Flex"];
+      const secOpts = ["AWPer", "Rifler", "Suporte", "IGL", "Entry", "Lurker", "Âncora"];
+      const rolesPanel = `<div data-editor-panel="roles" hidden>
+        <div class="field-row">
+          <label><span class="field-title">Função primária</span><select name="rolePrimary">${opt(primOpts, r.primary || "")}</select></label>
+          <label><span class="field-title">Subfunção</span><input name="roleSubrole" type="text" value="${escapeHtml(r.subrole || "")}" placeholder="Automático (ex.: Star Rifler)" /></label>
+        </div>
+        <div class="field-row">
+          <label><span class="field-title">Função TR (Ataque)</span><select name="roleT">${opt(tOpts, r.tRole || "")}</select></label>
+          <label><span class="field-title">Função CT (Defesa)</span><select name="roleCT">${opt(ctOpts, r.ctRole || "")}</select></label>
+        </div>
+        <span class="field-title">Outras funções (até 2 secundárias)</span>
+        <div class="team-checklist">${secOpts.map((sec) => `<label><input type="checkbox" name="roleSecondary" value="${escapeHtml(sec)}" ${rSec.includes(sec) ? "checked" : ""} /><span><b>${escapeHtml(sec)}</b></span></label>`).join("")}</div>
+        <div class="helper">Deixe em branco/Automático para usar o cálculo baseado nas demos + IGLs confirmados.</div>
+      </div>`;
+      return `<div class="editor-tabs"><button type="button" class="active" data-editor-tab="profile">Dados do jogador</button><button type="button" data-editor-tab="roles">Funções (CS2)</button><button type="button" data-editor-tab="teams">Equipes</button><button type="button" data-editor-tab="awards">Premiações</button></div><div data-editor-panel="profile">${textField("name", "Nick principal", item.name, "Ex.: lanches", true)}<div class="field-row">${textField("alias", "Aliases conhecidos", item.alias, "Ex.: GJ, outro nick")}${selectField("status", item.status)}</div>${textField("steamId", "SteamID64", item.steamId, "Ex.: 76561198300371519")}${imageFileField("photo", "Foto do jogador", item.photo, "photo")}<div class="helper">Separe aliases por vírgula. O SteamID64 é a identidade principal e conecta automaticamente qualquer nick usado na demo ou no Leetify ao perfil correto.</div></div>${rolesPanel}<div data-editor-panel="teams" hidden><span class="field-title">Equipes defendidas</span><div class="team-checklist">${state.teams.map((team) => `<label><input type="checkbox" name="teams" value="${escapeHtml(team.name)}" ${(item.teams || []).includes(team.name) ? "checked" : ""} /><span><b>${escapeHtml(team.name)}</b><small>${escapeHtml(team.acronym)}</small></span></label>`).join("")}</div><div class="helper">As equipes encontradas nas escalações históricas já aparecem marcadas. Use esta área para complementar ou corrigir o perfil.</div></div><div data-editor-panel="awards" hidden>${awardsPanelMarkup(item)}</div>`;
+    }
     if (section === "teams") return `${textField("name", "Nome oficial do time", item.name, "Ex.: Deftones", true)}<div class="field-row">${textField("acronym", "Sigla", item.acronym, "Ex.: DFT")}${selectField("status", item.status)}</div>${imageFileField("logo", "Logo do time em PNG transparente", item.logo, "logo")}<div class="helper">O painel adapta a resolução e o peso automaticamente. Para melhor resultado, use PNG transparente quadrado.</div>`;
     if (section === "tournaments") {
       const selectedFormat = item.formatType || "three_team_series";
@@ -1353,6 +1375,20 @@
     if (section === "players") {
       values.teams = formData.getAll("teams");
       values.awards = [...document.querySelectorAll("[data-award-row]")].map((row) => ({ type: row.querySelector("[data-award-category]")?.value || "mvp", tournamentId: row.querySelector("[data-award-tournament]")?.value || "" })).filter((award) => award.tournamentId);
+      const roleObj = {
+        primary: String(values.rolePrimary || "").trim(),
+        subrole: String(values.roleSubrole || "").trim(),
+        tRole: String(values.roleT || "").trim(),
+        ctRole: String(values.roleCT || "").trim(),
+        secondary: formData.getAll("roleSecondary").filter(Boolean).slice(0, 2)
+      };
+      delete values.rolePrimary;
+      delete values.roleSubrole;
+      delete values.roleT;
+      delete values.roleCT;
+      delete values.roleSecondary;
+      const hasAnyRole = Boolean(roleObj.primary || roleObj.subrole || roleObj.tRole || roleObj.ctRole || roleObj.secondary.length);
+      values.roles = hasAnyRole ? roleObj : null;
     }
     if (section === "tournaments") {
       values.teams = formData.getAll("teams");

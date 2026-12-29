@@ -14,7 +14,11 @@
   <link rel="stylesheet" href="refinements.css?v=dashboard-2" />
     <link rel="stylesheet" href="viewer.css?v=community-1" />
     <link rel="stylesheet" href="community.css?v=2" />
+<<<<<<< HEAD
     <link rel="stylesheet" href="leetify-ui.css?v=21" />
+=======
+    <link rel="stylesheet" href="leetify-ui.css?v=20" />
+>>>>>>> 84aac37 (feat: add HLTV 5-field CS2 roles, 7-axis radar, sortable table headers, collapsible filters, and copy cleanup)
   </head>
   <body class="public-site">
     <a class="skip-link" href="#mainContent">Pular para o conteúdo</a>
@@ -95,11 +99,22 @@
       </section>
 
       <section class="view" data-view="jogadores">
-        <header class="page-heading"><span>QUEM FAZ O JOGO</span><h1>Jogadores</h1><p>Explore o diretório completo de atletas do HLTPC, seus times e conquistas.</p></header>
-        <div class="players-toolbar">
-          <div class="alpha-bar" id="playerAlphaBar" role="tablist" aria-label="Filtrar jogadores por inicial"></div>
-          <label class="search players-inline-search"><span class="sr-only">Buscar jogador</span><input id="playerSearch" type="search" placeholder="Filtrar por nick ou time..." /></label>
+        <header class="page-heading"><span>QUEM FAZ O JOGO</span><h1>Jogadores</h1></header>
+        <div class="dir-toolbar">
+          <label class="dir-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span class="sr-only">Buscar jogador</span>
+            <input id="playerSearch" type="search" placeholder="Buscar por nick ou time..." autocomplete="off" />
+          </label>
+          <button type="button" class="dir-filter-btn" id="playerFilterToggle" aria-expanded="false" aria-controls="playerFilterPanel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            <span>Filtros</span>
+            <b class="dir-filter-badge" id="playerFilterBadge" hidden>0</b>
+          </button>
+          <span class="dir-result-count" id="playerResultCount"></span>
         </div>
+        <div class="dir-active-chips" id="playerActiveChips" hidden></div>
+        <div class="dir-filter-panel" id="playerFilterPanel" hidden></div>
         <div id="players" class="hltv-players-grid"></div>
       </section>
 
@@ -108,7 +123,22 @@
       </section>
 
       <section class="view" data-view="times">
-        <header class="page-heading"><span>ORGANIZAÇÕES</span><h1>Times</h1><p>Conheça as equipes e as formações que fizeram história em cada edição.</p></header>
+        <header class="page-heading"><span>ORGANIZAÇÕES</span><h1>Times</h1></header>
+        <div class="dir-toolbar">
+          <label class="dir-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span class="sr-only">Buscar time</span>
+            <input id="teamSearch" type="search" placeholder="Buscar por nome ou jogador..." autocomplete="off" />
+          </label>
+          <button type="button" class="dir-filter-btn" id="teamFilterToggle" aria-expanded="false" aria-controls="teamFilterPanel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            <span>Filtros</span>
+            <b class="dir-filter-badge" id="teamFilterBadge" hidden>0</b>
+          </button>
+          <span class="dir-result-count" id="teamResultCount"></span>
+        </div>
+        <div class="dir-active-chips" id="teamActiveChips" hidden></div>
+        <div class="dir-filter-panel" id="teamFilterPanel" hidden></div>
         <div id="teams" class="card-grid teams-grid"></div>
       </section>
 
@@ -139,8 +169,9 @@
     <script src="data-2025.js?v=2025-import-2"></script>
     <script src="demo-theater.js?v=11"></script>
     <script src="demo-analyzer.js?v=10"></script>
-    <script src="deep-stats.js?v=5"></script>
-    <script src="app.js?v=leetify-22"></script>
+    <script src="roles.js?v=1"></script>
+    <script src="deep-stats.js?v=6"></script>
+    <script src="app.js?v=leetify-23"></script>
     <script src="community.js?v=2"></script>
   </body>
 </html>

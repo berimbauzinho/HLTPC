@@ -93,12 +93,14 @@ function blankPlayer(name) {
     firstHalfSide: "",
     rounds: 0,
     wins: 0,
+    survived: 0,
+    awpRounds: 0,
     kills: 0,
     deaths: 0,
     headshots: 0,
     wpa: 0,
-    ct: { rounds: 0, wins: 0, kills: 0, deaths: 0, hs: 0, openingKills: 0, openingDeaths: 0, wpa: 0 },
-    t: { rounds: 0, wins: 0, kills: 0, deaths: 0, hs: 0, openingKills: 0, openingDeaths: 0, wpa: 0 },
+    ct: { rounds: 0, wins: 0, survived: 0, awpRounds: 0, kills: 0, deaths: 0, hs: 0, openingKills: 0, openingDeaths: 0, wpa: 0, allyDistSum: 0, allyDistCount: 0, deathSecSum: 0, deathSecCount: 0 },
+    t: { rounds: 0, wins: 0, survived: 0, awpRounds: 0, kills: 0, deaths: 0, hs: 0, openingKills: 0, openingDeaths: 0, wpa: 0, allyDistSum: 0, allyDistCount: 0, deathSecSum: 0, deathSecCount: 0 },
     openingKills: 0,
     openingDeaths: 0,
     openingWonRounds: 0,
@@ -255,6 +257,59 @@ export function analyzeReplayPayload(replayId, payload) {
       }
     }
 
+    // Track AWP/SSG holds, mid-round spacing (Anchor vs Rotator / Lurker vs Pack), and survival
+    const heldAwpThisRound = new Set();
+    for (let fi = 0; fi < frames.length; fi += 1) {
+      const fr = frames[fi];
+      const fPlayers = fr.players || [];
+      for (const fp of fPlayers) {
+        if (!isRealPlayer(fp.name)) continue;
+        const wLower = String(fp.weapon || "").toLowerCase();
+        if (wLower.includes("awp") || wLower.includes("ssg")) {
+          heldAwpThisRound.add(fp.name);
+        }
+      }
+      const sec = Number(fr.elapsedSec || 0);
+      if (sec >= 15 && sec <= 55 && fi % 4 === 0) {
+        for (const side of ["CT", "T"]) {
+          const aliveS = fPlayers.filter((fp) => fp.alive && fp.side === side && isRealPlayer(fp.name));
+          if (aliveS.length < 3) continue;
+          for (const fp of aliveS) {
+            let minD = Infinity;
+            for (const other of aliveS) {
+              if (other === fp) continue;
+              const d = dist2D(fp, other);
+              if (d < minD) minD = d;
+            }
+            if (Number.isFinite(minD)) {
+              const p = ensurePlayer(fp.name);
+              const b = side === "CT" ? p?.ct : p?.t;
+              if (b) { b.allyDistSum += minD; b.allyDistCount += 1; }
+            }
+          }
+        }
+      }
+    }
+    for (const pName of heldAwpThisRound) {
+      const p = ensurePlayer(pName);
+      const side = playerSideInRound.get(pName);
+      if (p) {
+        p.awpRounds += 1;
+        if (side === "CT") p.ct.awpRounds += 1;
+        else if (side === "T") p.t.awpRounds += 1;
+      }
+    }
+    for (const fp of (fLast.players || [])) {
+      if (!fp.alive || !isRealPlayer(fp.name)) continue;
+      const p = ensurePlayer(fp.name);
+      const side = playerSideInRound.get(fp.name) || fp.side;
+      if (p) {
+        p.survived += 1;
+        if (side === "CT") p.ct.survived += 1;
+        else if (side === "T") p.t.survived += 1;
+      }
+    }
+
     sides[ctTeamKey].rounds += 1;
     sides[ctTeamKey].ctRounds += 1;
     sides[tTeamKey].rounds += 1;
@@ -379,7 +434,11 @@ export function analyzeReplayPayload(replayId, payload) {
       if (vp) {
         vp.deaths += 1;
         const vb = vSide === "CT" ? vp.ct : vp.t;
-        if (vb) vb.deaths += 1;
+        if (vb) {
+          vb.deaths += 1;
+          vb.deathSecSum += sec;
+          vb.deathSecCount += 1;
+        }
         const vTeamKey = teamKeyForSide(vSide);
         if (vTeamKey) sides[vTeamKey].totalDeaths += 1;
         if (kp && !isTeamKill) {
@@ -674,6 +733,8 @@ function mergeCareerPlayers(replaysOut) {
       c.mapsPlayed += 1;
       c.rounds += p.rounds;
       c.wins += p.wins;
+      c.survived += Number(p.survived || 0);
+      c.awpRounds += Number(p.awpRounds || 0);
       c.kills += p.kills;
       c.deaths += p.deaths;
       c.headshots += p.headshots;
@@ -682,12 +743,18 @@ function mergeCareerPlayers(replaysOut) {
       for (const sideKey of ["ct", "t"]) {
         c[sideKey].rounds += p[sideKey].rounds;
         c[sideKey].wins += p[sideKey].wins;
+        c[sideKey].survived += Number(p[sideKey].survived || 0);
+        c[sideKey].awpRounds += Number(p[sideKey].awpRounds || 0);
         c[sideKey].kills += p[sideKey].kills;
         c[sideKey].deaths += p[sideKey].deaths;
         c[sideKey].hs += p[sideKey].hs;
         c[sideKey].openingKills += p[sideKey].openingKills;
         c[sideKey].openingDeaths += p[sideKey].openingDeaths;
         c[sideKey].wpa = Number((c[sideKey].wpa + p[sideKey].wpa).toFixed(1));
+        c[sideKey].allyDistSum += Number(p[sideKey].allyDistSum || 0);
+        c[sideKey].allyDistCount += Number(p[sideKey].allyDistCount || 0);
+        c[sideKey].deathSecSum += Number(p[sideKey].deathSecSum || 0);
+        c[sideKey].deathSecCount += Number(p[sideKey].deathSecCount || 0);
       }
 
       c.openingKills += p.openingKills;
@@ -735,6 +802,19 @@ function mergeCareerPlayers(replaysOut) {
   for (const c of Object.values(career)) {
     c.avgTradeSec = c.tradeKills ? Number((c.tradeTimeSum / c.tradeKills).toFixed(2)) : null;
     delete c.tradeTimeSum;
+    c.awpRoundPct = c.rounds ? Number(((c.awpRounds / c.rounds) * 100).toFixed(1)) : 0;
+    c.survPct = c.rounds ? Number(((c.survived / c.rounds) * 100).toFixed(1)) : 0;
+    for (const sideKey of ["ct", "t"]) {
+      const b = c[sideKey];
+      b.awpRoundPct = b.rounds ? Number(((b.awpRounds / b.rounds) * 100).toFixed(1)) : 0;
+      b.survPct = b.rounds ? Number(((b.survived / b.rounds) * 100).toFixed(1)) : 0;
+      b.avgAllyDist = b.allyDistCount ? Math.round(b.allyDistSum / b.allyDistCount) : null;
+      b.avgDeathSec = b.deathSecCount ? Number((b.deathSecSum / b.deathSecCount).toFixed(1)) : null;
+      delete b.allyDistSum;
+      delete b.allyDistCount;
+      delete b.deathSecSum;
+      delete b.deathSecCount;
+    }
   }
   return career;
 }

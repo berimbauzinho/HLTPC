@@ -466,7 +466,7 @@
   // ============================================================================
   // 1. PLAYER PROFILE — DEEP DIVE TAB ("Análise Profunda")
   // ============================================================================
-  async function mountPlayerDeepStats(container, { player, careerSummary, careerEvents = [], matches, helpers }) {
+  async function mountPlayerDeepStats(container, { player, playerMetaObj = null, careerSummary, careerEvents = [], matches, helpers }) {
     if (!container) return;
     container.innerHTML = `<div class="ds-loading">Carregando análise profunda das demos…</div>`;
     const bundle = await loadBundle();
@@ -476,6 +476,11 @@
     const hasCareerStats = (s.rounds || 0) > 0 || (s.matches || 0) > 0;
 
     const { attrs, archetype } = computeHLTVAttributes(careerSummary, deep);
+    const roles = window.HLTPCRoles?.resolvePlayerRoles
+      ? window.HLTPCRoles.resolvePlayerRoles(player, playerMetaObj, careerSummary, deep)
+      : null;
+    const roleSlug = window.HLTPCRoles?.ROLE_SLUG?.[roles?.primary] || "rifler";
+    const rIco = (name, cls = "") => (window.HLTPCRoles?.roleIcon ? window.HLTPCRoles.roleIcon(name, cls) : "");
     const cl = sumClutches(deep?.clutches);
     const tradeRate = deep?.tradeOpps ? (deep.tradeKills / deep.tradeOpps) * 100 : 0;
     const baitRate = deep?.tradeOpps ? (deep.missedTrades / deep.tradeOpps) * 100 : 0;
@@ -496,18 +501,46 @@
       .sort((a, b) => b.k - a.k)
       .slice(0, 8);
 
-    // Bloco HLTV 3.0 (7 atributos oficiais — estilo limpo idêntico à HLTV!)
+    const rolesCardHtml = roles ? `
+      <div class="ds-roles-card">
+        <div class="ds-role-slot is-primary is-${roleSlug}">
+          <small>PRIMÁRIA</small>
+          <strong>${rIco(roles.primary)}<span>${esc(roles.primary)}</span></strong>
+        </div>
+        <div class="ds-role-slot">
+          <small>SUBFUNÇÃO</small>
+          <strong>${rIco(roles.subrole)}<span>${esc(roles.subrole)}</span></strong>
+        </div>
+        <div class="ds-role-slot is-t">
+          <small>LADO TR</small>
+          <strong>${rIco("TR")}<span>${esc(roles.tRole)}</span></strong>
+        </div>
+        <div class="ds-role-slot is-ct">
+          <small>LADO CT</small>
+          <strong>${rIco("CT")}<span>${esc(roles.ctRole)}</span></strong>
+        </div>
+        <div class="ds-role-slot is-wide">
+          <small>OUTRAS FUNÇÕES</small>
+          <div class="ds-role-sec-list">
+            ${roles.secondary?.length
+              ? roles.secondary.map((sec) => `<span class="role-badge is-sec">${rIco(sec, "is-xs")}<span>${esc(sec)}</span></span>`).join("")
+              : `<span class="ds-muted-sm">—</span>`}
+          </div>
+        </div>
+      </div>` : "";
+
+    // Bloco HLTV 3.0 (7 atributos oficiais + 5 campos de função CS2)
     const ratingVal = Number(s.rating || 0);
     const hltvCardBlock = `
       <section class="lt-panel hltv3-panel">
         <div class="hltv3-head">
           <div class="hltv3-head-left">
-            <span class="ds-kicker">PERFIL DE FUNÇÃO · PADRÃO HLTV</span>
+            <span class="ds-kicker">ATRIBUTOS HLTV 3.0 · FUNÇÕES CS2</span>
             <div class="ds-archetype-row">
               <h3>${esc(player)}</h3>
-              <span class="ds-pill is-${archetype.tone}">${esc(archetype.label)}</span>
+              ${roles ? `<span class="role-badge is-primary is-${roleSlug}">${rIco(roles.primary, "is-xs")}<b>${esc(roles.primary)}</b><em>${esc(roles.subrole)}</em></span>` : `<span class="ds-pill is-${archetype.tone}">${esc(archetype.label)}</span>`}
             </div>
-            <p class="ds-muted">${esc(archetype.desc)}</p>
+            ${rolesCardHtml}
           </div>
           <div class="hltv3-rating-box">
             <span class="hltv3-rating-lbl">Rating 3.0</span>
@@ -1035,7 +1068,6 @@
                 <p>${topTrader.tradeKills}/${topTrader.tradeOpps} trades convertidos (${pct(topTrader.tradeKills, topTrader.tradeOpps)})${topTrader.avgTradeSec ? ` · ${topTrader.avgTradeSec}s de reação` : ""}</p>
               </div>` : ""}
           </div>
-          <p class="ds-hint-bar">Clique nos valores de <b>Trades</b> ou <b>Baits</b> para abrir os lances direto no Replay.</p>
           <div class="ds-table-wrap"><div class="ds-table ds-cols-trades">
             <header><span>Jogador</span><span>Oport.</span><span>Trades</span><span>Taxa</span><span>Baits</span><span>Trocado%</span><span>Tempo</span><span>Últ. Vivo</span></header>
             ${sorted.map((p) => `
@@ -1054,7 +1086,6 @@
         const listA = allPlayers.filter((p) => p.team === teamA).sort((a, b) => b.kills - a.kills);
         const listB = allPlayers.filter((p) => p.team === teamB).sort((a, b) => b.kills - a.kills);
         panel = `
-          <p class="ds-hint-bar">Matriz de confrontos diretos: <b>Kills de ${esc(teamA)} (linhas)</b> vs <b>${esc(teamB)} (colunas)</b>.</p>
           <div class="ds-matrix-wrap">
             <table class="ds-kill-matrix">
               <thead>
@@ -1334,7 +1365,24 @@
       return;
     }
 
-    let sortBy = "missedTrades";
+    let sortBy = "missedTrades"; // mapsPlayed | tradeOpps | tradeKills | tradeRate | missedTrades | clutches | wpa
+    let sortDir = "desc"; // desc | asc
+
+    const getSortVal = (r, key) => {
+      if (key === "mapsPlayed") return r.mapsPlayed;
+      if (key === "tradeOpps") return r.tradeOpps;
+      if (key === "tradeKills") return r.tradeKills;
+      if (key === "tradeRate") return r.tradeRate;
+      if (key === "clutches") return r.clWon;
+      if (key === "wpa") return r.wpa;
+      return r.missedTrades;
+    };
+
+    const renderTh = (key, label) => {
+      const active = sortBy === key;
+      const arrow = active ? (sortDir === "desc" ? "↓" : "↑") : "↕";
+      return `<button type="button" class="ds-th-sort${active ? " is-active" : ""}" data-rk-ds-sort="${key}" aria-pressed="${active ? "true" : "false"}">${label}<i aria-hidden="true">${arrow}</i></button>`;
+    };
 
     const render = () => {
       const rows = Object.values(bundle.careerPlayers).map((p) => {
@@ -1344,12 +1392,12 @@
         return { ...p, clWon: cl.won, clAtt: cl.att, tradeRate, baitRate };
       });
 
+      const mul = sortDir === "asc" ? 1 : -1;
       rows.sort((a, b) => {
-        if (sortBy === "tradeRate") return b.tradeRate - a.tradeRate || b.tradeKills - a.tradeKills;
-        if (sortBy === "tradeKills") return b.tradeKills - a.tradeKills || b.tradeRate - a.tradeRate;
-        if (sortBy === "clutches") return b.clWon - a.clWon || (b.clWon / Math.max(1, b.clAtt)) - (a.clWon / Math.max(1, a.clAtt));
-        if (sortBy === "wpa") return b.wpa - a.wpa;
-        return b.missedTrades - a.missedTrades || b.tradeOpps - a.tradeOpps;
+        const diff = (getSortVal(a, sortBy) - getSortVal(b, sortBy)) * mul;
+        if (diff !== 0) return diff;
+        if (sortBy === "clutches") return ((a.clWon / Math.max(1, a.clAtt)) - (b.clWon / Math.max(1, b.clAtt))) * mul;
+        return (a.tradeOpps - b.tradeOpps) * mul;
       });
 
       const biggestBaiter = [...rows].sort((a, b) => b.missedTrades - a.missedTrades)[0];
@@ -1359,23 +1407,23 @@
       const helpers = { playerAvatar };
 
       container.innerHTML = `
-        <div class="rk-banner"><strong>Análise das Demos (${bundle.replayCount} mapas):</strong><span>Clique nos números de <b>Trades</b>, <b>Baits</b> ou <b>Clutches</b> para abrir a compilação dos lances direto no Replay.</span></div>
         <div class="ds-spotlights three">
           ${biggestBaiter ? `<div class="ds-spotlight is-bad"><div class="ds-spot-top">${avatarCircleHtml(biggestBaiter.name, helpers, "md")}<div><span>MAIOR BAITER</span><strong>${esc(biggestBaiter.name)}</strong></div></div><p>${biggestBaiter.missedTrades} trades perdidos em ${biggestBaiter.tradeOpps} oportunidades (${biggestBaiter.baitRate.toFixed(0)}%)</p></div>` : ""}
           ${bestTrader ? `<div class="ds-spotlight is-good"><div class="ds-spot-top">${avatarCircleHtml(bestTrader.name, helpers, "md")}<div><span>MELHOR TRADER</span><strong>${esc(bestTrader.name)}</strong></div></div><p>${bestTrader.tradeKills}/${bestTrader.tradeOpps} trades (${bestTrader.tradeRate.toFixed(0)}%) · ${bestTrader.avgTradeSec}s médio</p></div>` : ""}
           ${bestClutcher ? `<div class="ds-spotlight is-gold"><div class="ds-spot-top">${avatarCircleHtml(bestClutcher.name, helpers, "md")}<div><span>CLUTCH MASTER</span><strong>${esc(bestClutcher.name)}</strong></div></div><p>${bestClutcher.clWon} clutches vencidos de ${bestClutcher.clAtt} (${pct(bestClutcher.clWon, bestClutcher.clAtt)})</p></div>` : ""}
         </div>
-        <div class="ds-scope-pills" style="margin-bottom:14px">
-          ${[
-            ["missedTrades", "Ordenar por Baits"],
-            ["tradeRate", "Taxa de Trade %"],
-            ["tradeKills", "Total de Trades"],
-            ["clutches", "Clutches 1vX"],
-            ["wpa", "Win Prob Added (WPA)"]
-          ].map(([k, lbl]) => `<button type="button" class="${sortBy === k ? "active" : ""}" data-rk-ds-sort="${k}">${lbl}</button>`).join("")}
-        </div>
         <div class="rk-table-wrap"><div class="ds-table ds-cols-rk-bait">
-          <header><span>#</span><span>Jogador</span><span>Mapas</span><span>Oport.</span><span>Trades</span><span>Taxa</span><span>Baits</span><span>Clutches</span><span>WPA</span></header>
+          <header>
+            <span>#</span>
+            <span>Jogador</span>
+            ${renderTh("mapsPlayed", "Mapas")}
+            ${renderTh("tradeOpps", "Oport.")}
+            ${renderTh("tradeKills", "Trades")}
+            ${renderTh("tradeRate", "Taxa")}
+            ${renderTh("missedTrades", "Baits")}
+            ${renderTh("clutches", "Clutches")}
+            ${renderTh("wpa", "WPA")}
+          </header>
           ${rows.map((r, i) => `
             <div class="ds-row ${i === 0 ? "is-bait-highlight" : ""}">
               <span class="rk-pos">${String(i + 1).padStart(2, "0")}</span>
@@ -1390,7 +1438,12 @@
             </div>`).join("")}
         </div></div>`;
 
-      container.querySelectorAll("[data-rk-ds-sort]").forEach((b) => b.addEventListener("click", () => { sortBy = b.dataset.rkDsSort; render(); }));
+      container.querySelectorAll("[data-rk-ds-sort]").forEach((b) => b.addEventListener("click", () => {
+        const key = b.dataset.rkDsSort;
+        if (sortBy === key) sortDir = sortDir === "desc" ? "asc" : "desc";
+        else { sortBy = key; sortDir = "desc"; }
+        render();
+      }));
       container.querySelectorAll("[data-rk-player]").forEach((b) => {
         b.addEventListener("click", () => {
           const pName = b.dataset.rkPlayer;

@@ -10,7 +10,7 @@ execFileSync(process.execPath, [path.resolve('tools/compute-deep-analytics.mjs')
 
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
-for (const name of ['index.html', 'styles.css', 'refinements.css', 'viewer.css', 'leetify-ui.css', 'app.js', 'deep-stats.js', 'demo-theater.js', 'demo-3d.js', 'demo-analyzer.js', 'community.js', 'community.css', 'data.js', 'data-2025.js', 'assets', 'admin']) {
+for (const name of ['index.html', 'styles.css', 'refinements.css', 'viewer.css', 'leetify-ui.css', 'app.js', 'roles.js', 'deep-stats.js', 'demo-theater.js', 'demo-3d.js', 'demo-analyzer.js', 'community.js', 'community.css', 'data.js', 'data-2025.js', 'assets', 'admin']) {
   fs.cpSync(path.resolve(name), path.join(output, name), {
     recursive: true,
     filter: (src) => {

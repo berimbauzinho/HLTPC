@@ -762,8 +762,39 @@
     host.innerHTML = filtered.map(tournamentMarkup).join("");
   }
 
+  let deepAnalyticsCache = null;
+  let deepAnalyticsLoading = null;
+
+  function preloadDeepAnalytics() {
+    if (deepAnalyticsCache || deepAnalyticsLoading || !window.HLTPCDeepStats?.loadBundle) return;
+    deepAnalyticsLoading = window.HLTPCDeepStats.loadBundle().then((bundle) => {
+      deepAnalyticsCache = bundle || null;
+      renderPlayers(activePlayerQuery);
+      renderTeams();
+      const playerMatch = location.hash.match(/^#jogador\/([^/]+)/);
+      if (playerMatch) navigate();
+      return deepAnalyticsCache;
+    });
+  }
+
+  function getResolvedPlayerRoles(player, careerSummary = null) {
+    if (!window.HLTPCRoles?.resolvePlayerRoles) return null;
+    const meta = playerMeta.get(player) || {};
+    const deep = deepAnalyticsCache?.careerPlayers?.[player] || null;
+    const summary = careerSummary || playerCareerStatistics(player)?.summary || {};
+    return window.HLTPCRoles.resolvePlayerRoles(player, meta, summary, deep);
+  }
+
   let activePlayerLetter = "ALL";
   let activePlayerQuery = "";
+  const playerFilters = {
+    roles: new Set(),
+    includeSecondary: false,
+    officialTitle: false,
+    majorTitle: false,
+    hasDemo: false,
+    teams: new Set()
+  };
 
   function playerInitialBucket(name) {
     const first = String(name || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase();
@@ -772,23 +803,140 @@
     return "#";
   }
 
-  function renderPlayerAlphaBar() {
-    const bar = document.querySelector("#playerAlphaBar");
-    if (!bar) return;
-    const available = new Set(data.players.map(playerInitialBucket));
+  function countActivePlayerFilters() {
+    let n = playerFilters.roles.size + playerFilters.teams.size;
+    if (playerFilters.officialTitle) n += 1;
+    if (playerFilters.majorTitle) n += 1;
+    if (playerFilters.hasDemo) n += 1;
+    if (activePlayerLetter !== "ALL") n += 1;
+    return n;
+  }
+
+  function resetAllPlayerFilters() {
+    activePlayerLetter = "ALL";
+    activePlayerQuery = "";
+    playerFilters.roles.clear();
+    playerFilters.includeSecondary = false;
+    playerFilters.officialTitle = false;
+    playerFilters.majorTitle = false;
+    playerFilters.hasDemo = false;
+    playerFilters.teams.clear();
+    const input = document.querySelector("#playerSearch");
+    if (input) input.value = "";
+    renderPlayerFilterPanel();
+    renderPlayers("");
+  }
+
+  function renderPlayerFilterPanel() {
+    const panel = document.querySelector("#playerFilterPanel");
+    if (!panel) return;
+    const roleOptions = window.HLTPCRoles?.PRIMARY_ROLE_OPTIONS || ["AWPer", "Rifler", "Suporte", "IGL"];
+    const rIco = (r) => (window.HLTPCRoles?.roleIcon ? window.HLTPCRoles.roleIcon(r, "is-xs") : "");
+    const allTeams = [...new Set(data.players.map((p) => ([...(playerHistory.get(p) || [])].sort(byNewest)[0]?.team || "")).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    const availableLetters = new Set(data.players.map(playerInitialBucket));
     const letters = ["ALL", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""), "123"];
-    bar.innerHTML = letters.map((key) => {
-      const label = key === "ALL" ? "Todos" : key;
-      const hasItems = key === "ALL" || available.has(key);
-      return `<button type="button" class="alpha-btn ${activePlayerLetter === key ? "active" : ""} ${hasItems ? "has-items" : "empty-letter"}" data-alpha="${key}" ${hasItems ? "" : "disabled"}>${label}</button>`;
-    }).join("");
-    bar.querySelectorAll("[data-alpha]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        activePlayerLetter = btn.dataset.alpha;
-        renderPlayerAlphaBar();
+
+    panel.innerHTML = `
+      <div class="dir-filter-grid">
+        <div class="dir-filter-group">
+          <h4>FUNÇÃO PRIMÁRIA</h4>
+          <div class="dir-check-list">
+            ${roleOptions.map((r) => `
+              <label class="dir-check">
+                <input type="checkbox" data-pf-role="${escapeHtml(r)}" ${playerFilters.roles.has(r) ? "checked" : ""} />
+                <span>${rIco(r)}${escapeHtml(r)}</span>
+              </label>`).join("")}
+          </div>
+          <label class="dir-check is-sub">
+            <input type="checkbox" data-pf-flag="includeSecondary" ${playerFilters.includeSecondary ? "checked" : ""} />
+            <span>Incluir funções secundárias</span>
+          </label>
+        </div>
+        <div class="dir-filter-group">
+          <h4>STATUS &amp; CONQUISTAS</h4>
+          <div class="dir-check-list is-col">
+            <label class="dir-check"><input type="checkbox" data-pf-flag="officialTitle" ${playerFilters.officialTitle ? "checked" : ""} /><span>Com título oficial</span></label>
+            <label class="dir-check"><input type="checkbox" data-pf-flag="majorTitle" ${playerFilters.majorTitle ? "checked" : ""} /><span>Campeão de Major</span></label>
+            <label class="dir-check"><input type="checkbox" data-pf-flag="hasDemo" ${playerFilters.hasDemo ? "checked" : ""} /><span>Com demo analisada</span></label>
+          </div>
+        </div>
+        <div class="dir-filter-group">
+          <h4>ÚLTIMO TIME</h4>
+          <div class="dir-check-list is-scroll">
+            ${allTeams.map((t) => `
+              <label class="dir-check">
+                <input type="checkbox" data-pf-team="${escapeHtml(t)}" ${playerFilters.teams.has(t) ? "checked" : ""} />
+                <span>${escapeHtml(t)}</span>
+              </label>`).join("")}
+          </div>
+        </div>
+      </div>
+      <div class="dir-filter-alpha">
+        <span class="dir-alpha-label">INICIAL</span>
+        <div class="dir-alpha-row">
+          ${letters.map((key) => {
+            const label = key === "ALL" ? "Todas" : key;
+            const hasItems = key === "ALL" || availableLetters.has(key);
+            return `<button type="button" class="alpha-btn ${activePlayerLetter === key ? "active" : ""} ${hasItems ? "has-items" : "empty-letter"}" data-alpha="${key}" ${hasItems ? "" : "disabled"}>${label}</button>`;
+          }).join("")}
+        </div>
+      </div>
+      <div class="dir-filter-foot">
+        <button type="button" class="dir-clear-btn" data-pf-clear>Limpar filtros</button>
+      </div>`;
+
+    panel.querySelectorAll("[data-pf-role]").forEach((el) => {
+      el.addEventListener("change", () => {
+        if (el.checked) playerFilters.roles.add(el.dataset.pfRole);
+        else playerFilters.roles.delete(el.dataset.pfRole);
         renderPlayers(activePlayerQuery);
       });
     });
+    panel.querySelectorAll("[data-pf-flag]").forEach((el) => {
+      el.addEventListener("change", () => {
+        playerFilters[el.dataset.pfFlag] = el.checked;
+        renderPlayers(activePlayerQuery);
+      });
+    });
+    panel.querySelectorAll("[data-pf-team]").forEach((el) => {
+      el.addEventListener("change", () => {
+        if (el.checked) playerFilters.teams.add(el.dataset.pfTeam);
+        else playerFilters.teams.delete(el.dataset.pfTeam);
+        renderPlayers(activePlayerQuery);
+      });
+    });
+    panel.querySelectorAll("[data-alpha]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activePlayerLetter = btn.dataset.alpha;
+        renderPlayerFilterPanel();
+        renderPlayers(activePlayerQuery);
+      });
+    });
+    panel.querySelector("[data-pf-clear]")?.addEventListener("click", resetAllPlayerFilters);
+  }
+
+  function renderPlayerActiveChips() {
+    const chipsHost = document.querySelector("#playerActiveChips");
+    const badge = document.querySelector("#playerFilterBadge");
+    const count = countActivePlayerFilters();
+    if (badge) { badge.textContent = String(count); badge.hidden = count === 0; }
+    if (!chipsHost) return;
+    if (count === 0) { chipsHost.hidden = true; chipsHost.innerHTML = ""; return; }
+    const chips = [];
+    playerFilters.roles.forEach((r) => chips.push(`<button type="button" class="dir-chip" data-rm-pf-role="${escapeHtml(r)}">${escapeHtml(r)} ×</button>`));
+    if (playerFilters.officialTitle) chips.push(`<button type="button" class="dir-chip" data-rm-pf-flag="officialTitle">Com título oficial ×</button>`);
+    if (playerFilters.majorTitle) chips.push(`<button type="button" class="dir-chip" data-rm-pf-flag="majorTitle">Major ×</button>`);
+    if (playerFilters.hasDemo) chips.push(`<button type="button" class="dir-chip" data-rm-pf-flag="hasDemo">Com demo ×</button>`);
+    playerFilters.teams.forEach((t) => chips.push(`<button type="button" class="dir-chip" data-rm-pf-team="${escapeHtml(t)}">${escapeHtml(t)} ×</button>`));
+    if (activePlayerLetter !== "ALL") chips.push(`<button type="button" class="dir-chip" data-rm-pf-alpha>Inicial: ${escapeHtml(activePlayerLetter)} ×</button>`);
+    chips.push(`<button type="button" class="dir-chip is-clear" data-rm-pf-all>Limpar tudo</button>`);
+    chipsHost.innerHTML = chips.join("");
+    chipsHost.hidden = false;
+    chipsHost.querySelectorAll("[data-rm-pf-role]").forEach((b) => b.addEventListener("click", () => { playerFilters.roles.delete(b.dataset.rmPfRole); renderPlayerFilterPanel(); renderPlayers(activePlayerQuery); }));
+    chipsHost.querySelectorAll("[data-rm-pf-flag]").forEach((b) => b.addEventListener("click", () => { playerFilters[b.dataset.rmPfFlag] = false; renderPlayerFilterPanel(); renderPlayers(activePlayerQuery); }));
+    chipsHost.querySelectorAll("[data-rm-pf-team]").forEach((b) => b.addEventListener("click", () => { playerFilters.teams.delete(b.dataset.rmPfTeam); renderPlayerFilterPanel(); renderPlayers(activePlayerQuery); }));
+    chipsHost.querySelector("[data-rm-pf-alpha]")?.addEventListener("click", () => { activePlayerLetter = "ALL"; renderPlayerFilterPanel(); renderPlayers(activePlayerQuery); });
+    chipsHost.querySelector("[data-rm-pf-all]")?.addEventListener("click", resetAllPlayerFilters);
   }
 
   function renderPlayers(search = "") {
@@ -798,25 +946,32 @@
       .sort((a, b) => a.localeCompare(b, "pt-BR"))
       .filter((player) => {
         if (activePlayerLetter !== "ALL" && playerInitialBucket(player) !== activePlayerLetter) return false;
-        if (!normalized) return true;
         const history = [...(playerHistory.get(player) || [])].sort(byNewest);
         const latestTeam = history[0]?.team || "";
+        if (playerFilters.teams.size && !playerFilters.teams.has(latestTeam)) return false;
+        if (playerFilters.officialTitle && officialTitleCount(player) < 1) return false;
+        if (playerFilters.majorTitle && titleCount(player, "major") < 1) return false;
+        if (playerFilters.hasDemo && !deepAnalyticsCache?.careerPlayers?.[player]) return false;
+        if (playerFilters.roles.size) {
+          const roles = getResolvedPlayerRoles(player);
+          const matchPrimary = roles && playerFilters.roles.has(roles.primary);
+          const matchSec = playerFilters.includeSecondary && roles && (roles.secondary || []).some((s) => playerFilters.roles.has(s));
+          if (!matchPrimary && !matchSec) return false;
+        }
+        if (!normalized) return true;
         const alias = String(playerMeta.get(player)?.alias || "");
         return player.toLocaleLowerCase("pt-BR").includes(normalized)
           || latestTeam.toLocaleLowerCase("pt-BR").includes(normalized)
           || alias.toLocaleLowerCase("pt-BR").includes(normalized);
       });
+    renderPlayerActiveChips();
+    const countEl = document.querySelector("#playerResultCount");
+    if (countEl) countEl.textContent = `${visible.length} de ${data.players.length}`;
     const host = document.querySelector("#players");
+    if (!host) return;
     if (!visible.length) {
-      host.innerHTML = `<div class="empty lt-empty"><b>Nenhum jogador encontrado</b><p>Tente outro filtro ou limpe a busca.</p><button type="button" class="lt-btn lt-btn-ghost" data-reset-players>Mostrar todos</button></div>`;
-      host.querySelector("[data-reset-players]")?.addEventListener("click", () => {
-        activePlayerLetter = "ALL";
-        activePlayerQuery = "";
-        const input = document.querySelector("#playerSearch");
-        if (input) input.value = "";
-        renderPlayerAlphaBar();
-        renderPlayers("");
-      });
+      host.innerHTML = `<div class="empty lt-empty"><b>Nenhum jogador encontrado</b><p>Ajuste os filtros ou limpe a busca.</p><button type="button" class="lt-btn lt-btn-ghost" data-reset-players>Limpar filtros</button></div>`;
+      host.querySelector("[data-reset-players]")?.addEventListener("click", resetAllPlayerFilters);
       return;
     }
     host.innerHTML = visible.map((player) => {
@@ -824,12 +979,17 @@
       const meta = playerMeta.get(player) || {};
       const latest = history[0];
       const titles = officialTitleCount(player);
+      const roles = getResolvedPlayerRoles(player);
+      const roleSlug = window.HLTPCRoles?.ROLE_SLUG?.[roles?.primary] || "rifler";
+      const roleChip = roles
+        ? `<span class="hltv-player-role-chip is-${roleSlug}">${window.HLTPCRoles.roleIcon(roles.primary, "is-xs")}<b>${escapeHtml(roles.primary)}</b></span>`
+        : "";
       const teamMarkup = latest
         ? `<span class="hltv-player-team"><i>${teamBadge(latest.team)}</i><em>${escapeHtml(latest.team)}</em></span>`
         : `<span class="hltv-player-team muted"><em>Sem equipe</em></span>`;
       return `<a class="hltv-player-card" href="#jogador/${encodeURIComponent(player)}" aria-label="Abrir perfil de ${escapeHtml(player)}">
         <div class="hltv-player-left">
-          <strong class="hltv-player-nick">${escapeHtml(player)}</strong>
+          <div class="hltv-player-title-row"><strong class="hltv-player-nick">${escapeHtml(player)}</strong>${roleChip}</div>
           <span class="hltv-player-sub">${history.length} ediç${history.length === 1 ? "ão" : "ões"}${titles ? ` · ${titles} título${titles === 1 ? "" : "s"}` : ""}</span>
           ${teamMarkup}
         </div>
@@ -1504,6 +1664,7 @@
               <span class="hltv-hero-kicker">PERFIL DE ATLETA HLTPC</span>
               <h1>${escapeHtml(player)}</h1>
               ${current ? `<div class="hltv-hero-last-team"><small>Último time jogado</small><a class="hltv-hero-team-pill" href="#time/${encodeURIComponent(current.team)}"><i>${teamBadge(current.team)}</i><b>${escapeHtml(current.team)}</b></a></div>` : ""}
+              ${window.HLTPCRoles?.renderRoleHeroStrip ? window.HLTPCRoles.renderRoleHeroStrip(getResolvedPlayerRoles(player, s)) : ""}
             </div>
             ${trophyIcons ? `<div class="hltv-hero-trophies" aria-label="Troféus e medalhas">${trophyIcons}</div>` : ""}
           </div>
@@ -1523,6 +1684,7 @@
     } else if (validTab === "deep") {
       window.HLTPCDeepStats?.mountPlayerDeepStats(document.querySelector("#playerDeepStatsHost"), {
         player,
+        playerMetaObj: meta,
         careerSummary: s,
         careerEvents: career.events,
         matches: data.matches,
@@ -1535,12 +1697,144 @@
     }
   }
 
-  function renderTeams() {
-    const organizations = [...teams.entries()].sort(([a], [b]) => a.localeCompare(b, "pt-BR"));
-    document.querySelector("#teams").innerHTML = organizations.map(([team, appearances]) => {
+  let activeTeamQuery = "";
+  const teamFilters = {
+    officialTitle: false,
+    majorTitle: false,
+    resenhaTitle: false,
+    hasDemo: false,
+    years: new Set()
+  };
+
+  function countActiveTeamFilters() {
+    let n = teamFilters.years.size;
+    if (teamFilters.officialTitle) n += 1;
+    if (teamFilters.majorTitle) n += 1;
+    if (teamFilters.resenhaTitle) n += 1;
+    if (teamFilters.hasDemo) n += 1;
+    return n;
+  }
+
+  function resetAllTeamFilters() {
+    activeTeamQuery = "";
+    teamFilters.officialTitle = false;
+    teamFilters.majorTitle = false;
+    teamFilters.resenhaTitle = false;
+    teamFilters.hasDemo = false;
+    teamFilters.years.clear();
+    const input = document.querySelector("#teamSearch");
+    if (input) input.value = "";
+    renderTeamFilterPanel();
+    renderTeams("");
+  }
+
+  function teamHasDemo(teamName) {
+    return data.matches.some((m) => (m.teamA === teamName || m.teamB === teamName) && (m.maps || []).some((mp) => mp.replayKey));
+  }
+
+  function renderTeamFilterPanel() {
+    const panel = document.querySelector("#teamFilterPanel");
+    if (!panel) return;
+    const allYears = [...new Set(data.tournaments.map((ev) => String(ev.year)).filter(Boolean))].sort((a, b) => Number(b) - Number(a));
+    panel.innerHTML = `
+      <div class="dir-filter-grid">
+        <div class="dir-filter-group">
+          <h4>CONQUISTAS</h4>
+          <div class="dir-check-list is-col">
+            <label class="dir-check"><input type="checkbox" data-tf-flag="officialTitle" ${teamFilters.officialTitle ? "checked" : ""} /><span>Com título oficial</span></label>
+            <label class="dir-check"><input type="checkbox" data-tf-flag="majorTitle" ${teamFilters.majorTitle ? "checked" : ""} /><span>Campeão de Major</span></label>
+            <label class="dir-check"><input type="checkbox" data-tf-flag="resenhaTitle" ${teamFilters.resenhaTitle ? "checked" : ""} /><span>Campeão Resenha</span></label>
+          </div>
+        </div>
+        <div class="dir-filter-group">
+          <h4>TEMPORADA</h4>
+          <div class="dir-check-list">
+            ${allYears.map((y) => `
+              <label class="dir-check">
+                <input type="checkbox" data-tf-year="${escapeHtml(y)}" ${teamFilters.years.has(y) ? "checked" : ""} />
+                <span>${escapeHtml(y)}</span>
+              </label>`).join("")}
+          </div>
+        </div>
+        <div class="dir-filter-group">
+          <h4>DEMOS</h4>
+          <div class="dir-check-list is-col">
+            <label class="dir-check"><input type="checkbox" data-tf-flag="hasDemo" ${teamFilters.hasDemo ? "checked" : ""} /><span>Com demo analisada</span></label>
+          </div>
+        </div>
+      </div>
+      <div class="dir-filter-foot">
+        <button type="button" class="dir-clear-btn" data-tf-clear>Limpar filtros</button>
+      </div>`;
+
+    panel.querySelectorAll("[data-tf-flag]").forEach((el) => {
+      el.addEventListener("change", () => {
+        teamFilters[el.dataset.tfFlag] = el.checked;
+        renderTeams(activeTeamQuery);
+      });
+    });
+    panel.querySelectorAll("[data-tf-year]").forEach((el) => {
+      el.addEventListener("change", () => {
+        if (el.checked) teamFilters.years.add(el.dataset.tfYear);
+        else teamFilters.years.delete(el.dataset.tfYear);
+        renderTeams(activeTeamQuery);
+      });
+    });
+    panel.querySelector("[data-tf-clear]")?.addEventListener("click", resetAllTeamFilters);
+  }
+
+  function renderTeamActiveChips() {
+    const chipsHost = document.querySelector("#teamActiveChips");
+    const badge = document.querySelector("#teamFilterBadge");
+    const count = countActiveTeamFilters();
+    if (badge) { badge.textContent = String(count); badge.hidden = count === 0; }
+    if (!chipsHost) return;
+    if (count === 0) { chipsHost.hidden = true; chipsHost.innerHTML = ""; return; }
+    const chips = [];
+    if (teamFilters.officialTitle) chips.push(`<button type="button" class="dir-chip" data-rm-tf-flag="officialTitle">Com título oficial ×</button>`);
+    if (teamFilters.majorTitle) chips.push(`<button type="button" class="dir-chip" data-rm-tf-flag="majorTitle">Major ×</button>`);
+    if (teamFilters.resenhaTitle) chips.push(`<button type="button" class="dir-chip" data-rm-tf-flag="resenhaTitle">Resenha ×</button>`);
+    if (teamFilters.hasDemo) chips.push(`<button type="button" class="dir-chip" data-rm-tf-flag="hasDemo">Com demo ×</button>`);
+    teamFilters.years.forEach((y) => chips.push(`<button type="button" class="dir-chip" data-rm-tf-year="${escapeHtml(y)}">${escapeHtml(y)} ×</button>`));
+    chips.push(`<button type="button" class="dir-chip is-clear" data-rm-tf-all>Limpar tudo</button>`);
+    chipsHost.innerHTML = chips.join("");
+    chipsHost.hidden = false;
+    chipsHost.querySelectorAll("[data-rm-tf-flag]").forEach((b) => b.addEventListener("click", () => { teamFilters[b.dataset.rmTfFlag] = false; renderTeamFilterPanel(); renderTeams(activeTeamQuery); }));
+    chipsHost.querySelectorAll("[data-rm-tf-year]").forEach((b) => b.addEventListener("click", () => { teamFilters.years.delete(b.dataset.rmTfYear); renderTeamFilterPanel(); renderTeams(activeTeamQuery); }));
+    chipsHost.querySelector("[data-rm-tf-all]")?.addEventListener("click", resetAllTeamFilters);
+  }
+
+  function renderTeams(search = activeTeamQuery) {
+    activeTeamQuery = search;
+    const normalized = search.trim().toLocaleLowerCase("pt-BR");
+    const allOrgs = [...teams.entries()].sort(([a], [b]) => a.localeCompare(b, "pt-BR"));
+    const organizations = allOrgs.filter(([team, appearances]) => {
+      const titles = officialEvents.filter((event) => event.champion === team);
+      const majors = titles.filter((event) => event.category === "major");
+      const resenhas = data.tournaments.filter((event) => isResenhaEvent(event) && event.champion === team);
+      if (teamFilters.officialTitle && titles.length < 1) return false;
+      if (teamFilters.majorTitle && majors.length < 1) return false;
+      if (teamFilters.resenhaTitle && resenhas.length < 1) return false;
+      if (teamFilters.hasDemo && !teamHasDemo(team)) return false;
+      if (teamFilters.years.size && !appearances.some((a) => teamFilters.years.has(String(a.event.year)))) return false;
+      if (!normalized) return true;
+      const inTeam = team.toLocaleLowerCase("pt-BR").includes(normalized);
+      const inRoster = appearances.some((a) => (a.players || []).some((p) => p.toLocaleLowerCase("pt-BR").includes(normalized)));
+      return inTeam || inRoster;
+    });
+    renderTeamActiveChips();
+    const countEl = document.querySelector("#teamResultCount");
+    if (countEl) countEl.textContent = `${organizations.length} de ${allOrgs.length}`;
+    const host = document.querySelector("#teams");
+    if (!host) return;
+    if (!organizations.length) {
+      host.innerHTML = `<div class="empty lt-empty"><b>Nenhum time encontrado</b><p>Ajuste os filtros ou limpe a busca.</p><button type="button" class="lt-btn lt-btn-ghost" data-reset-teams>Limpar filtros</button></div>`;
+      host.querySelector("[data-reset-teams]")?.addEventListener("click", resetAllTeamFilters);
+      return;
+    }
+    host.innerHTML = organizations.map(([team, appearances]) => {
       const history = [...appearances].sort(byNewest);
       const titles = officialEvents.filter((event) => event.champion === team).length;
-      const meta = teamMeta.get(team) || {};
       return `<a class="profile-card team-card" href="#time/${encodeURIComponent(team)}">
         <div class="team-card-head"><span>${teamBadge(team)}</span><div><h3>${escapeHtml(team)}</h3><p class="profile-meta">${history.length} participaç${history.length === 1 ? "ão" : "ões"} · ${titles} título${titles === 1 ? "" : "s"}</p></div></div>
         <ul class="history">${history.map(({ event, players }) => `<li><b>${event.year} · ${escapeHtml(event.name)}</b>${players.map(escapeHtml).join(" · ")}</li>`).join("")}</ul>
@@ -1817,7 +2111,7 @@
       playoffsHtml = `<section class="hltv-stage-panel">
         <header class="hltv-stage-header">
           <div><span>CHAVEAMENTO</span><h3>Playoffs</h3></div>
-          <small>Clique em qualquer série para ver estatísticas e replay</small>
+          
         </header>
         <div class="hltv-bracket-canvas">${bracketInner}</div>
       </section>`;
@@ -1881,7 +2175,7 @@
         <div class="hltv-group-body">
           ${groupStandingsMarkup(groups, event, semifinals.length > 0)}
           <div class="hltv-gm-section">
-            <div class="hltv-subhead is-plain"><div><span>CONFRONTOS</span><h4>Partidas da fase de grupos</h4></div><small>Clique para abrir estatísticas da partida</small></div>
+            <div class="hltv-subhead is-plain"><div><span>CONFRONTOS</span><h4>Partidas da fase de grupos</h4></div></div>
             ${matchesListHtml}
           </div>
         </div>
@@ -2491,7 +2785,7 @@
       const maxTotal = rows.reduce((max, r) => Math.max(max, r.allWins.length), 0);
 
       body = `
-        <div class="rk-banner"><strong>Ranking Geral (Oficiais + Resenha):</strong><span>Soma todos os títulos conquistados na história do HLTPC, unindo <b>Majors</b>, <b>Campeonatos Oficiais</b> e <b>Torneios Resenha</b>.</span></div>
+        <div class="rk-banner"><strong>Todos:</strong><span>Majors, Oficiais e Resenha somados.</span></div>
         <div class="rk-table-wrap"><div class="rk-table rk-cols-titles">
           <header><span>#</span><span>Jogador</span><span>Time atual</span><span>Troféus</span><span>Ofic. + Res.</span><span>Total</span></header>
           ${rows.map((r, i) => `
@@ -2515,7 +2809,7 @@
       const maxWins = rows.reduce((max, r) => Math.max(max, r.wins.length), 0);
 
       body = `
-        <div class="rk-banner"><strong>Critério oficial:</strong><span>Contabiliza exclusivamente <b>Majors</b> e <b>Campeonatos Oficiais</b>. Torneios Resenha ficam na aba <b>Resenha</b> e a soma geral na aba <b>Todos</b>.</span></div>
+        <div class="rk-banner"><strong>Oficiais:</strong><span>Majors e Campeonatos Oficiais.</span></div>
         <div class="rk-table-wrap"><div class="rk-table rk-cols-titles">
           <header><span>#</span><span>Jogador</span><span>Time atual</span><span>Troféus</span><span>Majors</span><span>Oficiais</span></header>
           ${rows.map((r, i) => `
@@ -2539,7 +2833,7 @@
       const maxMajors = rows.reduce((max, r) => Math.max(max, r.majors.length), 0);
 
       body = `
-        <div class="rk-banner is-gold"><strong>Galeria de Majors:</strong><span>Os títulos máximos da história do TAMPICOUNTERS.</span></div>
+        <div class="rk-banner is-gold"><strong>Majors:</strong><span>Principais títulos do TAMPICOUNTERS.</span></div>
         <div class="rk-table-wrap"><div class="rk-table rk-cols-titles">
           <header><span>#</span><span>Jogador</span><span>Time de Major</span><span>Majors conquistados</span><span>MVPs Major</span><span>Majors</span></header>
           ${rows.map((r, i) => `
@@ -3333,7 +3627,26 @@
     document.querySelector("#mainContent").focus();
     document.querySelector("#mainContent").scrollIntoView();
   });
-  document.querySelector("#playerSearch").addEventListener("input", (event) => renderPlayers(event.target.value));
+  document.querySelector("#playerSearch")?.addEventListener("input", (event) => renderPlayers(event.target.value));
+  document.querySelector("#playerFilterToggle")?.addEventListener("click", (event) => {
+    const panel = document.querySelector("#playerFilterPanel");
+    if (!panel) return;
+    const willOpen = panel.hidden;
+    panel.hidden = !willOpen;
+    event.currentTarget.setAttribute("aria-expanded", String(willOpen));
+    event.currentTarget.classList.toggle("is-open", willOpen);
+    if (willOpen) renderPlayerFilterPanel();
+  });
+  document.querySelector("#teamSearch")?.addEventListener("input", (event) => renderTeams(event.target.value));
+  document.querySelector("#teamFilterToggle")?.addEventListener("click", (event) => {
+    const panel = document.querySelector("#teamFilterPanel");
+    if (!panel) return;
+    const willOpen = panel.hidden;
+    panel.hidden = !willOpen;
+    event.currentTarget.setAttribute("aria-expanded", String(willOpen));
+    event.currentTarget.classList.toggle("is-open", willOpen);
+    if (willOpen) renderTeamFilterPanel();
+  });
   document.addEventListener("click", (event) => {
     const card = event.target.closest("[data-open-match]");
     if (!card || event.target.closest("a,button,summary")) return;
@@ -3475,9 +3788,11 @@
   renderRanking();
   renderMatches();
   renderTournaments();
-  renderPlayerAlphaBar();
+  renderPlayerFilterPanel();
+  renderTeamFilterPanel();
   renderPlayers();
   renderTeams();
+  preloadDeepAnalytics();
   initGlobalSearch();
   navigate();
 })();
