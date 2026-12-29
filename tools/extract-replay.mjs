@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const parser = require("@laihoe/demoparser2");
 
 const TICK_RATE = 64;
-const SAMPLE_STRIDE = 4; // 16 Hz reais -> ultra-fluido em formato compacto v2 (~400-900 KB gzip)
+const SAMPLE_STRIDE = 2; // 32 Hz reais -> flicks e movimentação ultra-fluidos em formato delta gzipado
 
 const MAP_META = {
   de_mirage: { label: "Mirage", posX: -3230, posY: 1713, scale: 5.0 },
@@ -90,7 +90,7 @@ export function inflateCompactReplay(data) {
             const name = roster[pIdx] || "Jogador";
             if (pt.length <= 3) {
               prevByP.delete(pIdx);
-              return { name, side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 0, alive: false, weapon: "", money: 0, duck: 0, scoped: false, flash: 0, keys: 0 };
+              return { name, side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 0, alive: false, weapon: "", money: 0, duck: 0, scoped: false, flash: 0, keys: 0, air: false };
             }
             const prev = isDelta ? prevByP.get(pIdx) : null;
             const x = prev ? prev.x + pt[2] : pt[2];
@@ -118,7 +118,8 @@ export function inflateCompactReplay(data) {
               keys: flags & 127,
               scoped: Boolean((flags >> 7) & 1),
               duck: ((flags >> 8) & 7) / 7,
-              flash: (((flags >> 11) & 31) * 2) / 10
+              flash: (((flags >> 11) & 31) * 2) / 10,
+              air: Boolean((flags >> 16) & 1)
             };
           });
           return {
@@ -156,7 +157,21 @@ export function inflateCompactReplay(data) {
         }))
       : [];
 
-    return { ...r, frames, shots, nades };
+    const equips = Array.isArray(r.equips)
+      ? r.equips.map((eq) => (Array.isArray(eq) ? { tick: eq[0], actor: roster[eq[1]] || "", weapon: weapons[eq[2]] || "" } : eq))
+      : [];
+
+    const reloads = Array.isArray(r.reloads)
+      ? r.reloads.map((rl) => (Array.isArray(rl) ? { tick: rl[0], actor: roster[rl[1]] || "" } : rl))
+      : [];
+
+    const drops = Array.isArray(r.drops)
+      ? r.drops.map((dr) => (Array.isArray(dr)
+          ? { startTick: dr[0], endTick: dr[1], weapon: weapons[dr[2]] || "", x: dr[3], y: dr[4], z: dr[5] }
+          : dr))
+      : [];
+
+    return { ...r, frames, shots, nades, equips, reloads, drops };
   });
 
   return { ...data, rounds };
@@ -194,7 +209,7 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     else if (winnerSide === "T") tScore += 1;
 
     const roundEvents = events.filter((e) => num(e.tick) >= startTick && num(e.tick) <= endTick && e.event_name !== "round_freeze_end" && e.event_name !== "begin_new_match");
-    rounds.push({ number: i + 1, startTick, endTick, winnerSide, reason: String(endEv.reason || ""), ctScore, tScore, events: roundEvents, frames: [], swings: [], shots: [], nades: [] });
+    rounds.push({ number: i + 1, startTick, endTick, winnerSide, reason: String(endEv.reason || ""), ctScore, tScore, events: roundEvents, frames: [], swings: [], shots: [], nades: [], equips: [], reloads: [], drops: [] });
   }
 
   // Dicionários compactos de nomes de jogadores e armas
@@ -241,7 +256,7 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
   const tickFields = [
     "X", "Y", "Z", "yaw", "pitch", "health", "is_alive", "team_num", "team_name",
     "active_weapon_name", "balance", "duck_amount", "is_scoped", "flash_duration",
-    "FORWARD", "BACK", "LEFT", "RIGHT", "DUCK", "JUMP", "is_walking"
+    "FORWARD", "BACK", "LEFT", "RIGHT", "DUCK", "JUMP", "is_walking", "is_airborne"
   ];
   const tickRows = parser.parseTicks(filePath, tickFields, wantedTicks);
 
@@ -290,8 +305,9 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     if (bool(row.JUMP)) keysMask |= 32;
     if (bool(row.is_walking)) keysMask |= 64;
 
-    // Bit-pack de todos os estados extras em 1 único inteiro (reduz ~30% do payload gzip em 16 Hz!)
-    const flags = keysMask | (scopedBit << 7) | (duckLevel << 8) | (flashBucket << 11);
+    // Bit-pack de todos os estados extras em 1 único inteiro
+    const airBit = bool(row.is_airborne) ? 1 : 0;
+    const flags = keysMask | (scopedBit << 7) | (duckLevel << 8) | (flashBucket << 11) | (airBit << 16);
 
     const tuple = [
       pIdx,
@@ -391,6 +407,85 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
   } catch {
     // Fallback silencioso
   }
+
+  // Captura eventos reais de saque de arma (item_equip) e recarga (weapon_reload)
+  try {
+    const eqEvents = parser.parseEvent(filePath, "item_equip", [], ["is_warmup_period"]);
+    for (const eq of eqEvents) {
+      if (bool(eq.is_warmup_period)) continue;
+      const tick = num(eq.tick);
+      const rIdx = findRoundIdxForTick(tick);
+      if (rIdx < 0) continue;
+      const pIdx = getRosterIdx(canonName(eq.user_steamid, eq.user_name));
+      const wIdx = getWeaponIdx(cleanWeapon(eq.item));
+      rounds[rIdx].equips.push([tick, pIdx, wIdx]);
+    }
+  } catch { /* fallback */ }
+
+  try {
+    const rlEvents = parser.parseEvent(filePath, "weapon_reload", [], ["is_warmup_period"]);
+    for (const rl of rlEvents) {
+      if (bool(rl.is_warmup_period)) continue;
+      const tick = num(rl.tick);
+      const rIdx = findRoundIdxForTick(tick);
+      if (rIdx < 0) continue;
+      const pIdx = getRosterIdx(canonName(rl.user_steamid, rl.user_name));
+      rounds[rIdx].reloads.push([tick, pIdx]);
+    }
+  } catch { /* fallback */ }
+
+  // Captura armas dropadas no chão (parseWeapons -> arma longe do dono > 65u ou dono morto!)
+  try {
+    const rawWpns = parser.parseWeapons(filePath) || [];
+    const byRoundEnt = new Map();
+    const playerPosByRoundTick = rounds.map((r, idx) => {
+      const m = new Map();
+      for (const [tk, tuples] of frameMap[idx].entries()) {
+        const pm = new Map();
+        for (const pt of tuples) {
+          if (pt.length > 3) pm.set(pt[0], [pt[2], pt[3]]);
+        }
+        m.set(tk, pm);
+      }
+      return m;
+    });
+    for (let i = 0; i < rawWpns.length; i += 1) {
+      const w = rawWpns[i];
+      if (w.x === null || w.y === null || w.z === null || w.x === undefined) continue;
+      const rawName = String(w.weapon || "");
+      if (/knife|bayonet|karambit|dagger/i.test(rawName)) continue;
+      const tick = num(w.tick);
+      if (tick % 8 !== 0) continue; // amostra 8 Hz para armas no chão (super rápido e leve!)
+      const rIdx = findRoundIdxForTick(tick);
+      if (rIdx < 0) continue;
+      const wx = Math.round(num(w.x)), wy = Math.round(num(w.y)), wz = Math.round(num(w.z));
+      if (wx === 0 && wy === 0) continue;
+      // Verifica se algum jogador vivo está segurando essa arma (distância < 65u)
+      const snapTick = rounds[rIdx].startTick + Math.round((tick - rounds[rIdx].startTick) / SAMPLE_STRIDE) * SAMPLE_STRIDE;
+      const pm = playerPosByRoundTick[rIdx].get(snapTick);
+      let heldBySomeone = false;
+      if (pm) {
+        for (const [px, py] of pm.values()) {
+          if (Math.abs(px - wx) < 55 && Math.abs(py - wy) < 55) { heldBySomeone = true; break; }
+        }
+      }
+      if (heldBySomeone) continue;
+      const key = `${rIdx}:${w.entity_id}`;
+      let cur = byRoundEnt.get(key);
+      if (!cur) {
+        cur = { rIdx, startTick: tick, endTick: tick, wIdx: getWeaponIdx(cleanWeapon(rawName)), x: wx, y: wy, z: wz };
+        byRoundEnt.set(key, cur);
+      } else {
+        cur.endTick = tick;
+        cur.x = wx; cur.y = wy; cur.z = wz;
+      }
+    }
+    for (const d of byRoundEnt.values()) {
+      if (d.endTick - d.startTick >= 24) {
+        rounds[d.rIdx].drops.push([d.startTick, d.endTick, d.wIdx, d.x, d.y, d.z]);
+      }
+    }
+  } catch { /* fallback */ }
 
   const playerStats = new Map();
   const ensureP = (id, name, side) => {
@@ -544,7 +639,7 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
   return {
     v: 2,
     enc: "delta",
-    fileName: path.basename(filePath),
+    fileName: typeof filePath === "string" ? path.basename(filePath) : "",
     sampleStride: SAMPLE_STRIDE,
     mapName: rawMap,
     mapLabel: mapInfo.label,
@@ -566,7 +661,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   if (identitiesPath && fs.existsSync(identitiesPath)) {
     for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(identitiesPath, "utf8")))) idMap.set(k, v);
   }
-  const replay = extractCompactReplay(demPath, idMap);
+  const demInput = demPath.endsWith(".gz") ? zlib.gunzipSync(fs.readFileSync(demPath)) : demPath;
+  const replay = extractCompactReplay(demInput, idMap);
+  if (demPath.endsWith(".gz")) replay.fileName = path.basename(demPath, ".gz");
   const jsonBuf = Buffer.from(JSON.stringify(replay), "utf8");
   const gzBuf = zlib.gzipSync(jsonBuf, { level: 9 });
   fs.mkdirSync(path.dirname(path.resolve(outBase)), { recursive: true });
@@ -577,5 +674,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   }
   const totalShots = replay.rounds.reduce((s, r) => s + (r.shots?.length || 0), 0);
   const totalNades = replay.rounds.reduce((s, r) => s + (r.nades?.length || 0), 0);
-  console.log(JSON.stringify({ mapName: replay.mapName, rounds: replay.rounds.length, shots: totalShots, nades: totalNades, rawKB: Math.round(jsonBuf.byteLength / 1024), gzKB: Math.round(gzBuf.byteLength / 1024) }));
+  const totalEquips = replay.rounds.reduce((s, r) => s + (r.equips?.length || 0), 0);
+  const totalReloads = replay.rounds.reduce((s, r) => s + (r.reloads?.length || 0), 0);
+  const totalDrops = replay.rounds.reduce((s, r) => s + (r.drops?.length || 0), 0);
+  console.log(JSON.stringify({ mapName: replay.mapName, rounds: replay.rounds.length, shots: totalShots, nades: totalNades, equips: totalEquips, reloads: totalReloads, drops: totalDrops, rawKB: Math.round(jsonBuf.byteLength / 1024), gzKB: Math.round(gzBuf.byteLength / 1024) }));
 }

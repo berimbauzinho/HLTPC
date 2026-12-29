@@ -111,23 +111,25 @@ function jsonResponse(status, payload) {
 }
 
 async function handleApi(request, pathname, env) {
-  // 3D CS2 Map & Agent GLB streaming: Cloudflare R2 first, Static Assets fallback
-  const glb3dMatch = pathname.match(/^\/api\/(maps-3d|agents-3d)\/([a-z0-9_-]{2,48}\.glb)$/i);
+  // 3D CS2 Map, Agent & Weapon GLB/Manifest streaming: Static Assets first, R2 fallback
+  const glb3dMatch = pathname.match(/^\/api\/(maps-3d|agents-3d|weapons-3d)\/([a-z0-9_.-]{2,64}\.(?:glb|json))$/i);
   if (glb3dMatch) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, { status: 405 });
     }
     const kind = glb3dMatch[1].toLowerCase();
     const file = glb3dMatch[2].toLowerCase();
-    const r2Key = kind === "maps-3d" ? file : `agents/${file}`;
+    const isJson = file.endsWith(".json");
+    const mime = isJson ? "application/json; charset=utf-8" : "model/gltf-binary";
+    const r2Key = kind === "maps-3d" ? file : `${kind.replace("-3d", "")}/${file}`;
     if (env?.ASSETS) {
       const assetUrl = new URL(`/assets/${kind}/${file}`, request.url);
       const assetRes = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: request.method }));
       const assetType = (assetRes.headers.get("content-type") || "").toLowerCase();
       if (assetRes.ok && !assetType.includes("text/html")) {
         const headers = new Headers(assetRes.headers);
-        headers.set("Content-Type", "model/gltf-binary");
-        headers.set("Cache-Control", "public, max-age=31536000, immutable");
+        headers.set("Content-Type", mime);
+        headers.set("Cache-Control", isJson ? "public, max-age=3600" : "public, max-age=31536000, immutable");
         headers.set("X-Content-Type-Options", "nosniff");
         return new Response(request.method === "HEAD" ? null : assetRes.body, { status: 200, headers });
       }
@@ -137,9 +139,9 @@ async function handleApi(request, pathname, env) {
       if (obj) {
         const headers = new Headers();
         obj.writeHttpMetadata(headers);
-        headers.set("Content-Type", "model/gltf-binary");
+        headers.set("Content-Type", mime);
         headers.set("ETag", obj.httpEtag);
-        headers.set("Cache-Control", "public, max-age=31536000, immutable");
+        headers.set("Cache-Control", isJson ? "public, max-age=3600" : "public, max-age=31536000, immutable");
         headers.set("X-Content-Type-Options", "nosniff");
         if (Number.isFinite(obj.size)) headers.set("Content-Length", String(obj.size));
         return new Response(request.method === "HEAD" ? null : obj.body, { status: 200, headers });

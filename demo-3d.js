@@ -10,51 +10,53 @@ const BASE_FOV = 76;
 const SCOPE_FOV = 28;
 const TICK_RATE = 64;
 
-// Cache global de geometria 3D por mapa, agentes opcionais e texturas procedurais compartilhadas
+// Caches globais compartilhados entre aberturas de partidas
 const MAP_CACHE = new Map();
-const AGENT_CACHE = new Map();
+const AGENT_CACHE = new Map();     // { scene, animations } para CT / T 3ª pessoa
+const FP_AGENT_CACHE = new Map();  // { scene, animations } para fp_ct / fp_t 1ª pessoa
+const WEAPON_3D_CACHE = new Map(); // { raw: Group (pivot oficial wpn), centered: Group (drops no chão) }
+const WEAPON_3D_PENDING = new Map();
+const SOUND_BUFFERS = new Map();
+const SOUND_PENDING = new Map();
 let SHARED_FX = null;
 
+// Atmosfera calibrada para contraste cinematográfico do CS2 (sol dourado + sombra fria)
 const MAP_ATMOSPHERE = {
-  de_dust2:   { skyTop: 0x4f84bc, skyHorizon: 0xdecbb0, fog: 0xcabca4, fogDensity: 0.0011, hemiSky: 0xfff5e4, hemiGround: 0x6b5c48, hemiInt: 0.94, sunColor: 0xffe8c2, sunInt: 1.42, sunPos: [55, 85, 38], fillColor: 0x9ec5f0, fillInt: 0.36 },
-  de_mirage:  { skyTop: 0x4c82bc, skyHorizon: 0xdfceb2, fog: 0xccbea6, fogDensity: 0.0011, hemiSky: 0xfff4e0, hemiGround: 0x6c5944, hemiInt: 0.95, sunColor: 0xffe4b8, sunInt: 1.42, sunPos: [50, 82, 42], fillColor: 0x9bc4ee, fillInt: 0.36 },
-  de_anubis:  { skyTop: 0x467eb8, skyHorizon: 0xdfc8a5, fog: 0xcab69b, fogDensity: 0.0011, hemiSky: 0xfff3de, hemiGround: 0x6b5842, hemiInt: 0.95, sunColor: 0xffe3b5, sunInt: 1.42, sunPos: [48, 84, 40], fillColor: 0x98c1ec, fillInt: 0.36 },
-  de_inferno: { skyTop: 0x5288be, skyHorizon: 0xd8d3c8, fog: 0xc6c2b8, fogDensity: 0.0010, hemiSky: 0xf5f7fa, hemiGround: 0x5f5448, hemiInt: 0.96, sunColor: 0xfff0d4, sunInt: 1.36, sunPos: [46, 78, 36], fillColor: 0xa4c6ea, fillInt: 0.38 },
-  de_ancient: { skyTop: 0x4d6978, skyHorizon: 0xa2b4ac, fog: 0x8fa29a, fogDensity: 0.0014, hemiSky: 0xddebe4, hemiGround: 0x3b473a, hemiInt: 1.00, sunColor: 0xf4f8ea, sunInt: 1.28, sunPos: [40, 82, 30], fillColor: 0x9fb8c4, fillInt: 0.40 },
-  de_nuke:    { skyTop: 0x5a7fa6, skyHorizon: 0xc4d3e0, fog: 0xb2c2d0, fogDensity: 0.0010, hemiSky: 0xedf4fb, hemiGround: 0x4b5563, hemiInt: 1.00, sunColor: 0xfffaf0, sunInt: 1.34, sunPos: [52, 86, 44], fillColor: 0xa5c3e0, fillInt: 0.40 },
-  de_cache:   { skyTop: 0x5b7892, skyHorizon: 0xbdc8d0, fog: 0xaab7c0, fogDensity: 0.0011, hemiSky: 0xe8eff5, hemiGround: 0x4c5458, hemiInt: 0.98, sunColor: 0xfaf5e8, sunInt: 1.32, sunPos: [48, 80, 34], fillColor: 0xa0b8cc, fillInt: 0.38 },
-  default:    { skyTop: 0x567da4, skyHorizon: 0xbfc9d4, fog: 0xacb9c6, fogDensity: 0.0011, hemiSky: 0xedf3fa, hemiGround: 0x4f5866, hemiInt: 0.96, sunColor: 0xfff4e0, sunInt: 1.36, sunPos: [48, 80, 38], fillColor: 0xa0c0e2, fillInt: 0.38 }
+  de_dust2:    { skyTop: 0x3576c4, skyHorizon: 0xdce7f2, fog: 0xd6cfc0, fogDensity: 0.00024, hemiSky: 0x94c2f2, hemiGround: 0x3a2e22, hemiInt: 0.54, sunColor: 0xffda96, sunInt: 2.85, sunPos: [54, 72, 34], fillColor: 0x7eaee6, fillInt: 0.24 },
+  de_mirage:   { skyTop: 0x3776c2, skyHorizon: 0xdfd8c8, fog: 0xd4cab4, fogDensity: 0.00025, hemiSky: 0x96c0ee, hemiGround: 0x3d2f22, hemiInt: 0.54, sunColor: 0xffd894, sunInt: 2.80, sunPos: [50, 72, 40], fillColor: 0x80b0e6, fillInt: 0.24 },
+  de_anubis:   { skyTop: 0x3470bd, skyHorizon: 0xe0d2bc, fog: 0xd2c4aa, fogDensity: 0.00025, hemiSky: 0x94beec, hemiGround: 0x3d2f20, hemiInt: 0.54, sunColor: 0xffd690, sunInt: 2.75, sunPos: [48, 76, 38], fillColor: 0x7caae4, fillInt: 0.24 },
+  de_inferno:  { skyTop: 0x3e7cc4, skyHorizon: 0xdbe2e8, fog: 0xcbc9c0, fogDensity: 0.00026, hemiSky: 0xa2ccf5, hemiGround: 0x3a322a, hemiInt: 0.58, sunColor: 0xffe2b4, sunInt: 2.65, sunPos: [46, 70, 34], fillColor: 0x86b2e6, fillInt: 0.26 },
+  de_ancient:  { skyTop: 0x466676, skyHorizon: 0xaabcb4, fog: 0x93a89f, fogDensity: 0.00045, hemiSky: 0xc4dad4, hemiGround: 0x263025, hemiInt: 0.64, sunColor: 0xf4f6de, sunInt: 2.35, sunPos: [42, 76, 30], fillColor: 0x86a8b8, fillInt: 0.28 },
+  de_nuke:     { skyTop: 0x4574a8, skyHorizon: 0xc9d7e4, fog: 0xb7c6d4, fogDensity: 0.00026, hemiSky: 0xcce0f5, hemiGround: 0x323b46, hemiInt: 0.60, sunColor: 0xfff2da, sunInt: 2.55, sunPos: [52, 78, 42], fillColor: 0x8ab4de, fillInt: 0.28 },
+  de_cache:    { skyTop: 0x4c7090, skyHorizon: 0xc2cdd6, fog: 0xb0bcc6, fogDensity: 0.00030, hemiSky: 0xcad8e8, hemiGround: 0x343c40, hemiInt: 0.60, sunColor: 0xf8ebd0, sunInt: 2.50, sunPos: [48, 72, 34], fillColor: 0x84a6c4, fillInt: 0.26 },
+  de_overpass: { skyTop: 0x4472a6, skyHorizon: 0xcad6e2, fog: 0xb8c4d0, fogDensity: 0.00028, hemiSky: 0xcce0f2, hemiGround: 0x333a34, hemiInt: 0.60, sunColor: 0xffecd0, sunInt: 2.55, sunPos: [50, 74, 36], fillColor: 0x88b0d8, fillInt: 0.26 },
+  de_train:    { skyTop: 0x3e6282, skyHorizon: 0xb4c2ce, fog: 0xa2b0bc, fogDensity: 0.00034, hemiSky: 0xbed2e6, hemiGround: 0x2c323a, hemiInt: 0.64, sunColor: 0xf2ebd8, sunInt: 2.40, sunPos: [46, 70, 34], fillColor: 0x82a2c0, fillInt: 0.28 },
+  de_vertigo:  { skyTop: 0x427cbe, skyHorizon: 0xd4e2f0, fog: 0xc2d2e2, fogDensity: 0.00022, hemiSky: 0xd4e6fa, hemiGround: 0x3c444c, hemiInt: 0.58, sunColor: 0xfff0d4, sunInt: 2.65, sunPos: [54, 80, 38], fillColor: 0x8ab4e0, fillInt: 0.26 },
+  default:     { skyTop: 0x4474aa, skyHorizon: 0xc6d3e0, fog: 0xb4c2d0, fogDensity: 0.00028, hemiSky: 0xcadcf0, hemiGround: 0x363c46, hemiInt: 0.58, sunColor: 0xffecd0, sunInt: 2.55, sunPos: [48, 74, 36], fillColor: 0x84acd6, fillInt: 0.26 }
 };
 
-// Offsets determinísticos dos 9 puffs volumétricos de smoke CS2 (sem parecer bola lisa)
-const SMOKE_PUFF_OFFSETS = [
-  { x: 0.0,  y: 1.35, z: 0.0,  s: 1.22, p: 0.0 },
-  { x: 1.15, y: 0.95, z: 0.65, s: 1.05, p: 0.8 },
-  { x: -1.1, y: 1.05, z: 0.72, s: 1.08, p: 1.7 },
-  { x: 0.85, y: 0.92, z: -1.0, s: 1.04, p: 2.5 },
-  { x: -0.9, y: 0.98, z: -0.9, s: 1.06, p: 3.3 },
-  { x: 0.25, y: 2.15, z: 0.35, s: 0.98, p: 4.1 },
-  { x: -0.4, y: 2.05, z: -0.4, s: 0.95, p: 5.0 },
-  { x: 1.35, y: 0.65, z: -0.2, s: 0.88, p: 5.7 },
-  { x: -1.3, y: 0.68, z: 0.12, s: 0.90, p: 2.1 }
+const SMOKE_LOBE_OFFSETS = [
+  { x: 0.0,  y: 1.25, z: 0.0,  s: 1.32, p: 0.0 },
+  { x: 1.12, y: 0.92, z: 0.58, s: 1.08, p: 1.1 },
+  { x: -1.06, y: 0.98, z: 0.66, s: 1.10, p: 2.3 },
+  { x: 0.84, y: 0.88, z: -0.98, s: 1.06, p: 3.4 },
+  { x: -0.88, y: 0.92, z: -0.88, s: 1.08, p: 4.6 },
+  { x: 0.22, y: 2.02, z: 0.26, s: 0.98, p: 5.5 },
+  { x: -0.32, y: 1.94, z: -0.32, s: 0.94, p: 6.2 }
 ];
 
 const FLAME_OFFSETS = [
-  { x: 0.0,  z: 0.0,  s: 1.35, phase: 0.0 },
-  { x: 1.1,  z: 0.55, s: 1.05, phase: 1.2 },
-  { x: -1.0, z: 0.65, s: 1.12, phase: 2.4 },
-  { x: 0.75, z: -1.0, s: 1.08, phase: 3.6 },
-  { x: -0.85, z: -0.85, s: 1.02, phase: 4.8 },
-  { x: 1.55, z: -0.35, s: 0.85, phase: 0.7 },
-  { x: -1.45, z: -0.15, s: 0.88, phase: 5.4 }
+  { x: 0.0,  z: 0.0,  s: 1.32, phase: 0.0 },
+  { x: 1.05, z: 0.55, s: 1.02, phase: 1.2 },
+  { x: -0.98, z: 0.62, s: 1.08, phase: 2.4 },
+  { x: 0.72, z: -0.96, s: 1.04, phase: 3.6 },
+  { x: -0.82, z: -0.82, s: 0.98, phase: 4.8 }
 ];
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const esc = (v) => String(v ?? "").replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
 
-// Mapeamento validado matematicamente contra Source2Viewer-CLI glTF (erro < 3cm):
-// glTF X = Hammer Y * 0.0254 | glTF Y = Hammer Z * 0.0254 | glTF Z = Hammer X * 0.0254
 function sourceToThree(x, y, z = 0) {
   return {
     x: (Number(y) || 0) * SCALE,
@@ -65,7 +67,6 @@ function sourceToThree(x, y, z = 0) {
 
 function forwardFromAngles(yawDeg, pitchDeg = 0) {
   const yaw = ((Number(yawDeg) || 0) * Math.PI) / 180;
-  // No CS2, pitch positivo olha para baixo
   const pitch = (-(Number(pitchDeg) || 0) * Math.PI) / 180;
   const cp = Math.cos(pitch);
   return {
@@ -77,17 +78,398 @@ function forwardFromAngles(yawDeg, pitchDeg = 0) {
 
 function classifyWeaponProfile(weaponName) {
   const wpn = String(weaponName || "").toLowerCase();
-  if (/awp|ssg|scar|g3sg1/.test(wpn)) return { cat: "sniper", sub: wpn.includes("ssg") ? "scout" : "awp" };
-  if (/ak-?47|ak47/.test(wpn)) return { cat: "rifle", sub: "ak47" };
-  if (/m4a1|silencer/.test(wpn)) return { cat: "rifle", sub: "m4a1s" };
-  if (/m4a4|famas|galil|aug|sg 553|sg556|m249|negev/.test(wpn)) return { cat: "rifle", sub: "m4a4" };
-  if (/mp9|mac-?10|mp7|mp5|ump|p90|bizon|xm1014|mag-?7|nova|sawed/.test(wpn)) return { cat: "smg", sub: "smg" };
-  if (/deagle|desert eagle|revolver/.test(wpn)) return { cat: "pistol", sub: "deagle" };
-  if (/usp/.test(wpn)) return { cat: "pistol", sub: "usps" };
-  if (/glock|p2000|p250|tec|five|cz75|elite|hkp2000/.test(wpn)) return { cat: "pistol", sub: "pistol" };
-  if (/c4/.test(wpn)) return { cat: "knife", sub: "c4" };
-  if (/smoke|flash|hegrenade|molotov|incgrenade|decoy/.test(wpn)) return { cat: "knife", sub: "nade" };
-  return { cat: "knife", sub: "knife" };
+  if (/ssg/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "awp", sub: "ssg08", snd: "ssg08" };
+  if (/awp|scar|g3sg1/.test(wpn)) return { cat: "sniper", animCat: "rifle", fpSet: "awp", sub: "awp", snd: "awp" };
+  if (/ak-?47|ak47/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "ak", sub: "ak47", snd: "ak47" };
+  if (/m4a1-?s|m4a1.?silencer|silencer/.test(wpn) && /m4/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "m4a1_silencer", snd: "m4a1s" };
+  if (/m4a4|m4a1/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "m4a4", snd: "m4a4" };
+  if (/famas/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "famas", snd: "famas" };
+  if (/galil/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "ak", sub: "galilar", snd: "galil" };
+  if (/aug|sg 553|sg556|m249|negev/.test(wpn)) return { cat: "rifle", animCat: "rifle", fpSet: "m4a4", sub: "m4a4", snd: "m4a4" };
+  if (/mac-?10|mac10/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "mac10", snd: "mac10" };
+  if (/mp9|mp7|mp5|ump|p90|bizon|xm1014|mag-?7|nova|sawed/.test(wpn)) return { cat: "smg", animCat: "rifle", fpSet: "m4a4", sub: "mp9", snd: "smg" };
+  if (/deagle|desert eagle|revolver/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "deagle", sub: "deagle", snd: "deagle" };
+  if (/usp/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "usp_silencer", snd: "usp" };
+  if (/glock/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "glock", sub: "glock18", snd: "glock" };
+  if (/p250|p2000|hkp2000|tec|five|cz75|elite/.test(wpn)) return { cat: "pistol", animCat: "pistol", fpSet: "hkp", sub: "p250", snd: "p250" };
+  if (/c4/.test(wpn)) return { cat: "c4", animCat: "knife", fpSet: "c4", sub: "c4", snd: "knife_draw" };
+  if (/smoke/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "smokegrenade", snd: "knife_draw" };
+  if (/flash/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "flashbang", snd: "knife_draw" };
+  if (/hegrenade|high explosive/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "hegrenade", snd: "knife_draw" };
+  if (/molotov|incgrenade|incendiary/.test(wpn)) return { cat: "grenade", animCat: "knife", fpSet: "grenade", sub: "molotov", snd: "knife_draw" };
+  if (/karambit/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_karambit", snd: "knife_draw" };
+  if (/butterfly/.test(wpn)) return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife_butterfly", snd: "knife_draw" };
+  return { cat: "knife", animCat: "knife", fpSet: "knife", sub: "knife", snd: "knife_draw" };
+}
+
+// Offset oficial já assado em cada .glb pelo osso `weapon` em build-weapons.mjs!
+function getWeaponGripOffset() {
+  return [0, 0, 0];
+}
+
+function resolveWeapon3DKey(weaponName, side = "CT") {
+  const prof = classifyWeaponProfile(weaponName);
+  if (prof.sub === "knife") return side === "T" ? "knife_t" : "knife_ct";
+  return prof.sub;
+}
+
+// Carregador sob demanda das 22 armas 3D oficiais do CS2 (assets/weapons-3d/*.glb)
+// Preserva o pivot original da Valve (`raw`, para acoplar perfeitamente no osso `wpn`)
+// e também guarda `centered` (apoiado no chão para drops e granadas voando!).
+function loadWeapon3DModel(key) {
+  if (!key) return Promise.resolve(null);
+  if (WEAPON_3D_CACHE.has(key)) return Promise.resolve(WEAPON_3D_CACHE.get(key));
+  if (WEAPON_3D_PENDING.has(key)) return WEAPON_3D_PENDING.get(key);
+
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const urls = [`./assets/weapons-3d/${encodeURIComponent(key)}.glb?v=5`, `/api/weapons-3d/${encodeURIComponent(key)}.glb`];
+
+  const prom = (async () => {
+    for (const url of urls) {
+      try {
+        const gltf = await new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
+        const model = gltf.scene;
+        model.traverse((obj) => {
+          if (obj.isLight) { obj.visible = false; obj.intensity = 0; }
+          if (obj.isMesh) {
+            obj.frustumCulled = false;
+            obj.castShadow = false;
+            obj.receiveShadow = true;
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => {
+              if (!m) return;
+              if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+              if (m.roughness !== undefined) m.roughness = clamp(m.roughness, 0.30, 0.76);
+              if (m.metalness !== undefined) m.metalness = clamp(m.metalness, 0.14, 0.78);
+            });
+          }
+        });
+
+        // Versão raw: pivot exato do Source 2 (encaixe milimétrico no osso wpn!)
+        const raw = new THREE.Group();
+        raw.add(model);
+
+        // Versão centered: centrada para drops no chão e projéteis girando no ar
+        const centeredModel = model.clone(true);
+        const box = new THREE.Box3().setFromObject(centeredModel);
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        centeredModel.position.sub(center);
+        const centered = new THREE.Group();
+        centered.add(centeredModel);
+
+        const entry = { raw, centered };
+        WEAPON_3D_CACHE.set(key, entry);
+        WEAPON_3D_PENDING.delete(key);
+        return entry;
+      } catch {
+        // tenta fallback
+      }
+    }
+    WEAPON_3D_CACHE.set(key, null);
+    WEAPON_3D_PENDING.delete(key);
+    return null;
+  })();
+
+  WEAPON_3D_PENDING.set(key, prom);
+  return prom;
+}
+
+// ============================================================================
+// MOTOR DE ÁUDIO ESPACIAL 3D (WebAudio API + sons oficiais CS2)
+// ============================================================================
+const ALL_SOUND_KEYS = [
+  "ak47", "m4a4", "m4a1s", "awp", "ssg08", "famas", "galil", "glock", "usp",
+  "deagle", "p250", "smg", "mac10", "awp_zoom", "knife_draw", "reload",
+  "smoke", "flash", "he", "molotov", "c4_beep", "c4_plant", "c4_defuse",
+  "headshot", "step_stone1", "step_stone2", "step_sand1", "step_sand2"
+];
+
+class SpatialSoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.masterGain = null;
+    this.preloaded = false;
+    this.lastPlayedKeyAt = new Map();
+  }
+
+  _ensureCtx() {
+    if (!this.enabled) return null;
+    if (!this.ctx && typeof window !== "undefined") {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try {
+        this.ctx = new AC();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.44;
+        this.masterGain.connect(this.ctx.destination);
+      } catch {
+        return null;
+      }
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+    if (this.ctx && !this.preloaded) {
+      this.preloaded = true;
+      for (const k of ALL_SOUND_KEYS) this._loadSound(k);
+    }
+    return this.ctx;
+  }
+
+  setEnabled(on) {
+    this.enabled = Boolean(on);
+    if (this.masterGain) this.masterGain.gain.value = this.enabled ? 0.44 : 0;
+    if (this.enabled) this._ensureCtx();
+  }
+
+  _loadSound(key) {
+    if (SOUND_BUFFERS.has(key)) return Promise.resolve(SOUND_BUFFERS.get(key));
+    if (SOUND_PENDING.has(key)) return SOUND_PENDING.get(key);
+    const ctx = this.ctx;
+    if (!ctx) return Promise.resolve(null);
+    const p = fetch(`./assets/sounds-3d/${encodeURIComponent(key)}.wav?v=2`)
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((ab) => (ab ? ctx.decodeAudioData(ab) : null))
+      .then((decoded) => {
+        SOUND_BUFFERS.set(key, decoded || null);
+        SOUND_PENDING.delete(key);
+        return decoded || null;
+      })
+      .catch(() => {
+        SOUND_BUFFERS.set(key, null);
+        SOUND_PENDING.delete(key);
+        return null;
+      });
+    SOUND_PENDING.set(key, p);
+    return p;
+  }
+
+  playSpatial(key, worldPos, camera, volume = 0.85, maxDist = 76) {
+    if (!this.enabled || !key) return;
+    const ctx = this._ensureCtx();
+    if (!ctx || ctx.state !== "running") return;
+
+    const nowMs = performance.now();
+    const lastMs = this.lastPlayedKeyAt.get(key) || 0;
+    const minGap = key.startsWith("step_") ? 95 : 22;
+    if (nowMs - lastMs < minGap) return;
+    this.lastPlayedKeyAt.set(key, nowMs);
+
+    const buf = SOUND_BUFFERS.get(key);
+    if (!buf) {
+      this._loadSound(key);
+      return;
+    }
+
+    let gainVal = volume;
+    let panVal = 0;
+    if (worldPos && camera) {
+      const dx = worldPos.x - camera.position.x;
+      const dy = worldPos.y - camera.position.y;
+      const dz = worldPos.z - camera.position.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist > maxDist) return;
+      const atten = clamp(1 - dist / maxDist, 0.05, 1);
+      gainVal *= Math.pow(atten, 1.65);
+      if (dist > 0.6) {
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        panVal = clamp((dx * right.x + dz * right.z) / dist, -0.88, 0.88);
+      }
+    }
+    if (gainVal < 0.015) return;
+
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = 0.96 + Math.random() * 0.08;
+      const g = ctx.createGain();
+      g.gain.value = gainVal;
+      if (typeof ctx.createStereoPanner === "function") {
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = panVal;
+        src.connect(g);
+        g.connect(panner);
+        panner.connect(this.masterGain);
+      } else {
+        src.connect(g);
+        g.connect(this.masterGain);
+      }
+      src.start();
+    } catch { /* ignora erro de áudio */ }
+  }
+}
+
+// Cria material MeshBasicMaterial com expansão de vértices (Inverted-Hull) e suporte 100% nativo a SkinnedMesh 94 ossos!
+function createSkinnedSilhouetteMat({ colorHex, opacity, side, depthFunc, expand = 0, stencilNotEqual = true }) {
+  const mat = new THREE.MeshBasicMaterial({
+    color: colorHex,
+    transparent: true,
+    opacity,
+    side,
+    depthTest: true,
+    depthFunc,
+    depthWrite: false,
+    fog: false
+  });
+  if (stencilNotEqual) {
+    mat.stencilWrite = true;
+    mat.stencilRef = 1;
+    mat.stencilFunc = THREE.NotEqualStencilFunc;
+    mat.stencilFail = THREE.KeepStencilOp;
+    mat.stencilZFail = THREE.KeepStencilOp;
+    mat.stencilZPass = THREE.KeepStencilOp;
+  }
+  if (expand > 0) {
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>\ntransformed += objectNormal * ${expand.toFixed(4)};`
+      );
+    };
+    mat.customProgramCacheKey = () => `hltpc_outline_${expand.toFixed(4)}`;
+  }
+  return mat;
+}
+
+// ============================================================================
+// SHADERS GLSL CUSTOMIZADOS (X-Ray Fresnel + Smoke Volumétrica FBM Pool)
+// ============================================================================
+function createXrayOutlineMaterial(side) {
+  const isCt = side === "CT";
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uCoreColor: { value: new THREE.Color(isCt ? 0x2563eb : 0xd97706) },
+      uRimColor:  { value: new THREE.Color(isCt ? 0xc8e7ff : 0xfff3b0) },
+      uOpacity:   { value: 0.90 }
+    },
+    vertexShader: `
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vNormalV = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uCoreColor;
+      uniform vec3 uRimColor;
+      uniform float uOpacity;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      void main() {
+        float ndv = clamp(abs(dot(normalize(vNormalV), normalize(vViewDir))), 0.0, 1.0);
+        float rim = pow(1.0 - ndv, 2.0);
+        vec3 col = mix(uCoreColor, uRimColor, smoothstep(0.18, 0.80, rim));
+        float alpha = mix(0.24, 0.95, smoothstep(0.12, 0.76, rim)) * uOpacity;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthTest: true,
+    depthFunc: THREE.GreaterDepth,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: 12,
+    polygonOffsetUnits: 12,
+    side: THREE.FrontSide
+  });
+}
+
+function createVolumetricSmokeMaterial(tintHex = 0xdbe2ea) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime:    { value: 0 },
+      uSeed:    { value: 0 },
+      uOpacity: { value: 0.82 },
+      uSunDir:  { value: new THREE.Vector3(0.55, 0.76, 0.34).normalize() },
+      uLitCol:  { value: new THREE.Color(tintHex) },
+      uShadCol: { value: new THREE.Color(tintHex).multiplyScalar(0.58) }
+    },
+    vertexShader: `
+      uniform float uTime;
+      uniform float uSeed;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDir;
+      varying vec3 vLocalPos;
+      varying float vCamDist;
+      void main() {
+        float w = sin(position.x * 3.1 + uSeed + uTime * 0.42)
+                * cos(position.y * 2.7 - uTime * 0.32)
+                * sin(position.z * 3.3 + uSeed * 1.3);
+        vec3 displaced = position * (1.0 + w * 0.18);
+        vLocalPos = displaced;
+        vec4 worldPos = modelMatrix * vec4(displaced, 1.0);
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vec3 toCam = cameraPosition - worldPos.xyz;
+        vCamDist = length(toCam);
+        vViewDir = normalize(toCam);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uSeed;
+      uniform float uOpacity;
+      uniform vec3 uSunDir;
+      uniform vec3 uLitCol;
+      uniform vec3 uShadCol;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewDir;
+      varying vec3 vLocalPos;
+      varying float vCamDist;
+
+      float hash(vec3 p) {
+        p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+      float noise(vec3 x) {
+        vec3 i = floor(x);
+        vec3 f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+              mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+          mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+              mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
+          f.z
+        );
+      }
+      float fbm(vec3 p) {
+        float v = 0.0;
+        float a = 0.54;
+        for (int i = 0; i < 3; i++) {
+          v += a * noise(p);
+          p = p * 2.04 + vec3(1.7, -1.2, 0.9);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 n = normalize(vWorldNormal);
+        vec3 v = normalize(vViewDir);
+        float ndv = clamp(abs(dot(n, v)), 0.0, 1.0);
+        float edgeSoft = pow(smoothstep(0.16, 0.88, ndv), 1.32);
+        float nearFade = smoothstep(0.65, 2.2, vCamDist);
+        float puff = fbm(vLocalPos * 2.6 + vec3(uSeed, -uTime * 0.16, uSeed * 0.5));
+        float density = clamp(edgeSoft * (0.44 + puff * 0.82), 0.0, 1.0);
+        float lit = clamp(dot(n, uSunDir) * 0.5 + 0.52 + (puff - 0.5) * 0.35, 0.0, 1.0);
+        vec3 col = mix(uShadCol, uLitCol, lit);
+        float alpha = density * nearFade * uOpacity;
+        if (alpha < 0.02) discard;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide
+  });
 }
 
 function makeRadialCanvasTex(size, drawFn) {
@@ -105,32 +487,11 @@ function makeRadialCanvasTex(size, drawFn) {
 function getSharedFxAssets() {
   if (SHARED_FX) return SHARED_FX;
 
-  // 1) Textura de nuvem volumétrica para Smokes CS2 (múltiplos lóbulos suaves)
-  const smokeTex = makeRadialCanvasTex(128, (ctx, s) => {
-    const lobes = [
-      [0.50, 0.50, 0.46, 0.85],
-      [0.36, 0.44, 0.30, 0.58],
-      [0.64, 0.46, 0.31, 0.55],
-      [0.48, 0.34, 0.28, 0.52],
-      [0.52, 0.64, 0.30, 0.48]
-    ];
-    for (const [cx, cy, r, a] of lobes) {
-      const g = ctx.createRadialGradient(cx * s, cy * s, 2, cx * s, cy * s, r * s);
-      g.addColorStop(0.0, `rgba(226, 236, 246, ${a})`);
-      g.addColorStop(0.48, `rgba(196, 210, 224, ${a * 0.72})`);
-      g.addColorStop(0.82, `rgba(156, 174, 192, ${a * 0.22})`);
-      g.addColorStop(1.0, "rgba(148, 163, 184, 0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, s, s);
-    }
-  });
-
-  // 2) Chama animada de Molotov / Incendiária
   const flameTex = makeRadialCanvasTex(128, (ctx, s) => {
     const g = ctx.createRadialGradient(s * 0.5, s * 0.68, 4, s * 0.5, s * 0.52, s * 0.46);
-    g.addColorStop(0.0, "rgba(255, 250, 215, 0.98)");
-    g.addColorStop(0.28, "rgba(253, 186, 56, 0.88)");
-    g.addColorStop(0.62, "rgba(234, 88, 12, 0.52)");
+    g.addColorStop(0.0, "rgba(255, 250, 215, 0.96)");
+    g.addColorStop(0.28, "rgba(253, 186, 56, 0.85)");
+    g.addColorStop(0.62, "rgba(234, 88, 12, 0.50)");
     g.addColorStop(1.0, "rgba(185, 28, 28, 0)");
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -138,87 +499,62 @@ function getSharedFxAssets() {
     ctx.fill();
   });
 
-  // 3) Brasa no chão para Molotov
   const emberTex = makeRadialCanvasTex(128, (ctx, s) => {
     const g = ctx.createRadialGradient(s * 0.5, s * 0.5, 6, s * 0.5, s * 0.5, s * 0.48);
-    g.addColorStop(0.0, "rgba(251, 146, 60, 0.85)");
-    g.addColorStop(0.45, "rgba(234, 88, 12, 0.58)");
-    g.addColorStop(0.82, "rgba(124, 45, 18, 0.25)");
+    g.addColorStop(0.0, "rgba(251, 146, 60, 0.82)");
+    g.addColorStop(0.45, "rgba(234, 88, 12, 0.54)");
+    g.addColorStop(0.82, "rgba(124, 45, 18, 0.22)");
     g.addColorStop(1.0, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, s, s);
   });
 
-  // 4) Starburst para Muzzle Flash / Flashbang / HE
   const flashTex = makeRadialCanvasTex(128, (ctx, s) => {
     const c = s / 2;
     const g = ctx.createRadialGradient(c, c, 2, c, c, c * 0.92);
     g.addColorStop(0.0, "rgba(255, 255, 245, 1)");
-    g.addColorStop(0.22, "rgba(254, 240, 138, 0.92)");
+    g.addColorStop(0.22, "rgba(254, 240, 138, 0.90)");
     g.addColorStop(0.55, "rgba(251, 146, 60, 0.35)");
     g.addColorStop(1.0, "rgba(251, 146, 60, 0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, s, s);
-
     ctx.save();
     ctx.translate(c, c);
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
     for (let i = 0; i < 4; i += 1) {
       ctx.rotate(Math.PI / 4);
       ctx.beginPath();
-      ctx.ellipse(0, 0, c * 0.82, 3.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, c * 0.80, 3.0, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
   });
 
-  // 5) Sombra de contato suave sob os pés dos operadores
   const shadowTex = makeRadialCanvasTex(64, (ctx, s) => {
     const g = ctx.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
-    g.addColorStop(0.0, "rgba(0, 0, 0, 0.54)");
-    g.addColorStop(0.55, "rgba(0, 0, 0, 0.26)");
+    g.addColorStop(0.0, "rgba(0, 0, 0, 0.48)");
+    g.addColorStop(0.55, "rgba(0, 0, 0, 0.22)");
     g.addColorStop(1.0, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, s, s);
   });
 
-  // 6) Marcador de abate no chão (CT / TR)
-  const makeDeathTex = (stroke, glow) => makeRadialCanvasTex(128, (ctx, s) => {
-    const c = s / 2;
-    const g = ctx.createRadialGradient(c, c, 4, c, c, c * 0.85);
-    g.addColorStop(0.0, glow);
-    g.addColorStop(1.0, "rgba(0,0,0,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, s, s);
-
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 7;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(c - 22, c - 22);
-    ctx.lineTo(c + 22, c + 22);
-    ctx.moveTo(c + 22, c - 22);
-    ctx.lineTo(c - 22, c + 22);
-    ctx.stroke();
-
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(c, c, 44, 0, Math.PI * 2);
-    ctx.stroke();
-  });
-
   SHARED_FX = {
-    smokeTex,
     flameTex,
     emberTex,
     flashTex,
     shadowTex,
-    deathCtTex: makeDeathTex("rgba(96, 165, 250, 0.9)", "rgba(56, 189, 248, 0.35)"),
-    deathTTex: makeDeathTex("rgba(250, 204, 21, 0.9)", "rgba(245, 158, 11, 0.35)"),
-    unitCylinder: new THREE.CylinderGeometry(1, 1, 1, 8, 1, true),
+    // Materiais Skinned Silhouette (Stencil GPU -> ZERO vazamento sobre o corpo visível!)
+    visOutlineCtMat: createSkinnedSilhouetteMat({ colorHex: 0xd6ecff, opacity: 0.34, side: THREE.BackSide, depthFunc: THREE.LessEqualDepth, expand: 0.013, stencilNotEqual: true }),
+    visOutlineTMat:  createSkinnedSilhouetteMat({ colorHex: 0xffe8a3, opacity: 0.34, side: THREE.BackSide, depthFunc: THREE.LessEqualDepth, expand: 0.013, stencilNotEqual: true }),
+    xrayFillCtMat:   createSkinnedSilhouetteMat({ colorHex: 0x2563eb, opacity: 0.62, side: THREE.FrontSide, depthFunc: THREE.GreaterDepth, expand: 0.0, stencilNotEqual: true }),
+    xrayFillTMat:    createSkinnedSilhouetteMat({ colorHex: 0xd97706, opacity: 0.62, side: THREE.FrontSide, depthFunc: THREE.GreaterDepth, expand: 0.0, stencilNotEqual: true }),
+    xrayRimCtMat:    createSkinnedSilhouetteMat({ colorHex: 0xbae6fd, opacity: 0.92, side: THREE.BackSide, depthFunc: THREE.GreaterDepth, expand: 0.022, stencilNotEqual: true }),
+    xrayRimTMat:     createSkinnedSilhouetteMat({ colorHex: 0xfef08a, opacity: 0.92, side: THREE.BackSide, depthFunc: THREE.GreaterDepth, expand: 0.022, stencilNotEqual: true }),
+    unitCylinder: new THREE.CylinderGeometry(1, 1, 1, 6, 1, true),
     unitPlane: new THREE.PlaneGeometry(1, 1),
-    unitSphere: new THREE.SphereGeometry(1, 14, 10),
-    unitIco: new THREE.IcosahedronGeometry(1, 2),
+    unitSphere: new THREE.SphereGeometry(1, 12, 10),
+    smokeSphere: new THREE.SphereGeometry(1, 18, 14),
     unitRing: new THREE.RingGeometry(0.74, 1.0, 28)
   };
   return SHARED_FX;
@@ -234,8 +570,8 @@ function createSkyDome(topHex, horizonHex) {
   const bot = hor.clone().multiplyScalar(0.55);
   const grad = ctx.createLinearGradient(0, 0, 0, 128);
   grad.addColorStop(0.0, `#${top.getHexString()}`);
-  grad.addColorStop(0.46, `#${hor.getHexString()}`);
-  grad.addColorStop(0.54, `#${hor.getHexString()}`);
+  grad.addColorStop(0.45, `#${hor.getHexString()}`);
+  grad.addColorStop(0.55, `#${hor.getHexString()}`);
   grad.addColorStop(1.0, `#${bot.getHexString()}`);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 4, 128);
@@ -255,7 +591,7 @@ function buildProceduralEnvMap(renderer, atmo) {
     dome.scale.setScalar(0.2);
     envScene.add(dome);
     const sunBulb = new THREE.Mesh(
-      new THREE.SphereGeometry(3.2, 10, 8),
+      new THREE.SphereGeometry(3.5, 10, 8),
       new THREE.MeshBasicMaterial({ color: atmo.sunColor })
     );
     sunBulb.position.set(atmo.sunPos[0] * 0.4, atmo.sunPos[1] * 0.4, atmo.sunPos[2] * 0.4);
@@ -273,198 +609,24 @@ function buildProceduralEnvMap(renderer, atmo) {
   }
 }
 
-function makeNameTagTexture(name, side, hp) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 60;
-  const ctx = canvas.getContext("2d");
-  const isCt = side === "CT";
-  ctx.clearRect(0, 0, 256, 60);
-
-  // Pill translúcida estilo broadcast CS2
-  ctx.fillStyle = isCt ? "rgba(13, 30, 58, 0.88)" : "rgba(68, 42, 11, 0.90)";
-  ctx.strokeStyle = isCt ? "rgba(96, 165, 250, 0.94)" : "rgba(245, 185, 53, 0.94)";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.roundRect(6, 6, 244, 48, 10);
-  ctx.fill();
-  ctx.stroke();
-
-  // Barra de HP integrada na base da tag
-  const hpRatio = clamp((Number(hp) || 0) / 100, 0, 1);
-  ctx.fillStyle = "rgba(255,255,255,0.12)";
-  ctx.fillRect(16, 46, 224, 4);
-  ctx.fillStyle = hp > 45 ? (isCt ? "#60a5fa" : "#fbbf24") : "#f87171";
-  ctx.fillRect(16, 46, Math.round(224 * hpRatio), 4);
-
-  ctx.fillStyle = "#f8fafc";
-  ctx.font = "700 21px Barlow, system-ui, sans-serif";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText(String(name || "Jogador").slice(0, 13), 18, 27);
-
-  ctx.fillStyle = hp > 45 ? "#e2e8f0" : "#fca5a5";
-  ctx.font = "700 19px 'Chakra Petch', system-ui, sans-serif";
-  ctx.textAlign = "right";
-  ctx.fillText(`${Math.max(0, Math.round(hp || 0))}`, 238, 27);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.minFilter = THREE.LinearFilter;
-  return tex;
-}
-
 // ============================================================================
-// VIEWMODEL 1ª PESSOA (CS2-style: mãos com luvas CT/TR + arma detalhada + flash)
-// Renderizado em cena dedicada (clearDepth) para NUNCA clippar nas paredes!
+// VIEWMODEL 1ª PESSOA OFICIAL DO CS2 (fp_ct.glb / fp_t.glb com AnimationMixer!)
 // ============================================================================
-function buildFirstPersonViewmodel() {
+function buildOfficialFirstPersonRig() {
   const fx = getSharedFxAssets();
   const pivot = new THREE.Group();
   const swayGroup = new THREE.Group();
   pivot.add(swayGroup);
 
-  const metalDark = new THREE.MeshStandardMaterial({ color: 0x1e242e, roughness: 0.34, metalness: 0.72 });
-  const metalMid  = new THREE.MeshStandardMaterial({ color: 0x384152, roughness: 0.38, metalness: 0.62 });
-  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.22, metalness: 0.88 });
-  const woodMat   = new THREE.MeshStandardMaterial({ color: 0x7c4623, roughness: 0.62, metalness: 0.06 });
-  const awpGreen  = new THREE.MeshStandardMaterial({ color: 0x3b5237, roughness: 0.48, metalness: 0.22 });
-  const glassMat  = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.1, metalness: 0.9, emissive: 0x082f49, emissiveIntensity: 0.5 });
-  const bladeMat  = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.92 });
-  const c4Mat     = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.65, metalness: 0.25 });
-  const nadeMat   = new THREE.MeshStandardMaterial({ color: 0x3f4e3c, roughness: 0.55, metalness: 0.35 });
+  // Slot onde entra o esqueleto oficial fp_ct.glb / fp_t.glb (luvas + braços animados CS2)
+  const fpRigContainer = new THREE.Group();
+  swayGroup.add(fpRigContainer);
 
-  // Materiais dinâmicos das luvas / mangas (atualizados por lado CT vs TR)
-  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x263850, roughness: 0.82, metalness: 0.06 });
-  const gloveMat  = new THREE.MeshStandardMaterial({ color: 0x161b24, roughness: 0.68, metalness: 0.12 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.48, metalness: 0.2 });
+  // Fallback instantâneo (só enquanto fp_ct.glb baixa nos primeiros ~200ms)
+  const fallbackAnchor = new THREE.Group();
+  fallbackAnchor.position.set(0.11, -0.15, -0.37);
+  swayGroup.add(fallbackAnchor);
 
-  // Braços/mãos em 1ª pessoa (lado direito segurando punho, esquerdo apoiando guarda-mão)
-  const arms = new THREE.Group();
-  const rForearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.26, 5, 10), sleeveMat);
-  rForearm.position.set(0.28, -0.27, -0.22);
-  rForearm.rotation.set(1.18, -0.22, 0.32);
-  const rGlove = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.072, 0.10), gloveMat);
-  rGlove.position.set(0.21, -0.20, -0.34);
-  const rCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.025, 10), accentMat);
-  rCuff.position.set(0.245, -0.23, -0.28);
-  rCuff.rotation.set(1.18, -0.22, 0.32);
-
-  const lForearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.28, 5, 10), sleeveMat);
-  lForearm.position.set(-0.04, -0.29, -0.34);
-  lForearm.rotation.set(1.12, 0.48, -0.45);
-  const lGlove = new THREE.Mesh(new THREE.BoxGeometry(0.076, 0.065, 0.11), gloveMat);
-  lGlove.position.set(0.14, -0.20, -0.52);
-  const lCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.025, 10), accentMat);
-  lCuff.position.set(0.04, -0.24, -0.42);
-  lCuff.rotation.set(1.12, 0.48, -0.45);
-
-  arms.add(rForearm, rGlove, rCuff, lForearm, lGlove, lCuff);
-  swayGroup.add(arms);
-
-  const weaponAnchor = new THREE.Group();
-  weaponAnchor.position.set(0.21, -0.17, -0.44);
-  swayGroup.add(weaponAnchor);
-
-  const addBox = (parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z);
-    m.rotation.set(rx, ry, rz);
-    parent.add(m);
-    return m;
-  };
-  const addCyl = (parent, rt, rb, h, mat, x, y, z, rx = Math.PI / 2) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 10), mat);
-    m.position.set(x, y, z);
-    m.rotation.x = rx;
-    parent.add(m);
-    return m;
-  };
-
-  // AK-47
-  const ak47 = new THREE.Group();
-  addBox(ak47, 0.052, 0.072, 0.34, metalDark, 0, 0, 0.02);
-  addBox(ak47, 0.046, 0.064, 0.22, woodMat, 0, -0.015, 0.26, -0.08);
-  addBox(ak47, 0.048, 0.058, 0.22, woodMat, 0, 0.002, -0.24);
-  addCyl(ak47, 0.012, 0.014, 0.28, metalDark, 0, 0.012, -0.44);
-  addCyl(ak47, 0.010, 0.010, 0.16, metalMid, 0, 0.036, -0.29);
-  addBox(ak47, 0.012, 0.038, 0.016, metalDark, 0, 0.034, -0.52); // massa de mira
-  addBox(ak47, 0.034, 0.15, 0.056, metalMid, 0, -0.095, -0.08, 0.28); // carregador curvo
-  addBox(ak47, 0.036, 0.09, 0.044, woodMat, 0, -0.07, 0.12, -0.26);
-  weaponAnchor.add(ak47);
-
-  // M4A1-S (silenciada)
-  const m4a1s = new THREE.Group();
-  addBox(m4a1s, 0.054, 0.074, 0.34, metalDark, 0, 0, 0.02);
-  addBox(m4a1s, 0.052, 0.026, 0.18, metalMid, 0, 0.048, 0.03); // alça/trilho
-  addBox(m4a1s, 0.050, 0.058, 0.24, metalMid, 0, 0.006, -0.24);
-  addCyl(m4a1s, 0.022, 0.022, 0.28, metalDark, 0, 0.010, -0.50); // silenciador
-  addBox(m4a1s, 0.032, 0.13, 0.052, metalMid, 0, -0.088, -0.06, 0.12);
-  weaponAnchor.add(m4a1s);
-
-  // M4A4 / Rifles genéricos
-  const m4a4 = new THREE.Group();
-  addBox(m4a4, 0.056, 0.076, 0.34, metalDark, 0, 0, 0.02);
-  addBox(m4a4, 0.044, 0.020, 0.32, metalMid, 0, 0.046, -0.06);
-  addBox(m4a4, 0.054, 0.062, 0.24, metalMid, 0, 0.006, -0.24);
-  addCyl(m4a4, 0.013, 0.015, 0.22, metalDark, 0, 0.012, -0.44);
-  addBox(m4a4, 0.034, 0.14, 0.055, metalMid, 0, -0.09, -0.06, 0.14);
-  weaponAnchor.add(m4a4);
-
-  // AWP / Scout
-  const awp = new THREE.Group();
-  addBox(awp, 0.056, 0.076, 0.56, awpGreen, 0, -0.004, -0.06);
-  addCyl(awp, 0.015, 0.018, 0.44, metalDark, 0, 0.014, -0.52);
-  addCyl(awp, 0.026, 0.022, 0.26, metalDark, 0, 0.076, -0.04); // luneta
-  addCyl(awp, 0.021, 0.021, 0.012, glassMat, 0, 0.076, 0.092); // lente ocular
-  addBox(awp, 0.038, 0.09, 0.064, metalDark, 0, -0.065, -0.04);
-  weaponAnchor.add(awp);
-
-  // SMG
-  const smg = new THREE.Group();
-  addBox(smg, 0.052, 0.078, 0.28, metalDark, 0, 0.004, -0.02);
-  addCyl(smg, 0.014, 0.014, 0.14, metalMid, 0, 0.012, -0.22);
-  addBox(smg, 0.030, 0.16, 0.040, metalMid, 0, -0.09, -0.04, 0.08);
-  weaponAnchor.add(smg);
-
-  // Deagle (cromada!)
-  const deagle = new THREE.Group();
-  addBox(deagle, 0.044, 0.056, 0.26, chromeMat, 0, 0.018, -0.06);
-  addBox(deagle, 0.040, 0.092, 0.054, metalDark, 0, -0.045, 0.03, -0.22);
-  weaponAnchor.add(deagle);
-
-  // USP-S (silenciada)
-  const usps = new THREE.Group();
-  addBox(usps, 0.038, 0.046, 0.21, metalMid, 0, 0.016, -0.03);
-  addCyl(usps, 0.016, 0.016, 0.18, metalDark, 0, 0.018, -0.22);
-  addBox(usps, 0.034, 0.085, 0.048, metalDark, 0, -0.042, 0.04, -0.2);
-  weaponAnchor.add(usps);
-
-  // Pistola padrão (Glock / P250 / Tec-9)
-  const pistol = new THREE.Group();
-  addBox(pistol, 0.038, 0.046, 0.21, metalDark, 0, 0.016, -0.04);
-  addBox(pistol, 0.034, 0.085, 0.048, metalMid, 0, -0.042, 0.04, -0.22);
-  weaponAnchor.add(pistol);
-
-  // Faca tática
-  const knife = new THREE.Group();
-  addBox(knife, 0.026, 0.032, 0.11, metalDark, -0.02, -0.02, -0.02, 0.25, -0.45, 0.3);
-  addBox(knife, 0.008, 0.034, 0.18, bladeMat, -0.05, 0.01, -0.15, 0.22, -0.42, 0.35);
-  weaponAnchor.add(knife);
-
-  // Utilitária na mão
-  const nade = new THREE.Group();
-  addCyl(nade, 0.038, 0.038, 0.11, nadeMat, -0.02, -0.01, -0.04, 0.15);
-  addBox(nade, 0.022, 0.034, 0.022, metalMid, -0.02, 0.055, -0.04);
-  weaponAnchor.add(nade);
-
-  // C4 na mão
-  const c4 = new THREE.Group();
-  addBox(c4, 0.16, 0.09, 0.11, c4Mat, -0.04, -0.03, -0.04, 0.35, -0.2, 0.08);
-  addBox(c4, 0.05, 0.03, 0.01, new THREE.MeshBasicMaterial({ color: 0xef4444 }), -0.04, 0.01, 0.015, 0.35, -0.2, 0.08);
-  weaponAnchor.add(c4);
-
-  // Muzzle flash sprite na ponta do cano
   const muzzleMat = new THREE.SpriteMaterial({
     map: fx.flashTex,
     transparent: true,
@@ -473,25 +635,25 @@ function buildFirstPersonViewmodel() {
     depthWrite: false
   });
   const muzzle = new THREE.Sprite(muzzleMat);
-  muzzle.position.set(0, 0.015, -0.62);
-  muzzle.scale.set(0.32, 0.32, 1);
-  weaponAnchor.add(muzzle);
-
-  const variants = { ak47, m4a1s, m4a4, awp, scout: awp, smg, deagle, usps, pistol, knife, nade, c4 };
-  for (const [k, g] of Object.entries(variants)) g.visible = k === "ak47";
+  muzzle.position.set(0.14, -0.10, -0.68);
+  muzzle.scale.set(0.28, 0.28, 1);
+  swayGroup.add(muzzle);
 
   return {
     pivot,
     swayGroup,
-    weaponAnchor,
-    variants,
+    fpRigContainer,
+    fallbackAnchor,
     muzzle,
     muzzleMat,
-    sleeveMat,
-    gloveMat,
-    accentMat,
-    activeSub: "ak47",
+    rigsBySide: new Map(), // side -> { root, mixer, actions, wpnBone, weaponSlot, curActionName }
     activeSide: "",
+    activeWeaponKey: "",
+    activeFpSet: "",
+    lastEquipTick: -1,
+    lastFireTick: -1,
+    lastReloadTick: -1,
+    oneshotUntil: 0,
     bobPhase: 0,
     recoil: 0,
     swayX: 0,
@@ -501,276 +663,114 @@ function buildFirstPersonViewmodel() {
   };
 }
 
-function buildWeaponMeshes() {
-  const metalDark = new THREE.MeshStandardMaterial({ color: 0x262c36, roughness: 0.38, metalness: 0.62 });
-  const metalMid = new THREE.MeshStandardMaterial({ color: 0x3b4452, roughness: 0.44, metalness: 0.48 });
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x6e4427, roughness: 0.68, metalness: 0.05 });
-  const awpGreen = new THREE.MeshStandardMaterial({ color: 0x3f543b, roughness: 0.52, metalness: 0.18 });
-  const bladeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.22, metalness: 0.84 });
-
-  const root = new THREE.Group();
-  root.position.set(0.24, 1.24, 0.15);
-
-  const rifle = new THREE.Group();
-  const rBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.085, 0.055), metalDark);
-  rBody.position.set(0.06, 0, 0);
-  const rStock = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.095, 0.048), woodMat);
-  rStock.position.set(-0.22, -0.015, 0);
-  const rGuard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.068, 0.052), metalMid);
-  rGuard.position.set(0.32, 0.005, 0);
-  const rBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.28, 8), metalDark);
-  rBarrel.rotation.z = Math.PI / 2;
-  rBarrel.position.set(0.50, 0.015, 0);
-  const rMag = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.17, 0.038), metalMid);
-  rMag.position.set(0.14, -0.10, 0);
-  rMag.rotation.z = 0.22;
-  rifle.add(rBody, rStock, rGuard, rBarrel, rMag);
-  root.add(rifle);
-
-  const sniper = new THREE.Group();
-  const sChassis = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.09, 0.06), awpGreen);
-  sChassis.position.set(0.04, 0, 0);
-  const sBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.54, 8), metalDark);
-  sBarrel.rotation.z = Math.PI / 2;
-  sBarrel.position.set(0.58, 0.018, 0);
-  const sScope = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.28, 10), metalDark);
-  sScope.rotation.z = Math.PI / 2;
-  sScope.position.set(0.12, 0.085, 0);
-  const sMag = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.11, 0.045), metalDark);
-  sMag.position.set(0.12, -0.075, 0);
-  sniper.add(sChassis, sBarrel, sScope, sMag);
-  sniper.visible = false;
-  root.add(sniper);
-
-  const smg = new THREE.Group();
-  const mBody = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.055), metalDark);
-  mBody.position.set(0.05, 0, 0);
-  const mBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.14, 8), metalMid);
-  mBarrel.rotation.z = Math.PI / 2;
-  mBarrel.position.set(0.26, 0.01, 0);
-  const mMag = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.18, 0.036), metalMid);
-  mMag.position.set(0.06, -0.10, 0);
-  smg.add(mBody, mBarrel, mMag);
-  smg.visible = false;
-  root.add(smg);
-
-  const pistol = new THREE.Group();
-  const pSlide = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.055, 0.038), metalMid);
-  pSlide.position.set(0.14, 0.02, 0);
-  const pGrip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.035), metalDark);
-  pGrip.position.set(0.06, -0.04, 0);
-  pGrip.rotation.z = 0.25;
-  pistol.add(pSlide, pGrip);
-  pistol.visible = false;
-  root.add(pistol);
-
-  const knife = new THREE.Group();
-  const kHandle = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.03, 0.025), metalDark);
-  kHandle.position.set(0.06, -0.02, 0);
-  const kBlade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.022, 0.01), bladeMat);
-  kBlade.position.set(0.18, -0.015, 0);
-  knife.add(kHandle, kBlade);
-  knife.visible = false;
-  root.add(knife);
-
-  return { root, variants: { rifle, sniper, smg, pistol, knife } };
+function resolveFpAnimName(fpSet, actionType, side) {
+  if (fpSet === "knife") {
+    const suf = side === "T" ? "default_t" : "knife";
+    if (actionType === "draw") return `draw_${suf}`;
+    return `idle_${suf}`;
+  }
+  if (fpSet === "grenade") {
+    if (actionType === "draw") return "draw_grenade";
+    if (actionType === "shoot") return "throw_overhand_grenade";
+    return "idle_grenade";
+  }
+  if (fpSet === "c4") {
+    if (actionType === "draw") return "draw_c4";
+    if (actionType === "plant") return "plant_c4";
+    return "idle_c4";
+  }
+  if (actionType === "shoot") return `shoot1_${fpSet}`;
+  if (actionType === "reload") return `reload_${fpSet}`;
+  if (actionType === "draw") return `draw_${fpSet}`;
+  return `idle_${fpSet}`;
 }
 
-function createOperatorMesh(side) {
+function createOperatorBundle(side) {
   const fx = getSharedFxAssets();
   const isCt = side === "CT";
-  const uniformColor = isCt ? 0x2c3f58 : 0x5c4c3a;
-  const pantsColor   = isCt ? 0x223042 : 0x3f3932;
-  const vestColor    = isCt ? 0x1c2532 : 0x2c251f;
-  const accentColor  = isCt ? 0x3b82f6 : 0xf59e0b;
-  const skinColor    = isCt ? 0xcfa98b : 0xc69d7e;
-  const bootColor    = 0x1a1e24;
-  const xrayColor    = isCt ? 0x38bdf8 : 0xfbbf24;
+  const accentColor = isCt ? 0x3b82f6 : 0xf59e0b;
+  const xrayColor = isCt ? 0x38bdf8 : 0xfbbf24;
 
   const group = new THREE.Group();
-  const bodyRoot = new THREE.Group();
-  group.add(bodyRoot);
+  group.rotation.order = "YXZ";
 
-  const uniformMat = new THREE.MeshStandardMaterial({ color: uniformColor, roughness: 0.78, metalness: 0.08 });
-  const pantsMat   = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.84, metalness: 0.05 });
-  const vestMat    = new THREE.MeshStandardMaterial({ color: vestColor, roughness: 0.68, metalness: 0.16 });
-  const accentMat  = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.50, metalness: 0.15 });
-  const skinMat    = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.78, metalness: 0.02 });
-  const bootMat    = new THREE.MeshStandardMaterial({ color: bootColor, roughness: 0.82, metalness: 0.12 });
-  const gearMat    = new THREE.MeshStandardMaterial({ color: 0x141920, roughness: 0.45, metalness: 0.40 });
+  // Fallback discreto só nos primeiros ~150ms antes de ct.glb/t.glb carregar
+  const fallbackRoot = new THREE.Group();
+  const uMat = new THREE.MeshStandardMaterial({ color: isCt ? 0x2c3f58 : 0x5c4c3a, roughness: 0.82, metalness: 0.06 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.72, 6, 10), uMat);
+  torso.position.y = 0.92;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), uMat);
+  head.position.y = 1.58;
+  fallbackRoot.add(torso, head);
+  group.add(fallbackRoot);
 
-  const makeLeg = (zOffset) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(0, 0.84, zOffset);
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.30, 5, 10), pantsMat);
-    thigh.position.set(0, -0.22, 0);
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.30, 5, 10), pantsMat);
-    shin.position.set(-0.01, -0.58, 0);
-    const kneePad = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.11), vestMat);
-    kneePad.position.set(0.06, -0.42, 0);
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.12), bootMat);
-    boot.position.set(0.04, -0.78, 0);
-    pivot.add(thigh, shin, kneePad, boot);
-    return pivot;
-  };
-  const leftLeg = makeLeg(-0.115);
-  const rightLeg = makeLeg(0.115);
-  bodyRoot.add(leftLeg, rightLeg);
-
-  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.36), pantsMat);
-  pelvis.position.set(0, 0.88, 0);
-  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.075, 0.38), vestMat);
-  belt.position.set(0, 0.96, 0);
-  bodyRoot.add(pelvis, belt);
-
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.50, 0.40), uniformMat);
-  torso.position.set(0, 1.22, 0);
-  const vestFront = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.40, 0.34), vestMat);
-  vestFront.position.set(0.01, 1.23, 0);
-  const chestStripe = new THREE.Mesh(new THREE.BoxGeometry(0.315, 0.06, 0.28), accentMat);
-  chestStripe.position.set(0.01, 1.33, 0);
-  const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.26), vestMat);
-  backpack.position.set(-0.17, 1.24, 0);
-  bodyRoot.add(torso, vestFront, chestStripe, backpack);
-
-  const leftShoulder = new THREE.Mesh(new THREE.SphereGeometry(0.092, 10, 8), accentMat);
-  leftShoulder.position.set(0.02, 1.41, -0.24);
-  const rightShoulder = new THREE.Mesh(new THREE.SphereGeometry(0.092, 10, 8), accentMat);
-  rightShoulder.position.set(0.02, 1.41, 0.24);
-
-  const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.34, 4, 8), uniformMat);
-  leftArm.position.set(0.19, 1.29, -0.13);
-  leftArm.rotation.set(0.55, 0, -0.82);
-
-  const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.32, 4, 8), uniformMat);
-  rightArm.position.set(0.16, 1.28, 0.21);
-  rightArm.rotation.set(-0.22, 0, -0.95);
-  bodyRoot.add(leftShoulder, rightShoulder, leftArm, rightArm);
-
-  const headGroup = new THREE.Group();
-  headGroup.position.set(0.02, 1.59, 0);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.075, 0.11, 10), isCt ? vestMat : skinMat);
-  neck.position.set(0, -0.07, 0);
-  headGroup.add(neck);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.138, 14, 12), isCt ? gearMat : skinMat);
-  headGroup.add(head);
-
-  if (isCt) {
-    const helmet = new THREE.Mesh(
-      new THREE.SphereGeometry(0.156, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
-      uniformMat
-    );
-    helmet.position.set(-0.005, 0.015, 0);
-    const helmetBand = new THREE.Mesh(new THREE.CylinderGeometry(0.157, 0.157, 0.032, 14), accentMat);
-    helmetBand.position.set(-0.005, 0.025, 0);
-    const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.19), gearMat);
-    goggles.position.set(0.10, 0.02, 0);
-    headGroup.add(helmet, helmetBand, goggles);
-  } else {
-    const mask = new THREE.Mesh(
-      new THREE.SphereGeometry(0.144, 12, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55),
-      vestMat
-    );
-    const headband = new THREE.Mesh(new THREE.CylinderGeometry(0.146, 0.146, 0.048, 14), accentMat);
-    headband.position.set(0, 0.055, 0);
-    const shades = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.042, 0.18), gearMat);
-    shades.position.set(0.10, 0.02, 0);
-    headGroup.add(mask, headband, shades);
-  }
-  bodyRoot.add(headGroup);
-
-  const weapons = buildWeaponMeshes();
-  bodyRoot.add(weapons.root);
-
-  // Sombra suave de contato sob os pés (ancora o modelo no piso sem custo de shadowMap!)
+  // Sombra de contato macia nos pés (zero custo de shadowMap!)
   const contactShadow = new THREE.Mesh(
     fx.unitPlane,
     new THREE.MeshBasicMaterial({ map: fx.shadowTex, transparent: true, depthWrite: false })
   );
   contactShadow.rotation.x = -Math.PI / 2;
-  contactShadow.scale.set(1.05, 1.05, 1);
+  contactShadow.scale.set(0.95, 0.95, 1);
   contactShadow.position.y = 0.025;
   group.add(contactShadow);
 
-  // Anel tático discreto no chão
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.30, 0.37, 24),
-    new THREE.MeshBasicMaterial({ color: accentColor, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.032;
-  group.add(ring);
-
-  // Linha de visão tática (laser suave em Câmera Livre / Órbita)
+  // Linha de visão tática (só em Câmera Livre / Órbita)
   const sightlineMat = new THREE.MeshBasicMaterial({
     color: xrayColor,
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.24,
     depthWrite: false,
     blending: THREE.AdditiveBlending
   });
-  const sightline = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.022, 6.5, 6, 1, true), sightlineMat);
+  const sightline = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.020, 5.8, 6, 1, true), sightlineMat);
   sightline.rotation.z = -Math.PI / 2;
-  sightline.position.set(3.55, 1.48, 0);
+  sightline.position.set(3.1, 1.48, 0);
   sightline.visible = false;
   group.add(sightline);
 
-  // Silhueta X-Ray estilo CS2 GOTV: SÓ aparece atrás de paredes (depthFunc = GreaterDepth)
-  const xrayMat = new THREE.MeshBasicMaterial({
-    color: xrayColor,
-    transparent: true,
-    opacity: 0.48,
-    depthTest: true,
-    depthFunc: THREE.GreaterDepth,
-    depthWrite: false
-  });
+  // Grupo X-Ray (será preenchido com a silhueta SkinnedMesh real do SAS/Phoenix controlada por Stencil!)
   const xrayGroup = new THREE.Group();
-  const xrTorso = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.56, 0.42), xrayMat);
-  xrTorso.position.set(0, 1.18, 0);
-  xrTorso.renderOrder = 20;
-  const xrHead = new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 8), xrayMat);
-  xrHead.position.set(0.02, 1.59, 0);
-  xrHead.renderOrder = 20;
-  const xrLegL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.62, 4, 6), xrayMat);
-  xrLegL.position.set(0, 0.46, -0.115);
-  xrLegL.renderOrder = 20;
-  const xrLegR = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.62, 4, 6), xrayMat);
-  xrLegR.position.set(0, 0.46, 0.115);
-  xrLegR.renderOrder = 20;
-  xrayGroup.add(xrTorso, xrHead, xrLegL, xrLegR);
   group.add(xrayGroup);
+  const visOutlineGroup = new THREE.Group();
+  group.add(visOutlineGroup);
 
-  // Nametag 3D
-  const spriteMat = new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false });
-  const sprite = new THREE.Sprite(spriteMat);
-  sprite.position.set(0, 2.22, 0);
-  sprite.scale.set(2.05, 0.48, 1);
-  sprite.renderOrder = 25;
-  group.add(sprite);
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.26, 0.32, 24),
+    new THREE.MeshBasicMaterial({ color: accentColor, side: THREE.DoubleSide, transparent: true, opacity: 0.55, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.03;
+  group.add(ring);
 
   return {
     group,
-    bodyRoot,
+    bodyRoot: fallbackRoot,
     customAgentSlot: null,
-    leftLeg,
-    rightLeg,
-    headGroup,
-    weapons,
-    sightline,
+    mixer: null,
+    actions: new Map(),
+    activeAnimName: "",
+    wpnBone: null,
+    spineBone: null,
+    weaponHolder: null,
+    current3DWeaponKey: "",
     xrayGroup,
-    sprite,
-    spriteMat,
-    lastTagSig: "",
-    lastWeaponCat: "rifle",
+    visOutlineGroup,
+    contactShadow,
+    ring,
+    sightline,
     lastFloorY: 0,
     lastWorldX: null,
     lastWorldZ: null,
+    velX: 0,
+    velZ: 0,
     lastSpeed: 0,
-    walkPhase: 0,
+    lastHammerSpeed: 0,
+    stepAccum: 0,
+    stepToggle: false,
     smoothedYaw: 0,
     smoothedPitch: 0,
-    hasInitAngles: false
+    hasInitAngles: false,
+    side
   };
 }
 
@@ -786,7 +786,8 @@ export class Demo3DEngine {
 
     this.viewMode = "3d"; // "3d" | "multi"
     this.camMode = "director"; // "director" | "pov" | "free" | "orbit"
-    this.multiLayout = "2x2"; // "2x1" | "2x2"
+    this.multiLayout = "2x2";
+    this.quality = "high";
     this.focusedPlayerKey = "";
     this.multiSlots = ["auto", "auto", "auto", "auto"];
     this.resolvedMultiKeys = ["", "", "", ""];
@@ -796,6 +797,7 @@ export class Demo3DEngine {
     this.showSightlines = true;
     this.showViewmodel = true;
     this.showKeys = true;
+    this.soundEnabled = true;
     this.currentFov = BASE_FOV;
     this.disposed = false;
     this.mapLoaded = false;
@@ -805,40 +807,51 @@ export class Demo3DEngine {
     this.raycaster = new THREE.Raycaster();
     this.downDir = new THREE.Vector3(0, -1, 0);
 
-    // Estado do Auto-Diretor (GOTV Broadcast Observer)
+    // Áudio espacial + controle de ticks já tocados
+    this.sound = new SpatialSoundEngine();
+    this.lastAudioTick = -1;
+    this.lastAudioRound = -1;
+    this.lastC4BeepSec = -1;
+
+    // Medidor de FPS em tempo real
+    this._fpsFrames = 0;
+    this._fpsAccum = 0;
+    this.measuredFps = 60;
+
+    // Auto-Diretor
     this.directorLockUntil = -1;
     this.directorLastRoundNum = -1;
     this.directorReason = "";
 
-    // Feedback visual 1ª pessoa (dano, kill confirm, flash)
+    // Feedback 1ª pessoa
     this.lastPovHp = null;
     this.lastPovKey = "";
+    this.lastPovScoped = false;
     this.damageFlashAlpha = 0;
     this.lastKillToastTick = -1;
-    this.killToastUntil = 0;
 
-    // Estado da câmera livre / órbita
-    this.freeCam = {
-      pos: new THREE.Vector3(0, 26, 26),
-      yaw: 0,
-      pitch: -0.68,
-      moveSpeed: 18
-    };
-    this.orbit = {
-      yaw: 0.7,
-      pitch: 0.58,
-      dist: 9.5
-    };
+    // Câmera livre / órbita
+    this.freeCam = { pos: new THREE.Vector3(0, 26, 26), yaw: 0, pitch: -0.68, moveSpeed: 18 };
+    this.orbit = { yaw: 0.7, pitch: 0.52, dist: 5.5 };
     this.keys = new Set();
     this.dragging = false;
     this.lastPointer = { x: 0, y: 0 };
 
-    // Entidades dinâmicas
+    // Entidades e POOLS pré-alocados (ZERO alocação no loop render() -> 60 FPS cravados!)
     this.playerPool = new Map();
-    this.utilGroup = new THREE.Group();
-    this.tracerGroup = new THREE.Group();
-    this.deathGroup = new THREE.Group();
+    this.hudTagPool = new Map();
+    this.smokePool = [];
+    this.firePool = [];
+    this.tracerPool = [];
+    this.muzzlePool = [];
+    this.flashPopPool = [];
+    this.heRingPool = [];
+    this.nadeOrbPool = [];
+    this.dropSlotMap = new Map(); // dropKey -> { group, weaponKey }
+    this.dropGroup = new THREE.Group();
+    this.nadeTrailGroup = new THREE.Group();
     this.bombGroup = null;
+
     this.lastState = null;
     this.lastRound = null;
     this.radarImg = null;
@@ -849,10 +862,11 @@ export class Demo3DEngine {
 
     this._initDOM();
     this._initThree();
+    this._initFxPools();
     this._initFallbackArena();
     this._bindEvents();
     this._loadRealMap();
-    this._maybeLoadCustomAgents();
+    this._loadOfficialAgentsAndFP();
   }
 
   _initDOM() {
@@ -860,6 +874,7 @@ export class Demo3DEngine {
     this.root.className = "dt3d-root";
     this.root.innerHTML = `
       <canvas class="dt3d-canvas" data-dt3d-canvas></canvas>
+      <div class="dt3d-hud-tags" data-dt3d-tags aria-hidden="true"></div>
       <div class="dt3d-status" data-dt3d-status hidden>
         <i class="dt3d-spinner"></i>
         <span data-dt3d-status-text>Carregando geometria 3D...</span>
@@ -867,11 +882,16 @@ export class Demo3DEngine {
       <div class="dt3d-pov-overlay" data-dt3d-pov hidden>
         <div class="dt3d-fx-damage" data-dt3d-fx-damage></div>
         <div class="dt3d-fx-flash" data-dt3d-fx-flash></div>
+        <div class="dt3d-fx-smoke" data-dt3d-fx-smoke></div>
         <div class="dt3d-scope-overlay" data-dt3d-scope hidden aria-hidden="true">
           <i class="sc-h"></i><i class="sc-v"></i><i class="sc-ring"></i><i class="sc-dot"></i>
         </div>
         <div class="dt3d-crosshair" data-dt3d-crosshair aria-hidden="true">
           <i class="ch-t"></i><i class="ch-b"></i><i class="ch-l"></i><i class="ch-r"></i>
+        </div>
+        <div class="dt3d-speed-pill" data-dt3d-speed hidden>
+          <strong data-dt3d-speed-val>0</strong><span>u/s</span>
+          <em data-dt3d-speed-state>Parado</em>
         </div>
         <div class="dt3d-kill-toast" data-dt3d-kill-toast hidden></div>
         <div class="dt3d-minimap-wrap" data-dt3d-minimap-wrap title="Clique em um jogador para trocar o POV">
@@ -884,7 +904,7 @@ export class Demo3DEngine {
         </div>
         <div class="dt3d-pov-card" data-dt3d-pov-card></div>
       </div>
-      <div class="dt3d-free-hint" data-dt3d-free-hint>
+      <div class="dt3d-free-hint" data-dt3d-free-hint hidden>
         Arraste para girar · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> voar · <kbd>Q</kbd>/<kbd>E</kbd> altura · Duplo clique reseta · <kbd>1</kbd>–<kbd>0</kbd> POV
       </div>
       <div class="dt3d-multi-grid layout-2x2" data-dt3d-multi hidden></div>
@@ -892,12 +912,16 @@ export class Demo3DEngine {
     this.container.appendChild(this.root);
 
     this.canvas = this.root.querySelector("[data-dt3d-canvas]");
+    this.tagsContainer = this.root.querySelector("[data-dt3d-tags]");
     this.statusEl = this.root.querySelector("[data-dt3d-status]");
     this.statusTextEl = this.root.querySelector("[data-dt3d-status-text]");
     this.povOverlayEl = this.root.querySelector("[data-dt3d-pov]");
     this.povCardEl = this.root.querySelector("[data-dt3d-pov-card]");
     this.crosshairEl = this.root.querySelector("[data-dt3d-crosshair]");
     this.scopeEl = this.root.querySelector("[data-dt3d-scope]");
+    this.speedEl = this.root.querySelector("[data-dt3d-speed]");
+    this.speedValEl = this.root.querySelector("[data-dt3d-speed-val]");
+    this.speedStateEl = this.root.querySelector("[data-dt3d-speed-state]");
     this.keysHudEl = this.root.querySelector("[data-dt3d-keys]");
     this.keyBitEls = new Map();
     this.keysHudEl?.querySelectorAll("[data-key-bit]").forEach((el) => {
@@ -905,6 +929,7 @@ export class Demo3DEngine {
     });
     this.fxDamageEl = this.root.querySelector("[data-dt3d-fx-damage]");
     this.fxFlashEl = this.root.querySelector("[data-dt3d-fx-flash]");
+    this.fxSmokeEl = this.root.querySelector("[data-dt3d-fx-smoke]");
     this.killToastEl = this.root.querySelector("[data-dt3d-kill-toast]");
     this.freeHintEl = this.root.querySelector("[data-dt3d-free-hint]");
     this.multiGridEl = this.root.querySelector("[data-dt3d-multi]");
@@ -921,84 +946,91 @@ export class Demo3DEngine {
       canvas: this.canvas,
       antialias: true,
       alpha: false,
+      stencil: true,
       powerPreference: "high-performance",
       preserveDrawingBuffer: true
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // CHAVE DOS 60 FPS: a sombra solar 2K do mapa é estática — calculada UMA vez ao carregar o mapa!
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.autoClear = false;
 
     const atmo = MAP_ATMOSPHERE[this.mapName] || MAP_ATMOSPHERE.default;
+    this.atmo = atmo;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(atmo.skyTop);
     this.scene.fog = new THREE.FogExp2(atmo.fog, atmo.fogDensity);
 
-    // Reflexos sutis de ambiente (PMREM procedural para metais de armas/capacetes)
     this.envRT = buildProceduralEnvMap(this.renderer, atmo);
-    if (this.envRT?.texture) {
-      this.scene.environment = this.envRT.texture;
-    }
+    if (this.envRT?.texture) this.scene.environment = this.envRT.texture;
 
     this.skyDome = createSkyDome(atmo.skyTop, atmo.skyHorizon);
     this.scene.add(this.skyDome);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.24);
-    this.scene.add(ambient);
-
-    const hemi = new THREE.HemisphereLight(atmo.hemiSky, atmo.hemiGround, atmo.hemiInt);
-    this.scene.add(hemi);
+    this.scene.add(new THREE.AmbientLight(0xfff6ea, 0.08));
+    this.scene.add(new THREE.HemisphereLight(atmo.hemiSky, atmo.hemiGround, atmo.hemiInt));
 
     const sun = new THREE.DirectionalLight(atmo.sunColor, atmo.sunInt);
     sun.position.set(...atmo.sunPos);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 5;
+    sun.shadow.camera.far = 260;
+    sun.shadow.camera.left = -65;
+    sun.shadow.camera.right = 65;
+    sun.shadow.camera.top = 65;
+    sun.shadow.camera.bottom = -65;
+    sun.shadow.bias = -0.00055;
+    sun.shadow.normalBias = 0.045;
     this.scene.add(sun);
+    this.scene.add(sun.target);
     this.sunLight = sun;
 
     const fill = new THREE.DirectionalLight(atmo.fillColor, atmo.fillInt);
-    fill.position.set(-atmo.sunPos[0] * 0.8, 42, -atmo.sunPos[2] * 0.8);
+    fill.position.set(-atmo.sunPos[0] * 0.8, 36, -atmo.sunPos[2] * 0.8);
     this.scene.add(fill);
 
-    this.mainCamera = new THREE.PerspectiveCamera(76, 16 / 9, 0.08, 650);
-    this.slotCameras = [0, 1, 2, 3].map(() => new THREE.PerspectiveCamera(76, 16 / 9, 0.08, 520));
+    this.mainCamera = new THREE.PerspectiveCamera(BASE_FOV, 16 / 9, 0.08, 650);
+    this.slotCameras = [0, 1, 2, 3].map(() => new THREE.PerspectiveCamera(BASE_FOV, 16 / 9, 0.08, 520));
 
-    // Cena dedicada do Viewmodel 1ª Pessoa (Source 2 style: FOV próprio + zero wall-clipping!)
+    // Cena dedicada do Viewmodel 1ª Pessoa (luvas/braços oficiais + armas reais CS2!)
     this.vmScene = new THREE.Scene();
     if (this.envRT?.texture) this.vmScene.environment = this.envRT.texture;
-    this.vmCamera = new THREE.PerspectiveCamera(58, 16 / 9, 0.02, 10);
-    const vmKey = new THREE.DirectionalLight(atmo.sunColor, 1.45);
-    vmKey.position.set(1.5, 2.2, 1.4);
-    const vmHemi = new THREE.HemisphereLight(atmo.hemiSky, atmo.hemiGround, 0.95);
-    const vmRim = new THREE.DirectionalLight(0x93c5fd, 0.55);
+    this.vmCamera = new THREE.PerspectiveCamera(62, 16 / 9, 0.015, 10);
+    const vmKey = new THREE.DirectionalLight(atmo.sunColor, 1.95);
+    vmKey.position.set(1.4, 2.4, 1.2);
+    const vmHemi = new THREE.HemisphereLight(atmo.hemiSky, atmo.hemiGround, 0.92);
+    const vmRim = new THREE.DirectionalLight(0x93c5fd, 0.45);
     vmRim.position.set(-1.8, 1.0, -1.2);
     this.vmScene.add(vmKey, vmHemi, vmRim);
-    this.fpViewmodel = buildFirstPersonViewmodel();
+    this.fpViewmodel = buildOfficialFirstPersonRig();
     this.vmScene.add(this.fpViewmodel.pivot);
 
     this.mapRoot = new THREE.Group();
     this.scene.add(this.mapRoot);
-    this.scene.add(this.utilGroup);
-    this.scene.add(this.tracerGroup);
-    this.scene.add(this.deathGroup);
+    this.scene.add(this.dropGroup);
+    this.scene.add(this.nadeTrailGroup);
 
     // C4 3D pulsante
     const bomb = new THREE.Group();
     const box = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.14, 0.24),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.48 })
+      new THREE.BoxGeometry(0.28, 0.12, 0.20),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.45 })
     );
-    box.position.y = 0.08;
-    const led = new THREE.Mesh(
-      new THREE.SphereGeometry(0.09, 10, 10),
-      new THREE.MeshBasicMaterial({ color: 0xef4444 })
-    );
-    led.position.y = 0.22;
+    box.position.y = 0.07;
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    led.position.y = 0.16;
     const pulseRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.45, 0.65, 24),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthTest: false })
+      new THREE.RingGeometry(0.38, 0.56, 24),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.78, depthTest: false })
     );
     pulseRing.rotation.x = -Math.PI / 2;
-    pulseRing.position.y = 0.08;
+    pulseRing.position.y = 0.06;
     bomb.add(box, led, pulseRing);
     bomb.visible = false;
     bomb.userData = { led, pulseRing };
@@ -1008,6 +1040,132 @@ export class Demo3DEngine {
     this.resize();
   }
 
+  // PRÉ-ALOCA TODOS OS EFEITOS (ZERO alocação/compilação de shader no loop 60 FPS!)
+  _initFxPools() {
+    const fx = getSharedFxAssets();
+
+    // 1) Pool de 6 Smokes volumétricas (7 lóbulos cada)
+    for (let s = 0; s < 6; s += 1) {
+      const grp = new THREE.Group();
+      grp.visible = false;
+      const lobes = [];
+      for (let i = 0; i < SMOKE_LOBE_OFFSETS.length; i += 1) {
+        const mat = createVolumetricSmokeMaterial(0xdbe2ea);
+        const mesh = new THREE.Mesh(fx.smokeSphere, mat);
+        mesh.renderOrder = 10 + i;
+        grp.add(mesh);
+        lobes.push({ mesh, mat, lf: SMOKE_LOBE_OFFSETS[i] });
+      }
+      this.scene.add(grp);
+      this.smokePool.push({ grp, lobes, pos: new THREE.Vector3() });
+    }
+
+    // 2) Pool de 6 Molotovs / Incendiárias
+    for (let f = 0; f < 6; f += 1) {
+      const grp = new THREE.Group();
+      grp.visible = false;
+      const emberMat = new THREE.MeshBasicMaterial({ map: fx.emberTex, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
+      const ember = new THREE.Mesh(fx.unitPlane, emberMat);
+      ember.rotation.x = -Math.PI / 2;
+      ember.position.y = 0.06;
+      ember.scale.set(4.8, 4.8, 1);
+      grp.add(ember);
+      const flames = [];
+      for (const fl of FLAME_OFFSETS) {
+        const smat = new THREE.SpriteMaterial({ map: fx.flameTex, transparent: true, opacity: 0.68, depthWrite: false, blending: THREE.AdditiveBlending });
+        const sp = new THREE.Sprite(smat);
+        sp.renderOrder = 8;
+        grp.add(sp);
+        flames.push({ sp, smat, fl });
+      }
+      this.scene.add(grp);
+      this.firePool.push({ grp, emberMat, flames });
+    }
+
+    // 3) Pool de 24 traçantes de tiros
+    for (let i = 0; i < 24; i += 1) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+      const mesh = new THREE.Mesh(fx.unitCylinder, mat);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.tracerPool.push({ mesh, mat });
+    }
+
+    // 4) Pool de 12 muzzle flashes em 3ª pessoa
+    for (let i = 0; i < 12; i += 1) {
+      const mat = new THREE.SpriteMaterial({ map: fx.flashTex, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+      const sp = new THREE.Sprite(mat);
+      sp.visible = false;
+      this.scene.add(sp);
+      this.muzzlePool.push({ sp, mat });
+    }
+
+    // 5) Pool de 4 flash pops + 4 HE rings
+    for (let i = 0; i < 4; i += 1) {
+      const fMat = new THREE.SpriteMaterial({ map: fx.flashTex, color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
+      const fSp = new THREE.Sprite(fMat);
+      fSp.visible = false;
+      fSp.renderOrder = 10;
+      this.scene.add(fSp);
+      this.flashPopPool.push({ sp: fSp, mat: fMat });
+
+      const rMat = new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
+      const rMesh = new THREE.Mesh(fx.unitRing, rMat);
+      rMesh.rotation.x = -Math.PI / 2;
+      rMesh.visible = false;
+      this.scene.add(rMesh);
+      this.heRingPool.push({ mesh: rMesh, mat: rMat });
+    }
+
+    // 6) Pool de 10 granadas 3D voando (acoplam o modelo .glb real da granada!)
+    for (let i = 0; i < 10; i += 1) {
+      const holder = new THREE.Group();
+      holder.visible = false;
+      const fallbackOrb = new THREE.Mesh(fx.unitSphere, new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+      fallbackOrb.scale.setScalar(0.08);
+      holder.add(fallbackOrb);
+      this.scene.add(holder);
+      this.nadeOrbPool.push({ holder, fallbackOrb, loadedType: "", modelSlot: null });
+    }
+  }
+
+  setQuality(level = "high") {
+    const q = ["high", "medium", "low"].includes(level) ? level : "high";
+    this.quality = q;
+    const dpr = window.devicePixelRatio || 1;
+    if (q === "high") {
+      this.renderer.setPixelRatio(Math.min(dpr, 1.5));
+      this.renderer.shadowMap.enabled = true;
+      if (this.sunLight) {
+        this.sunLight.castShadow = true;
+        this.sunLight.shadow.mapSize.set(2048, 2048);
+        this.sunLight.shadow.map?.dispose();
+        this.sunLight.shadow.map = null;
+      }
+      this.renderer.shadowMap.needsUpdate = true;
+    } else if (q === "medium") {
+      this.renderer.setPixelRatio(Math.min(dpr, 1.25));
+      this.renderer.shadowMap.enabled = true;
+      if (this.sunLight) {
+        this.sunLight.castShadow = true;
+        this.sunLight.shadow.mapSize.set(1024, 1024);
+        this.sunLight.shadow.map?.dispose();
+        this.sunLight.shadow.map = null;
+      }
+      this.renderer.shadowMap.needsUpdate = true;
+    } else {
+      this.renderer.setPixelRatio(1);
+      this.renderer.shadowMap.enabled = false;
+      if (this.sunLight) this.sunLight.castShadow = false;
+    }
+    this.resize();
+  }
+
+  setSoundEnabled(enabled) {
+    this.soundEnabled = Boolean(enabled);
+    this.sound.setEnabled(this.soundEnabled);
+  }
+
   _initFallbackArena() {
     this.fallbackGroup = new THREE.Group();
     const meta = this.mapMeta || { posX: -2476, posY: 3239, scale: 4.4 };
@@ -1015,23 +1173,14 @@ export class Demo3DEngine {
     const cx = ((meta.posY || 2400) - 512 * (meta.scale || 4.8)) * SCALE;
     const cz = ((meta.posX || -2400) + 512 * (meta.scale || 4.8)) * SCALE;
 
-    const planeGeo = new THREE.PlaneGeometry(sizeMeters, sizeMeters);
-    this.fallbackMat = new THREE.MeshBasicMaterial({
-      color: 0x1e293b,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.92
-    });
-    const plane = new THREE.Mesh(planeGeo, this.fallbackMat);
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(sizeMeters, sizeMeters),
+      this.fallbackMat = new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+    );
     plane.rotation.x = -Math.PI / 2;
     plane.rotation.z = -Math.PI / 2;
     plane.position.set(cx, -0.05, cz);
     this.fallbackGroup.add(plane);
-
-    const grid = new THREE.GridHelper(sizeMeters, 32, 0x334155, 0x1e293b);
-    grid.position.set(cx, -0.03, cz);
-    this.fallbackGroup.add(grid);
-
     this.scene.add(this.fallbackGroup);
     this.freeCam.pos.set(cx, 38, cz + 38);
     this.freeCam.yaw = -Math.PI / 2;
@@ -1049,72 +1198,307 @@ export class Demo3DEngine {
     this.fallbackMat.needsUpdate = true;
   }
 
-  async _maybeLoadCustomAgents() {
-    const cfg = (typeof window !== "undefined" && window.HLTPC_3D_AGENTS && typeof window.HLTPC_3D_AGENTS === "object")
-      ? window.HLTPC_3D_AGENTS
-      : {
-          CT: ["./assets/agents-3d/ct.glb?v=2", "/api/agents-3d/ct.glb"],
-          T: ["./assets/agents-3d/t.glb?v=2", "/api/agents-3d/t.glb"]
-        };
+  async _loadOfficialAgentsAndFP() {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    for (const side of ["CT", "T"]) {
-      if (AGENT_CACHE.has(side)) {
-        for (const bundle of this.playerPool.values()) {
-          if (bundle.side === side) this._attachCustomAgent(bundle, side);
-        }
-        continue;
-      }
-      const rawUrl = cfg[side];
-      const urls = Array.isArray(rawUrl) ? rawUrl : (rawUrl ? [rawUrl] : []);
+
+    const loadPack = async (urls, cacheMap, key, onReady) => {
+      if (cacheMap.has(key)) { onReady(cacheMap.get(key)); return; }
       for (const url of urls) {
         if (this.disposed) return;
         try {
           const gltf = await new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
           if (this.disposed) return;
-          const model = gltf.scene;
-          const box = new THREE.Box3().setFromObject(model);
-          const h = Math.max(0.1, box.max.y - box.min.y);
-          const s = 1.78 / h;
-          model.scale.setScalar(s);
-          const scaledBox = new THREE.Box3().setFromObject(model);
-          model.position.y -= scaledBox.min.y;
-          model.traverse((obj) => {
+          gltf.scene.traverse((obj) => {
             if (obj.isLight) { obj.intensity = 0; obj.visible = false; }
             if (obj.isMesh) {
               obj.frustumCulled = false;
+              obj.castShadow = false;
+              obj.receiveShadow = true;
               const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
               mats.forEach((m) => {
                 if (!m) return;
-                if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.72);
-                if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.35);
+                if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.62);
+                if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.28);
                 if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
               });
             }
           });
-          AGENT_CACHE.set(side, model);
-          for (const bundle of this.playerPool.values()) {
-            if (bundle.side === side) this._attachCustomAgent(bundle, side);
-          }
-          break;
+          const pack = { scene: gltf.scene, animations: gltf.animations || [] };
+          cacheMap.set(key, pack);
+          onReady(pack);
+          return;
         } catch {
-          // Tenta fallback seguinte ou mantém operador procedural
+          // tenta fallback
         }
       }
+    };
+
+    // Carrega os 4 modelos oficiais animados em paralelo!
+    await Promise.all([
+      loadPack(["./assets/agents-3d/ct.glb?v=4", "/api/agents-3d/ct.glb"], AGENT_CACHE, "CT", () => {
+        for (const bundle of this.playerPool.values()) {
+          if (bundle.side === "CT") this._attachCustomAgent(bundle, "CT");
+        }
+      }),
+      loadPack(["./assets/agents-3d/t.glb?v=4", "/api/agents-3d/t.glb"], AGENT_CACHE, "T", () => {
+        for (const bundle of this.playerPool.values()) {
+          if (bundle.side === "T") this._attachCustomAgent(bundle, "T");
+        }
+      }),
+      loadPack(["./assets/agents-3d/fp_ct.glb?v=4", "/api/agents-3d/fp_ct.glb"], FP_AGENT_CACHE, "CT", () => {
+        this._attachFpRigSide("CT");
+      }),
+      loadPack(["./assets/agents-3d/fp_t.glb?v=4", "/api/agents-3d/fp_t.glb"], FP_AGENT_CACHE, "T", () => {
+        this._attachFpRigSide("T");
+      })
+    ]);
+  }
+
+  _attachFpRigSide(side) {
+    const pack = FP_AGENT_CACHE.get(side);
+    const vm = this.fpViewmodel;
+    if (!pack || !vm || vm.rigsBySide.has(side)) return;
+
+    const clone = SkeletonUtils.clone(pack.scene);
+    // No CS2 viewmodel, o personagem olha em +Z na altura dos olhos (0, 0, 0 após root_motion).
+    // Girando Math.PI em Y, o osso wpn fica exatamente em (+0.07, -0.06, -0.44) na frente da câmera!
+    clone.rotation.y = Math.PI;
+    clone.position.set(0.02, -0.02, 0.04);
+    clone.visible = false;
+
+    const mixer = new THREE.AnimationMixer(clone);
+    const actions = new Map();
+    for (const clip of pack.animations) {
+      actions.set(clip.name, mixer.clipAction(clip));
     }
+
+    const wpnBone = clone.getObjectByName("wpn") || clone.getObjectByName("hand_R");
+    const weaponSlot = new THREE.Group();
+    // Desfaz a conversão dupla Z-up -> Y-up entre o osso wpn (Source 2) e o .glb da arma (glTF Y-up)!
+    weaponSlot.quaternion.set(0.5, 0.5, 0.5, 0.5);
+    if (wpnBone) wpnBone.add(weaponSlot);
+
+    vm.fpRigContainer.add(clone);
+    vm.rigsBySide.set(side, {
+      root: clone,
+      mixer,
+      actions,
+      wpnBone,
+      weaponSlot,
+      curActionName: "",
+      attachedWeaponKey: ""
+    });
   }
 
   _attachCustomAgent(bundle, side) {
-    const tpl = AGENT_CACHE.get(side);
-    if (!tpl || bundle.customAgentSlot) return;
-    const clone = SkeletonUtils.clone(tpl);
+    const pack = AGENT_CACHE.get(side);
+    if (!pack || bundle.customAgentSlot) return;
+    const fx = getSharedFxAssets();
+    const isCt = side === "CT";
+
+    const clone = SkeletonUtils.clone(pack.scene);
     clone.rotation.y = Math.PI / 2;
     bundle.bodyRoot.visible = false;
     bundle.group.add(clone);
     bundle.customAgentSlot = clone;
-    bundle.customLegs = clone.getObjectByName("AgentLegs") || null;
-    bundle.customUpper = clone.getObjectByName("AgentUpper") || null;
-    bundle.customBaseUpperY = bundle.customUpper ? bundle.customUpper.position.y : 0.90;
+
+    // 1) Corpo real escreve Stencil = 1 (impede 100% qualquer vazamento de X-Ray sobre agentes visíveis!)
+    // 2) Anexa overlays SkinnedMesh compartilhando o MESMO skeleton (0.00ms CPU extra!)
+    const skinnedMeshes = [];
+    clone.traverse((obj) => {
+      if (obj.isSkinnedMesh) {
+        obj.renderOrder = 5;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          m.stencilWrite = true;
+          m.stencilRef = 1;
+          m.stencilFunc = THREE.AlwaysStencilFunc;
+          m.stencilFail = THREE.KeepStencilOp;
+          m.stencilZFail = THREE.KeepStencilOp;
+          m.stencilZPass = THREE.ReplaceStencilOp;
+        });
+        if (/thirdperson_body/i.test(obj.name || "")) skinnedMeshes.push(obj);
+      }
+    });
+
+    bundle.xrayGroup.clear();
+    bundle.visOutlineGroup.clear();
+    for (const srcMesh of skinnedMeshes) {
+      // Contorno externo sutil quando visível (BackSide expandido + Stencil != 1 -> só na borda externa!)
+      const visOut = new THREE.SkinnedMesh(srcMesh.geometry, isCt ? fx.visOutlineCtMat : fx.visOutlineTMat);
+      visOut.bind(srcMesh.skeleton, srcMesh.bindMatrix);
+      visOut.frustumCulled = false;
+      visOut.renderOrder = 6;
+      visOut.rotation.y = Math.PI / 2;
+      bundle.visOutlineGroup.add(visOut);
+
+      // X-Ray REAL de corpo inteiro através das paredes (Fill + Borda brilhante, Stencil != 1 -> ZERO mancha visível!)
+      const xrRim = new THREE.SkinnedMesh(srcMesh.geometry, isCt ? fx.xrayRimCtMat : fx.xrayRimTMat);
+      xrRim.bind(srcMesh.skeleton, srcMesh.bindMatrix);
+      xrRim.frustumCulled = false;
+      xrRim.renderOrder = 19;
+      xrRim.rotation.y = Math.PI / 2;
+
+      const xrFill = new THREE.SkinnedMesh(srcMesh.geometry, isCt ? fx.xrayFillCtMat : fx.xrayFillTMat);
+      xrFill.bind(srcMesh.skeleton, srcMesh.bindMatrix);
+      xrFill.frustumCulled = false;
+      xrFill.renderOrder = 20;
+      xrFill.rotation.y = Math.PI / 2;
+
+      bundle.xrayGroup.add(xrRim, xrFill);
+    }
+
+    const mixer = new THREE.AnimationMixer(clone);
+    const actions = new Map();
+    for (const clip of pack.animations) {
+      actions.set(clip.name, mixer.clipAction(clip));
+    }
+    bundle.mixer = mixer;
+    bundle.actions = actions;
+    bundle.wpnBone = clone.getObjectByName("wpn") || clone.getObjectByName("hand_R");
+    bundle.spineBone = clone.getObjectByName("spine_2") || null;
+
+    const weaponHolder = new THREE.Group();
+    if (bundle.wpnBone) {
+      weaponHolder.quaternion.set(0.5, 0.5, 0.5, 0.5);
+      bundle.wpnBone.add(weaponHolder);
+    } else {
+      weaponHolder.position.set(0.14, 1.32, 0.24);
+      clone.add(weaponHolder);
+    }
+    bundle.weaponHolder = weaponHolder;
+
+    const idle = actions.get("idle_rifle") || actions.values().next().value;
+    if (idle) {
+      idle.play();
+      bundle.activeAnimName = idle.getClip().name;
+    }
+  }
+
+  _playAgentAnim(bundle, clipName, timeScale = 1.0) {
+    if (!bundle.mixer || !bundle.actions.size) return;
+    const nextAction = bundle.actions.get(clipName) || bundle.actions.get("idle_rifle");
+    if (!nextAction) return;
+    const resolvedName = nextAction.getClip().name;
+    nextAction.timeScale = timeScale;
+    if (bundle.activeAnimName === resolvedName) return;
+
+    const prevAction = bundle.actions.get(bundle.activeAnimName);
+    nextAction.reset();
+    nextAction.setEffectiveWeight(1);
+    nextAction.play();
+    if (prevAction && prevAction !== nextAction) {
+      prevAction.crossFadeTo(nextAction, 0.14, false);
+    }
+    bundle.activeAnimName = resolvedName;
+  }
+
+  _syncAgent3DWeapon(bundle, weaponName) {
+    if (!bundle.weaponHolder) return;
+    const wKey = resolveWeapon3DKey(weaponName, bundle.side);
+    if (wKey === bundle.current3DWeaponKey) return;
+    bundle.current3DWeaponKey = wKey;
+    bundle.weaponHolder.clear();
+
+    loadWeapon3DModel(wKey).then((entry) => {
+      if (this.disposed || !entry || bundle.current3DWeaponKey !== wKey) return;
+      bundle.weaponHolder.clear();
+      const mesh = entry.raw.clone(true);
+      const off = getWeaponGripOffset(wKey);
+      mesh.position.set(off[0], off[1], off[2]);
+      bundle.weaponHolder.add(mesh);
+    });
+  }
+
+  _prepareMapSceneMaterials(rootScene) {
+    const maxAniso = Math.min(8, this.renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+    rootScene.traverse((obj) => {
+      if (obj.isLight) {
+        obj.intensity = 0;
+        obj.visible = false;
+        return;
+      }
+      if (!obj.isMesh) return;
+      const nLow = String(obj.name || obj.parent?.name || "").toLowerCase();
+      if (
+        /(?:^|_)dust_00[12]b?(?:\.|$|_)/.test(nLow) ||
+        nLow.includes("retake_asite") ||
+        nLow.includes("retake_bsite") ||
+        nLow.includes("window_additive") ||
+        nLow.includes("glow_off") ||
+        /unnamed_\d+.*merged_hammer_mesh/.test(nLow)
+      ) {
+        obj.visible = false;
+        return;
+      }
+      if (obj.geometry) {
+        obj.geometry.computeBoundingBox();
+        obj.geometry.computeBoundingSphere();
+      }
+      // CHAVE DOS 60 FPS: frustumCulled = true corta ~65% dos triângulos atrás da câmera!
+      obj.frustumCulled = true;
+
+      let isTransparent = false;
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          // Remove cards de matinho/erva de meio-fio que foram exportados OPAQUE (causam spikes bege no chão!)
+          const mLow = String(m.name || "").toLowerCase();
+          if (/(?:^|_)(weeds|zebra_grass|agave_plant|grass_card|foliage_card)/i.test(mLow) && !m.transparent && !(m.alphaTest > 0)) {
+            obj.visible = false;
+            return;
+          }
+          if (m.transparent && !m.map && (m.opacity === undefined || m.opacity >= 0.98)) {
+            const c = m.color;
+            if (c && c.r > 0.32 && c.r > c.b * 2.2) {
+              obj.visible = false;
+              return;
+            }
+            m.transparent = false;
+            m.depthWrite = true;
+          }
+          if (m.alphaTest > 0) {
+            m.alphaTest = Math.min(m.alphaTest, 0.42);
+            m.transparent = false;
+            m.depthWrite = true;
+            m.side = THREE.DoubleSide;
+          } else if (m.transparent) {
+            isTransparent = true;
+            m.depthWrite = false;
+            m.side = THREE.DoubleSide;
+          } else {
+            m.depthWrite = true;
+            m.side = THREE.FrontSide;
+          }
+          if (m.emissive && (m.emissive.r > 0 || m.emissive.g > 0 || m.emissive.b > 0)) {
+            m.emissiveIntensity = Math.min(m.emissiveIntensity ?? 1, 0.22);
+          }
+          if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.82);
+          if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.14);
+          if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.32;
+          if (m.normalMap) {
+            m.normalScale = new THREE.Vector2(0.85, 0.85);
+            m.normalMap.anisotropy = maxAniso;
+          }
+          if (m.map) {
+            m.map.anisotropy = maxAniso;
+            m.map.colorSpace = THREE.SRGBColorSpace;
+          } else if (m.color) {
+            const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
+            if (lum > 0.88 || lum < 0.04) {
+              const tint = this.mapName.includes("dust") || this.mapName.includes("mirage") || this.mapName.includes("anubis")
+                ? 0xc4b092 : this.mapName.includes("ancient") ? 0x7a8772 : 0x9aa3ae;
+              m.color.setHex(tint);
+            }
+          }
+        });
+      }
+
+      obj.castShadow = obj.visible && !isTransparent;
+      obj.receiveShadow = obj.visible;
+    });
   }
 
   async _loadRealMap() {
@@ -1122,17 +1506,68 @@ export class Demo3DEngine {
     if (!mapKey) return;
 
     if (MAP_CACHE.has(mapKey)) {
-      const cached = MAP_CACHE.get(mapKey);
-      this._attachLoadedMap(cached.clone(true));
+      this._attachLoadedMap(MAP_CACHE.get(mapKey).clone(true));
       return;
     }
 
-    this._setStatus(`Baixando mapa 3D (${mapKey})...`, true);
-    const urls = [`./assets/maps-3d/${encodeURIComponent(mapKey)}.glb?v=2`, `/api/maps-3d/${encodeURIComponent(mapKey)}.glb`];
+    this._setStatus(`Carregando mapa 3D (${mapKey})...`, true);
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    const maxAniso = Math.min(8, this.renderer?.capabilities?.getMaxAnisotropy?.() || 4);
 
+    let chunkUrls = null;
+    for (const mUrl of [`./assets/maps-3d/${encodeURIComponent(mapKey)}.manifest.json?v=3`, `/api/maps-3d/${encodeURIComponent(mapKey)}.manifest.json`]) {
+      try {
+        const res = await fetch(mUrl);
+        if (res.ok && (res.headers.get("content-type") || "").includes("json")) {
+          const manifest = await res.json();
+          if (Array.isArray(manifest?.chunks) && manifest.chunks.length) {
+            const base = mUrl.startsWith("/api/") ? "/api/maps-3d/" : "./assets/maps-3d/";
+            chunkUrls = manifest.chunks.map((c) => `${base}${encodeURIComponent(c)}?v=${manifest.version || 3}`);
+            break;
+          }
+        }
+      } catch { /* sem manifest */ }
+    }
+
+    if (chunkUrls && chunkUrls.length) {
+      try {
+        const progressByChunk = new Array(chunkUrls.length).fill(0);
+        const totalChunks = chunkUrls.length;
+        const scenes = await Promise.all(
+          chunkUrls.map((url, idx) =>
+            new Promise((resolve, reject) => {
+              loader.load(
+                url,
+                (res) => {
+                  progressByChunk[idx] = 1;
+                  const pct = Math.min(99, Math.round((progressByChunk.reduce((a, b) => a + b, 0) / totalChunks) * 100));
+                  this._setStatus(`Carregando mapa 3D HQ · ${pct}%`, true);
+                  resolve(res.scene);
+                },
+                (evt) => {
+                  if (evt.total > 0) {
+                    progressByChunk[idx] = Math.min(0.99, evt.loaded / evt.total);
+                    const pct = Math.min(99, Math.round((progressByChunk.reduce((a, b) => a + b, 0) / totalChunks) * 100));
+                    this._setStatus(`Carregando mapa 3D HQ · ${pct}%`, true);
+                  }
+                },
+                reject
+              );
+            })
+          )
+        );
+        if (this.disposed) return;
+        const combined = new THREE.Group();
+        for (const sc of scenes) combined.add(sc);
+        this._prepareMapSceneMaterials(combined);
+        MAP_CACHE.set(mapKey, combined);
+        this._attachLoadedMap(combined.clone(true));
+        this._setStatus("", false);
+        return;
+      } catch { /* fallback arquivo único */ }
+    }
+
+    const urls = [`./assets/maps-3d/${encodeURIComponent(mapKey)}.glb?v=2`, `/api/maps-3d/${encodeURIComponent(mapKey)}.glb`];
     for (const url of urls) {
       if (this.disposed) return;
       try {
@@ -1146,94 +1581,17 @@ export class Demo3DEngine {
                 this._setStatus(`Carregando mapa 3D · ${pct}%`, true);
               }
             },
-            (err) => reject(err)
+            reject
           );
         });
         if (this.disposed) return;
         const rootScene = gltf.scene;
-        rootScene.traverse((obj) => {
-          if (obj.isLight) {
-            obj.intensity = 0;
-            obj.visible = false;
-            return;
-          }
-          if (obj.isMesh) {
-            // Oculta meshes auxiliares do Source 2 que exportam sem shader (feixes de poeira/luz laranjas no escuro da D2, barreiras retake vermelhas da Nuke, glows aditivos)
-            const nLow = String(obj.name || obj.parent?.name || "").toLowerCase();
-            if (
-              /(?:^|_)dust_00[12]b?(?:\.|$|_)/.test(nLow) ||
-              nLow.includes("retake_asite") ||
-              nLow.includes("retake_bsite") ||
-              nLow.includes("window_additive") ||
-              nLow.includes("glow_off") ||
-              /unnamed_\d+.*merged_hammer_mesh/.test(nLow)
-            ) {
-              obj.visible = false;
-              return;
-            }
-            if (obj.geometry) {
-              obj.geometry.computeBoundingBox();
-              obj.geometry.computeBoundingSphere();
-            }
-            // Evita meshes quantizados/meshopt sumindo ao girar a câmera
-            obj.frustumCulled = false;
-            if (obj.material) {
-              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-              mats.forEach((m) => {
-                if (m.transparent && !m.map && (m.opacity === undefined || m.opacity >= 0.98)) {
-                  // Se for um BLEND sem textura com cor laranja/avermelhada (feixe de luz/helper sem nome), oculta em vez de virar parede sólida!
-                  const c = m.color;
-                  if (c && c.r > 0.32 && c.r > c.b * 2.2) {
-                    obj.visible = false;
-                    return;
-                  }
-                  m.transparent = false;
-                  m.depthWrite = true;
-                }
-                if (m.alphaTest > 0) {
-                  m.alphaTest = Math.min(m.alphaTest, 0.42);
-                  m.transparent = false;
-                  m.depthWrite = true;
-                  m.side = THREE.DoubleSide;
-                } else if (m.transparent) {
-                  // BLEND (vidros, água, decals): depthWrite=false impede que abram "buracos invisíveis" nas paredes atrás
-                  m.depthWrite = false;
-                  m.side = THREE.DoubleSide;
-                } else {
-                  m.depthWrite = true;
-                  m.side = THREE.DoubleSide;
-                }
-                if (m.emissive && (m.emissive.r > 0 || m.emissive.g > 0 || m.emissive.b > 0)) {
-                  m.emissiveIntensity = Math.min(m.emissiveIntensity ?? 1, 0.25);
-                }
-                if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.80);
-                if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.16);
-                if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.25;
-                if (m.map) {
-                  m.map.anisotropy = maxAniso;
-                  m.map.colorSpace = THREE.SRGBColorSpace;
-                } else if (m.color) {
-                  const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
-                  if (lum > 0.85 || lum < 0.04) {
-                    const fallbackTint = this.mapName.includes("dust") || this.mapName.includes("mirage") || this.mapName.includes("anubis")
-                      ? 0xc4b092
-                      : this.mapName.includes("ancient")
-                        ? 0x7a8772
-                        : 0x9aa3ae;
-                    m.color.setHex(fallbackTint);
-                  }
-                }
-              });
-            }
-          }
-        });
+        this._prepareMapSceneMaterials(rootScene);
         MAP_CACHE.set(mapKey, rootScene);
         this._attachLoadedMap(rootScene.clone(true));
         this._setStatus("", false);
         return;
-      } catch {
-        // Tenta próxima URL fallback
-      }
+      } catch { /* tenta próxima URL */ }
     }
 
     if (!this.disposed) {
@@ -1251,7 +1609,7 @@ export class Demo3DEngine {
 
     const meshes = [];
     model.traverse((obj) => {
-      if (obj.isMesh && obj.geometry) meshes.push(obj);
+      if (obj.isMesh && obj.geometry && obj.visible) meshes.push(obj);
     });
     this.floorMeshes = meshes;
 
@@ -1265,12 +1623,31 @@ export class Demo3DEngine {
       const span = Math.max(size.x, size.z, 40);
       this.defaultAerialCenter = center.clone();
       this.defaultAerialSpan = span;
+
+      if (this.sunLight) {
+        const half = clamp(span * 0.56, 38, 74);
+        const sp = this.atmo?.sunPos || [50, 78, 36];
+        this.sunLight.position.set(center.x + sp[0], center.y + sp[1], center.z + sp[2]);
+        this.sunLight.target.position.copy(center);
+        this.sunLight.target.updateMatrixWorld();
+        this.sunLight.shadow.camera.left = -half;
+        this.sunLight.shadow.camera.right = half;
+        this.sunLight.shadow.camera.top = half;
+        this.sunLight.shadow.camera.bottom = -half;
+        this.sunLight.shadow.camera.near = 10;
+        this.sunLight.shadow.camera.far = Math.max(220, span * 2.4);
+        this.sunLight.shadow.camera.updateProjectionMatrix();
+      }
+
       if (this.camMode === "free") {
         this.freeCam.pos.set(center.x, box.max.y + span * 0.24, center.z + span * 0.34);
         this.freeCam.yaw = -Math.PI / 2;
         this.freeCam.pitch = -0.68;
       }
     }
+
+    // Assa a sombra estática 2K do mapa UMA única vez!
+    this.renderer.shadowMap.needsUpdate = true;
 
     if (this.fallbackGroup) this.fallbackGroup.visible = false;
     this.onStatus({ mapLoaded: true, mapName: this.mapName });
@@ -1306,24 +1683,22 @@ export class Demo3DEngine {
     }
     if (!hits.length) return Number.isFinite(prevY) ? prevY : fallbackY;
     if (!Number.isFinite(prevY)) {
-      // Escolhe o piso jogável inferior (evita prender câmera no telhado de túneis/palácio)
       const playableLow = this.mapBounds.min.y + (this.mapBounds.max.y - this.mapBounds.min.y) * 0.45;
       const groundCandidates = hits.filter((y) => y <= playableLow);
       return groundCandidates.length ? groundCandidates[0] : hits[0];
     }
-    let best = hits[0];
-    let bestDist = Infinity;
+    let best = hits[0], bestDist = Infinity;
     for (const hy of hits) {
       const d = Math.abs(hy - prevY);
       if (d < bestDist) { bestDist = d; best = hy; }
     }
-    // Evita teleporte súbito para telhados quando o jogador entra sob cobertura (degrau máx 2.6m)
-    if (bestDist > 2.6) return prevY;
-    return best;
+    return bestDist > 2.6 ? prevY : best;
   }
 
   _bindEvents() {
     this._onPointerDown = (e) => {
+      // Desbloqueia WebAudio no primeiro gesto do usuário
+      if (this.soundEnabled) this.sound._ensureCtx();
       if (this.viewMode !== "3d" || this.camMode === "pov" || this.camMode === "director") return;
       this.dragging = true;
       this.lastPointer = { x: e.clientX, y: e.clientY };
@@ -1351,15 +1726,15 @@ export class Demo3DEngine {
         this.mainCamera.getWorldDirection(dir);
         this.freeCam.pos.addScaledVector(dir, e.deltaY < 0 ? 3.5 : -3.5);
       } else if (this.camMode === "orbit") {
-        this.orbit.dist = clamp(this.orbit.dist * (e.deltaY < 0 ? 0.88 : 1.14), 3.2, 32);
+        this.orbit.dist = clamp(this.orbit.dist * (e.deltaY < 0 ? 0.88 : 1.14), 2.2, 24);
       }
     };
     this._onDblClick = () => {
-      if (this.viewMode !== "3d" || this.camMode !== "free") return;
-      this.resetFreeCamera();
+      if (this.viewMode === "3d" && this.camMode === "free") this.resetFreeCamera();
     };
     this._onKeyDown = (e) => {
       if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+      if (this.soundEnabled) this.sound._ensureCtx();
       const k = e.key.toLowerCase();
       this.keys.add(k);
       if (k === "k" && !e.repeat) {
@@ -1367,9 +1742,7 @@ export class Demo3DEngine {
         if (!this.showKeys && this.keysHudEl) this.keysHudEl.hidden = true;
       }
     };
-    this._onKeyUp = (e) => {
-      this.keys.delete(e.key.toLowerCase());
-    };
+    this._onKeyUp = (e) => { this.keys.delete(e.key.toLowerCase()); };
 
     this.canvas.addEventListener("pointerdown", this._onPointerDown);
     this.canvas.addEventListener("pointermove", this._onPointerMove);
@@ -1380,15 +1753,13 @@ export class Demo3DEngine {
     window.addEventListener("keydown", this._onKeyDown);
     window.addEventListener("keyup", this._onKeyUp);
 
-    // Clique no mini-radar 2D durante POV/Diretor para trocar de jogador instantaneamente
     this.minimapCanvas?.addEventListener("click", (e) => {
       if (!this.lastState) return;
       const rect = this.minimapCanvas.getBoundingClientRect();
       const cx = ((e.clientX - rect.left) / rect.width) * 188;
       const cy = ((e.clientY - rect.top) / rect.height) * 188;
       const meta = this.mapMeta;
-      let nearest = null;
-      let bestDist = 22;
+      let nearest = null, bestDist = 22;
       for (const p of this.lastState.players) {
         if (!p.alive) continue;
         const pt = this._worldToMinimap(p.x, p.y, meta);
@@ -1417,11 +1788,7 @@ export class Demo3DEngine {
   resetFreeCamera() {
     if (this.defaultAerialCenter) {
       const span = this.defaultAerialSpan || 60;
-      this.freeCam.pos.set(
-        this.defaultAerialCenter.x,
-        this.mapBounds.max.y + span * 0.24,
-        this.defaultAerialCenter.z + span * 0.34
-      );
+      this.freeCam.pos.set(this.defaultAerialCenter.x, this.mapBounds.max.y + span * 0.24, this.defaultAerialCenter.z + span * 0.34);
       this.freeCam.yaw = -Math.PI / 2;
       this.freeCam.pitch = -0.68;
     }
@@ -1435,9 +1802,7 @@ export class Demo3DEngine {
 
   setCamMode(mode) {
     this.camMode = ["director", "pov", "free", "orbit"].includes(mode) ? mode : "director";
-    if (this.camMode === "director") {
-      this.directorLockUntil = -1;
-    }
+    if (this.camMode === "director") this.directorLockUntil = -1;
     if ((this.camMode === "pov" || this.camMode === "orbit") && !this.focusedPlayerKey && this.lastState) {
       const firstAlive = this.lastState.players.find((p) => p.alive) || this.lastState.players[0];
       if (firstAlive) this.focusedPlayerKey = firstAlive.steamid || firstAlive.name;
@@ -1482,29 +1847,18 @@ export class Demo3DEngine {
     }
   }
 
-  setXRay(enabled) {
-    this.xray = Boolean(enabled);
-  }
-
-  setShowNames(enabled) {
-    this.showNames = Boolean(enabled);
-  }
-
-  setShowSightlines(enabled) {
-    this.showSightlines = Boolean(enabled);
-  }
-
-  setShowViewmodel(enabled) {
-    this.showViewmodel = Boolean(enabled);
-  }
+  setXRay(enabled) { this.xray = Boolean(enabled); }
+  setShowNames(enabled) { this.showNames = Boolean(enabled); }
+  setShowSightlines(enabled) { this.showSightlines = Boolean(enabled); }
+  setShowViewmodel(enabled) { this.showViewmodel = Boolean(enabled); }
 
   _syncOverlays() {
     const isMulti = this.viewMode === "multi";
     const isPov = !isMulti && (this.camMode === "pov" || this.camMode === "director");
     const isFree = !isMulti && this.camMode === "free";
-
     if (this.povOverlayEl) this.povOverlayEl.hidden = !isPov;
     if (this.freeHintEl) this.freeHintEl.hidden = !isFree;
+    if (this.tagsContainer) this.tagsContainer.hidden = isMulti || !this.showNames;
     if (this.multiGridEl) {
       this.multiGridEl.hidden = !isMulti;
       this.multiGridEl.classList.toggle("layout-2x1", this.multiLayout === "2x1");
@@ -1532,9 +1886,6 @@ export class Demo3DEngine {
     catch { return ""; }
   }
 
-  // ==========================================================================
-  // AUTO-DIRETOR (GOTV BROADCAST OBSERVER)
-  // ==========================================================================
   _pickDirectorTarget(round, state) {
     const players = state.players || [];
     const alive = players.filter((p) => p.alive);
@@ -1551,7 +1902,6 @@ export class Demo3DEngine {
     const events = round?.timelineEvents || [];
     const curTick = state.tick || 0;
 
-    // 1) Próxima kill nos próximos 3.8s (ou acontecendo agora nos últimos 0.4s)
     const upcomingKills = events
       .filter((e) => e.type === "kill")
       .map((e) => ({ ev: e, dt: (e.tick - curTick) / TICK_RATE }))
@@ -1572,12 +1922,8 @@ export class Demo3DEngine {
       }
     }
 
-    // Mantém foco estável enquanto o jogador estiver vivo dentro da janela de lock
-    if (currentAlive && nowSec < this.directorLockUntil) {
-      return this.focusedPlayerKey;
-    }
+    if (currentAlive && nowSec < this.directorLockUntil) return this.focusedPlayerKey;
 
-    // 2) Clutch (1 vivo de algum lado)
     const aliveCt = alive.filter((p) => p.side === "CT");
     const aliveT = alive.filter((p) => p.side === "T");
     if (aliveCt.length === 1 && aliveT.length >= 1) {
@@ -1593,7 +1939,6 @@ export class Demo3DEngine {
       return this.focusedPlayerKey;
     }
 
-    // 3) Plant / Defuse iminente nos próximos 4s
     const bombEv = events.find((e) => (e.type === "bomb_planted" || e.type === "bomb_defused") && (e.tick - curTick) / TICK_RATE >= -0.5 && (e.tick - curTick) / TICK_RATE <= 4.0);
     if (bombEv) {
       const actor = alive.find((p) => p.name === bombEv.actor);
@@ -1605,16 +1950,12 @@ export class Demo3DEngine {
       }
     }
 
-    // 4) Jogador mais próximo de um inimigo (prestes a abrir pixel)
     let bestP = currentAlive || alive[0];
     let bestDist = Infinity;
     for (const ct of aliveCt) {
       for (const tr of aliveT) {
         const d = Math.hypot((ct.x || 0) - (tr.x || 0), (ct.y || 0) - (tr.y || 0));
-        if (d < bestDist) {
-          bestDist = d;
-          bestP = state.planted ? ct : tr; // Pós-plant prioriza retake CT; pré-plant prioriza entry TR
-        }
+        if (d < bestDist) { bestDist = d; bestP = state.planted ? ct : tr; }
       }
     }
     if (bestP) {
@@ -1629,8 +1970,15 @@ export class Demo3DEngine {
     const players = state.players || [];
     const hasZ = players.some((p) => Number.isFinite(Number(p.z)) && Number(p.z) !== 0);
     const seen = new Set();
-    const smoothA = 1 - Math.exp(-Math.min(dt, 0.1) * 14);
+    const smoothA = 1 - Math.exp(-Math.min(dt, 0.1) * 16);
     const showLines = this.showSightlines && this.viewMode === "3d" && (this.camMode === "free" || this.camMode === "orbit");
+
+    const deathByTarget = new Map();
+    for (const ev of (round?.timelineEvents || [])) {
+      if (ev.type === "kill" && ev.tick <= state.tick && ev.target) {
+        deathByTarget.set(ev.target, ev);
+      }
+    }
 
     for (const p of players) {
       const key = p.steamid || p.name;
@@ -1638,15 +1986,38 @@ export class Demo3DEngine {
       let bundle = this.playerPool.get(key);
       if (!bundle || bundle.side !== p.side) {
         if (bundle) this.scene.remove(bundle.group);
-        bundle = createOperatorMesh(p.side);
-        bundle.side = p.side;
+        bundle = createOperatorBundle(p.side);
         this._attachCustomAgent(bundle, p.side);
         this.playerPool.set(key, bundle);
         this.scene.add(bundle.group);
       }
 
-      bundle.group.visible = Boolean(p.alive);
-      if (!p.alive) continue;
+      bundle.playerData = p;
+
+      if (!p.alive) {
+        const deathEv = deathByTarget.get(p.name);
+        if (deathEv && (deathEv.x || deathEv.y)) {
+          const dp = sourceToThree(deathEv.x, deathEv.y, hasZ && deathEv.z ? deathEv.z : 0);
+          if (!hasZ || !deathEv.z) dp.y = this._resolveFloorY(dp.x, dp.z, bundle.lastFloorY);
+          bundle.group.visible = true;
+          bundle.group.position.set(dp.x, dp.y + 0.14, dp.z);
+          bundle.group.rotation.set(-Math.PI / 2, (bundle.smoothedYaw * Math.PI) / 180 - Math.PI / 2, 0);
+          bundle.xrayGroup.visible = false;
+          if (bundle.visOutlineGroup) bundle.visOutlineGroup.visible = false;
+          bundle.sightline.visible = false;
+          bundle.ring.visible = false;
+          bundle.contactShadow.visible = false;
+          if (bundle.weaponHolder) bundle.weaponHolder.visible = false;
+        } else {
+          bundle.group.visible = false;
+        }
+        continue;
+      }
+
+      bundle.group.visible = true;
+      bundle.ring.visible = this.camMode === "free" || this.camMode === "orbit";
+      bundle.contactShadow.visible = true;
+      if (bundle.weaponHolder) bundle.weaponHolder.visible = true;
 
       const pos = sourceToThree(p.x, p.y, hasZ ? p.z : 0);
       if (!hasZ) {
@@ -1656,24 +2027,34 @@ export class Demo3DEngine {
       bundle.lastFloorY = pos.y;
       bundle.group.position.set(pos.x, pos.y, pos.z);
 
-      // Velocidade instantânea + animação de passada
-      let speed = 0;
-      if (bundle.lastWorldX !== null && bundle.lastWorldZ !== null) {
-        const moveDist = Math.hypot(pos.x - bundle.lastWorldX, pos.z - bundle.lastWorldZ);
-        speed = dt > 0.001 ? Math.min(8, moveDist / dt) : 0;
-        if (moveDist > 0.015) {
-          bundle.walkPhase += Math.min(moveDist * 3.2, 0.9);
-          const swing = Math.sin(bundle.walkPhase) * 0.42;
-          bundle.leftLeg.rotation.z = swing;
-          bundle.rightLeg.rotation.z = -swing;
-        } else {
-          bundle.leftLeg.rotation.z = lerp(bundle.leftLeg.rotation.z, 0, smoothA);
-          bundle.rightLeg.rotation.z = lerp(bundle.rightLeg.rotation.z, 0, smoothA);
-        }
+      let vx = 0, vz = 0, speed = 0, moveDist = 0;
+      if (bundle.lastWorldX !== null && bundle.lastWorldZ !== null && dt > 0.001) {
+        moveDist = Math.hypot(pos.x - bundle.lastWorldX, pos.z - bundle.lastWorldZ);
+        vx = (pos.x - bundle.lastWorldX) / dt;
+        vz = (pos.z - bundle.lastWorldZ) / dt;
+        speed = Math.min(8.5, moveDist / dt);
       }
+      bundle.velX = lerp(bundle.velX || 0, vx, smoothA);
+      bundle.velZ = lerp(bundle.velZ || 0, vz, smoothA);
       bundle.lastSpeed = lerp(bundle.lastSpeed || 0, speed, smoothA);
+      bundle.lastHammerSpeed = Math.round(bundle.lastSpeed / SCALE);
       bundle.lastWorldX = pos.x;
       bundle.lastWorldZ = pos.z;
+
+      // Passos espaciais reais (apenas quem está correndo em pé sem Shift e no chão!)
+      const isWalkingKey = Boolean((p.keys || 0) & 64);
+      if (!p.air && (Number(p.duck) || 0) < 0.3 && !isWalkingKey && speed > 3.5 && moveDist < 2.0) {
+        bundle.stepAccum = (bundle.stepAccum || 0) + moveDist;
+        if (bundle.stepAccum >= 1.85) {
+          bundle.stepAccum = 0;
+          bundle.stepToggle = !bundle.stepToggle;
+          const sandy = /dust|mirage|anubis/.test(this.mapName);
+          const stepKey = sandy ? (bundle.stepToggle ? "step_sand1" : "step_sand2") : (bundle.stepToggle ? "step_stone1" : "step_stone2");
+          this.sound.playSpatial(stepKey, pos, this.mainCamera, 0.24, 24);
+        }
+      } else {
+        bundle.stepAccum = 0;
+      }
 
       const targetYaw = Number(p.yaw) || 0;
       const targetPitch = Number(p.pitch) || 0;
@@ -1682,77 +2063,64 @@ export class Demo3DEngine {
         bundle.smoothedPitch = targetPitch;
         bundle.hasInitAngles = true;
       } else {
-        let diff = ((targetYaw - bundle.smoothedYaw + 540) % 360) - 180;
+        const diff = ((targetYaw - bundle.smoothedYaw + 540) % 360) - 180;
         bundle.smoothedYaw += diff * smoothA;
         bundle.smoothedPitch = lerp(bundle.smoothedPitch, targetPitch, smoothA);
       }
 
       const yawRad = (bundle.smoothedYaw * Math.PI) / 180;
-      bundle.group.rotation.y = yawRad - Math.PI / 2;
-      bundle.headGroup.rotation.z = -(bundle.smoothedPitch * Math.PI) / 180 * 0.6;
+      bundle.group.rotation.set(0, yawRad - Math.PI / 2, 0);
 
-      // Agachamento real (duck) + inclinação de pitch + passo tático suave no agente CS2 / procedural
+      // Escolha inteligente da animação esquelética oficial do CS2 (8 estados + strafe real!)
       const duck = clamp(Number(p.duck) || 0, 0, 1);
-      const bobStep = bundle.lastSpeed > 0.35 ? Math.abs(Math.sin(bundle.walkPhase)) * 0.035 : 0;
-      if (bundle.customAgentSlot) {
-        if (bundle.customLegs && bundle.customUpper) {
-          bundle.customLegs.scale.y = lerp(1.0, 0.56, duck);
-          bundle.customUpper.position.y = lerp(bundle.customBaseUpperY, bundle.customBaseUpperY - 0.40, duck) + bobStep;
-          bundle.customUpper.rotation.x = clamp(((bundle.smoothedPitch * Math.PI) / 180) * 0.42, -0.52, 0.52);
-        } else {
-          bundle.customAgentSlot.scale.y = lerp(1.0, 0.72, duck);
-          bundle.customAgentSlot.position.y = bobStep;
-        }
-      } else {
-        bundle.bodyRoot.scale.y = lerp(1.0, 0.76, duck);
-        bundle.bodyRoot.position.y = -0.06 * duck + bobStep;
-      }
-      bundle.xrayGroup.scale.y = lerp(1.0, 0.72, duck);
-      bundle.sprite.position.y = lerp(2.22, 1.78, duck);
-
       const prof = classifyWeaponProfile(p.weapon);
-      if (prof.cat !== bundle.lastWeaponCat && bundle.weapons?.variants) {
-        bundle.lastWeaponCat = prof.cat;
-        for (const [k, mesh] of Object.entries(bundle.weapons.variants)) {
-          mesh.visible = k === prof.cat;
+      const cat = prof.animCat; // "rifle" | "pistol" | "knife"
+
+      if (bundle.mixer) {
+        let clipName = `idle_${cat}`;
+        let tScale = 1.0;
+        if (p.air) {
+          clipName = `inair_stand_${cat}`;
+        } else if (duck >= 0.45) {
+          clipName = bundle.lastSpeed > 0.35 ? `crouch_n_${cat}` : `idle_crouch_${cat}`;
+          tScale = clamp(bundle.lastSpeed / 2.2, 0.55, 1.25);
+        } else if (bundle.lastSpeed > 0.40) {
+          const fwd = forwardFromAngles(bundle.smoothedYaw, 0);
+          const rightX = -fwd.z;
+          const rightZ = fwd.x;
+          const localFwd = bundle.velX * fwd.x + bundle.velZ * fwd.z;
+          const localRight = bundle.velX * rightX + bundle.velZ * rightZ;
+          if (cat === "knife") {
+            clipName = "run_n_knife";
+          } else if (Math.abs(localFwd) >= Math.abs(localRight) * 0.85) {
+            clipName = localFwd >= 0 ? `run_n_${cat}` : `run_s_${cat}`;
+          } else {
+            clipName = localRight >= 0 ? `run_e_${cat}` : `run_w_${cat}`;
+          }
+          tScale = clamp(bundle.lastSpeed / 5.4, 0.48, 1.35);
         }
+        this._playAgentAnim(bundle, clipName, tScale);
+        bundle.mixer.update(Math.min(dt, 0.06));
+        this._syncAgent3DWeapon(bundle, p.weapon);
+      } else {
+        bundle.bodyRoot.scale.y = lerp(1.0, 0.74, duck);
       }
 
       bundle.sightline.visible = showLines;
       bundle.xrayGroup.visible = this.xray;
-      bundle.sprite.visible = this.showNames;
-
-      const tagSig = `${p.name}:${Math.round(p.hp || 0)}:${p.side}`;
-      if (tagSig !== bundle.lastTagSig) {
-        bundle.lastTagSig = tagSig;
-        bundle.spriteMat.map?.dispose?.();
-        bundle.spriteMat.map = makeNameTagTexture(p.name, p.side, p.hp);
-        bundle.spriteMat.needsUpdate = true;
-      }
-
+      if (bundle.visOutlineGroup) bundle.visOutlineGroup.visible = true;
       bundle.worldPos = pos;
-      bundle.playerData = p;
     }
 
     for (const [key, bundle] of this.playerPool.entries()) {
       if (!seen.has(key)) bundle.group.visible = false;
     }
 
-    this._syncUtilitiesAndEvents(round, state, hasZ);
-  }
-
-  _clearEphemeralGroup(grp) {
-    while (grp.children.length) {
-      const c = grp.children.pop();
-      if (c.userData?.disposeGeo) c.geometry?.dispose?.();
-      // Geometrias e texturas são compartilhadas em SHARED_FX: só descarta materiais únicos efêmeros!
-      if (c.material && !c.userData?.sharedMat) c.material.dispose?.();
-    }
+    this._syncPooledEffectsAndDrops(round, state, hasZ);
   }
 
   _nearestPlayerFloorY(gx, gz) {
-    let bestY = null;
-    let bestD = Infinity;
+    let bestY = null, bestD = Infinity;
     for (const bundle of this.playerPool.values()) {
       if (!bundle.worldPos || !bundle.playerData?.alive) continue;
       const d = Math.hypot(bundle.worldPos.x - gx, bundle.worldPos.z - gz);
@@ -1764,298 +2132,187 @@ export class Demo3DEngine {
   _findPlayerPosAtTick(round, playerName, targetTick, hasZ) {
     const frames = round?.frames || [];
     if (!frames.length || !playerName) return null;
-    let closest = frames[0];
-    let bestDt = Math.abs((frames[0].tick || 0) - targetTick);
-    for (let i = 1; i < frames.length; i += 1) {
-      const dt = Math.abs((frames[i].tick || 0) - targetTick);
-      if (dt < bestDt) { bestDt = dt; closest = frames[i]; }
-      else if ((frames[i].tick || 0) > targetTick) break;
+    let lo = 0, hi = frames.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((frames[mid].tick || 0) < targetTick) lo = mid + 1;
+      else hi = mid;
     }
-    const p = (closest.players || []).find((pl) => pl.name === playerName);
+    const p = (frames[lo]?.players || []).find((pl) => pl.name === playerName);
     if (!p) return null;
     const pos = sourceToThree(p.x, p.y, hasZ ? p.z : 0);
-    if (!hasZ) {
-      const refY = this._nearestPlayerFloorY(pos.x, pos.z);
-      pos.y = this._resolveFloorY(pos.x, pos.z, refY);
-    }
+    if (!hasZ) pos.y = this._resolveFloorY(pos.x, pos.z, this._nearestPlayerFloorY(pos.x, pos.z));
     return pos;
   }
 
-  _syncUtilitiesAndEvents(round, state, hasZ) {
-    const fx = getSharedFxAssets();
-    this._clearEphemeralGroup(this.utilGroup);
-    this._clearEphemeralGroup(this.tracerGroup);
-    this._clearEphemeralGroup(this.deathGroup);
+  _syncPooledEffectsAndDrops(round, state, hasZ) {
+    // Reseta visibilidade dos pools (ZERO dispose/alocação!)
+    for (const s of this.smokePool) s.grp.visible = false;
+    for (const f of this.firePool) f.grp.visible = false;
+    for (const t of this.tracerPool) t.mesh.visible = false;
+    for (const m of this.muzzlePool) m.sp.visible = false;
+    for (const p of this.flashPopPool) p.sp.visible = false;
+    for (const r of this.heRingPool) r.mesh.visible = false;
+    for (const n of this.nadeOrbPool) n.holder.visible = false;
+    while (this.nadeTrailGroup.children.length) {
+      const l = this.nadeTrailGroup.children.pop();
+      l.geometry?.dispose?.();
+      l.material?.dispose?.();
+    }
 
     const events = round?.timelineEvents || [];
-    const nowMs = performance.now();
+    const nowSec = performance.now() * 0.001;
+    const curTick = state.tick || 0;
     const upAxis = new THREE.Vector3(0, 1, 0);
     const dirVec = new THREE.Vector3();
     const midVec = new THREE.Vector3();
+
+    let smokeIdx = 0, fireIdx = 0, tracerIdx = 0, muzzleIdx = 0, flashIdx = 0, heIdx = 0;
 
     for (const ev of events) {
       if (["smoke", "fire", "he", "flash"].includes(ev.type)) {
         if (!ev.x && !ev.y) continue;
         const dur = ev.durationSec || (ev.type === "smoke" ? 18 : ev.type === "fire" ? 7 : 0.75);
-        const age = (state.tick - ev.tick) / TICK_RATE;
+        const age = (curTick - ev.tick) / TICK_RATE;
         if (age < 0 || age > dur) continue;
 
         const pt = sourceToThree(ev.x, ev.y, hasZ && ev.z ? ev.z : 0);
-        if (!hasZ || !ev.z) {
-          pt.y = this._resolveFloorY(pt.x, pt.z, this._nearestPlayerFloorY(pt.x, pt.z));
-        }
+        if (!hasZ || !ev.z) pt.y = this._resolveFloorY(pt.x, pt.z, this._nearestPlayerFloorY(pt.x, pt.z));
 
-        if (ev.type === "smoke") {
-          // Smoke 3D estilizada limpa (cluster de volumes matte suaves, sem cartas girando!)
+        if (ev.type === "smoke" && smokeIdx < this.smokePool.length) {
+          const slot = this.smokePool[smokeIdx++];
+          slot.grp.visible = true;
+          slot.grp.position.set(pt.x, pt.y, pt.z);
+          slot.pos.set(pt.x, pt.y + 1.3, pt.z);
           const remain = clamp(1 - age / dur, 0, 1);
-          const bloom = clamp(age / 0.65, 0, 1);
+          const bloom = clamp(age / 0.72, 0, 1);
           const easeBloom = 1 - Math.pow(1 - bloom, 3);
           const fade = remain < 0.14 ? remain / 0.14 : 1;
-          const tint = ev.side === "CT" ? 0xcad9e8 : ev.side === "T" ? 0xdfd8cc : 0xd6dfe8;
+          const tint = ev.side === "CT" ? 0xd2dce6 : 0xdde1e6;
+          const op = clamp(0.84 * fade * (0.45 + 0.55 * easeBloom), 0, 0.86);
 
-          const puffs = SMOKE_PUFF_OFFSETS.slice(0, 7);
-          for (let i = 0; i < puffs.length; i += 1) {
-            const pf = puffs[i];
-            const breathe = 1 + Math.sin(nowMs * 0.0012 + pf.p) * 0.03;
-            const mat = new THREE.MeshLambertMaterial({
-              color: tint,
-              transparent: true,
-              opacity: clamp(0.84 * fade * (0.45 + 0.55 * easeBloom), 0, 0.86),
-              depthWrite: false
-            });
-            const puff = new THREE.Mesh(fx.unitIco, mat);
-            const r = 1.68 * pf.s * (0.35 + 0.65 * easeBloom) * breathe;
-            puff.position.set(
-              pt.x + pf.x * 0.85 * easeBloom,
-              pt.y + pf.y * 0.85 * easeBloom,
-              pt.z + pf.z * 0.85 * easeBloom
-            );
-            puff.scale.set(r * 1.08, r * 0.86, r * 1.08);
-            puff.renderOrder = 6;
-            this.utilGroup.add(puff);
+          for (const lb of slot.lobes) {
+            const lf = lb.lf;
+            const r = 1.56 * lf.s * (0.35 + 0.65 * easeBloom);
+            lb.mesh.position.set(lf.x * 0.88 * easeBloom, lf.y * 0.88 * easeBloom, lf.z * 0.88 * easeBloom);
+            lb.mesh.scale.set(r * 1.12, r * 0.88, r * 1.12);
+            lb.mat.uniforms.uTime.value = nowSec;
+            lb.mat.uniforms.uSeed.value = lf.p + (ev.tick % 17);
+            lb.mat.uniforms.uOpacity.value = op;
+            lb.mat.uniforms.uLitCol.value.setHex(tint);
+            lb.mat.uniforms.uShadCol.value.setHex(tint).multiplyScalar(0.58);
           }
-        } else if (ev.type === "fire") {
-          // Molotov limpa no chão: tapete de brasas + núcleo quente compacto (sem sprites gigantes)
+        } else if (ev.type === "fire" && fireIdx < this.firePool.length) {
+          const slot = this.firePool[fireIdx++];
+          slot.grp.visible = true;
+          slot.grp.position.set(pt.x, pt.y, pt.z);
           const remain = clamp(1 - age / dur, 0, 1);
           const fade = remain < 0.15 ? remain / 0.15 : 1;
-          const emberMat = new THREE.MeshBasicMaterial({
-            map: fx.emberTex,
-            transparent: true,
-            opacity: 0.86 * fade,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending
-          });
-          const ember = new THREE.Mesh(fx.unitPlane, emberMat);
-          ember.rotation.x = -Math.PI / 2;
-          ember.position.set(pt.x, pt.y + 0.06, pt.z);
-          ember.scale.set(4.8, 4.8, 1);
-          this.utilGroup.add(ember);
-
-          const lowFlames = FLAME_OFFSETS.slice(0, 4);
-          for (const fl of lowFlames) {
-            const flicker = 0.85 + Math.sin(nowMs * 0.016 + fl.phase) * 0.16;
-            const fMat = new THREE.SpriteMaterial({
-              map: fx.flameTex,
-              transparent: true,
-              opacity: 0.65 * fade,
-              depthWrite: false,
-              blending: THREE.AdditiveBlending
-            });
-            const sp = new THREE.Sprite(fMat);
-            const h = 0.72 * fl.s * flicker;
-            sp.position.set(pt.x + fl.x * 0.75, pt.y + h * 0.42, pt.z + fl.z * 0.75);
-            sp.scale.set(0.85 * fl.s, h, 1);
-            sp.renderOrder = 8;
-            this.utilGroup.add(sp);
+          slot.emberMat.opacity = 0.85 * fade;
+          for (const fl of slot.flames) {
+            const flicker = 0.84 + Math.sin(nowSec * 15 + fl.fl.phase) * 0.16;
+            const h = 0.74 * fl.fl.s * flicker;
+            fl.sp.position.set(fl.fl.x * 0.75, h * 0.42, fl.fl.z * 0.75);
+            fl.sp.scale.set(0.84 * fl.fl.s, h, 1);
+            fl.smat.opacity = 0.66 * fade;
           }
-        } else if (ev.type === "flash") {
-          // Flash limpa e rápida (0.55s)
+        } else if (ev.type === "flash" && flashIdx < this.flashPopPool.length) {
           const prog = clamp(age / 0.55, 0, 1);
           if (prog < 1) {
-            const starMat = new THREE.SpriteMaterial({
-              map: fx.flashTex,
-              color: 0xffffff,
-              transparent: true,
-              opacity: (1 - prog) * 0.82,
-              depthWrite: false,
-              blending: THREE.AdditiveBlending
-            });
-            const star = new THREE.Sprite(starMat);
+            const slot = this.flashPopPool[flashIdx++];
+            slot.sp.visible = true;
+            slot.sp.position.set(pt.x, pt.y + 1.35, pt.z);
             const sz = 0.9 + prog * 2.2;
-            star.position.set(pt.x, pt.y + 1.35, pt.z);
-            star.scale.set(sz, sz, 1);
-            star.renderOrder = 10;
-            this.utilGroup.add(star);
+            slot.sp.scale.set(sz, sz, 1);
+            slot.mat.opacity = (1 - prog) * 0.82;
           }
-        } else {
-          // HE Grenade: anel de impacto limpo no piso + flash curto (0.55s, sem bola wireframe!)
+        } else if (ev.type === "he" && heIdx < this.heRingPool.length) {
           const prog = clamp(age / 0.55, 0, 1);
           if (prog < 1) {
-            const ringMat = new THREE.MeshBasicMaterial({
-              color: 0xf97316,
-              side: THREE.DoubleSide,
-              transparent: true,
-              opacity: (1 - prog) * 0.78,
-              depthWrite: false,
-              blending: THREE.AdditiveBlending
-            });
-            const ring = new THREE.Mesh(fx.unitRing, ringMat);
-            ring.rotation.x = -Math.PI / 2;
-            ring.position.set(pt.x, pt.y + 0.12, pt.z);
-            ring.scale.setScalar(0.5 + prog * 3.8);
-            this.utilGroup.add(ring);
-
-            if (prog < 0.45) {
-              const burst = new THREE.Sprite(new THREE.SpriteMaterial({
-                map: fx.flashTex,
-                color: 0xfb923c,
-                transparent: true,
-                opacity: (1 - prog / 0.45) * 0.85,
-                depthWrite: false,
-                blending: THREE.AdditiveBlending
-              }));
-              burst.position.set(pt.x, pt.y + 0.85, pt.z);
-              burst.scale.setScalar(1.4 + prog * 2.6);
-              this.utilGroup.add(burst);
-            }
+            const slot = this.heRingPool[heIdx++];
+            slot.mesh.visible = true;
+            slot.mesh.position.set(pt.x, pt.y + 0.12, pt.z);
+            slot.mesh.scale.setScalar(0.5 + prog * 3.8);
+            slot.mat.opacity = (1 - prog) * 0.78;
           }
         }
-      } else if (ev.type === "kill") {
-        const age = (state.tick - ev.tick) / TICK_RATE;
-        if (age < 0 || (!ev.x && !ev.y)) continue;
-
+      } else if (ev.type === "kill" && tracerIdx < this.tracerPool.length) {
+        const age = (curTick - ev.tick) / TICK_RATE;
+        if (age < 0 || age > 0.24 || (!ev.x && !ev.y)) continue;
         const vPos = sourceToThree(ev.x, ev.y, hasZ && ev.z ? ev.z : 0);
-        if (!hasZ || !ev.z) {
-          vPos.y = this._resolveFloorY(vPos.x, vPos.z, this._nearestPlayerFloorY(vPos.x, vPos.z));
-        }
-
-        // Marcador de abate discreto no chão
-        const victimSide = ev.side === "CT" ? "T" : "CT";
-        const deathMat = new THREE.MeshBasicMaterial({
-          map: victimSide === "CT" ? fx.deathCtTex : fx.deathTTex,
-          transparent: true,
-          opacity: age < 1.8 ? 0.85 : 0.36,
-          depthWrite: false
-        });
-        const mark = new THREE.Mesh(fx.unitPlane, deathMat);
-        mark.rotation.x = -Math.PI / 2;
-        mark.position.set(vPos.x, vPos.y + 0.04, vPos.z);
-        mark.scale.set(1.15, 1.15, 1);
-        this.deathGroup.add(mark);
-
-        // Traçante limpo e curto (0.30s) fixado na posição EXATA do tiro no tick da kill!
-        if (age <= 0.30) {
-          const fade = clamp(1 - age / 0.30, 0, 1);
-          const shotOrigin = this._findPlayerPosAtTick(round, ev.actor, ev.tick, hasZ);
-          if (shotOrigin) {
-            const startVec = new THREE.Vector3(shotOrigin.x, shotOrigin.y + 1.48, shotOrigin.z);
-            const endVec = new THREE.Vector3(vPos.x, vPos.y + 1.38, vPos.z);
-
-            dirVec.subVectors(endVec, startVec);
-            const dist = dirVec.length();
-            if (dist > 0.35 && dist < 140) {
-              midVec.addVectors(startVec, endVec).multiplyScalar(0.5);
-              const quat = new THREE.Quaternion().setFromUnitVectors(upAxis, dirVec.clone().normalize());
-
-              const beamMat = new THREE.MeshBasicMaterial({
-                color: ev.hs ? 0xfef08a : 0xfde68a,
-                transparent: true,
-                opacity: fade * 0.88,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false
-              });
-              const beam = new THREE.Mesh(fx.unitCylinder, beamMat);
-              beam.position.copy(midVec);
-              beam.quaternion.copy(quat);
-              const radius = ev.hs ? 0.016 : 0.011;
-              beam.scale.set(radius, dist, radius);
-              this.tracerGroup.add(beam);
-
-              if (age < 0.12) {
-                const flashAlpha = 1 - age / 0.12;
-                const muzzleSp = new THREE.Sprite(new THREE.SpriteMaterial({
-                  map: fx.flashTex,
-                  transparent: true,
-                  opacity: flashAlpha * 0.85,
-                  blending: THREE.AdditiveBlending,
-                  depthWrite: false
-                }));
-                muzzleSp.position.copy(startVec);
-                muzzleSp.scale.set(0.65, 0.65, 1);
-                this.tracerGroup.add(muzzleSp);
-              }
-            }
+        if (!hasZ || !ev.z) vPos.y = this._resolveFloorY(vPos.x, vPos.z, this._nearestPlayerFloorY(vPos.x, vPos.z));
+        const shotOrigin = this._findPlayerPosAtTick(round, ev.actor, ev.tick, hasZ);
+        if (shotOrigin) {
+          const startVec = new THREE.Vector3(shotOrigin.x, shotOrigin.y + 1.48, shotOrigin.z);
+          const endVec = new THREE.Vector3(vPos.x, vPos.y + 1.38, vPos.z);
+          dirVec.subVectors(endVec, startVec);
+          const dist = dirVec.length();
+          if (dist > 0.35 && dist < 140) {
+            const slot = this.tracerPool[tracerIdx++];
+            midVec.addVectors(startVec, endVec).multiplyScalar(0.5);
+            slot.mesh.visible = true;
+            slot.mesh.position.copy(midVec);
+            slot.mesh.quaternion.setFromUnitVectors(upAxis, dirVec.normalize());
+            const radius = ev.hs ? 0.015 : 0.010;
+            slot.mesh.scale.set(radius, dist, radius);
+            slot.mat.color.setHex(ev.hs ? 0xfef08a : 0xfde68a);
+            slot.mat.opacity = clamp(1 - age / 0.24, 0, 1) * 0.88;
           }
         }
       }
     }
 
-    // Traçantes rápidos de todos os disparos reais (weapon_fire) nos últimos 0.14s
+    // Traçantes reais de weapon_fire (usando pool!)
     const shots = round?.shots || [];
     if (shots.length) {
-      const curTick = state.tick || 0;
-      const minShotTick = curTick - Math.ceil(TICK_RATE * 0.14);
-      for (let i = 0; i < shots.length; i += 1) {
+      const minShotTick = curTick - Math.ceil(TICK_RATE * 0.13);
+      for (let i = 0; i < shots.length && tracerIdx < this.tracerPool.length; i += 1) {
         const sh = shots[i];
         if (sh.tick < minShotTick) continue;
         if (sh.tick > curTick) break;
         const age = (curTick - sh.tick) / TICK_RATE;
-        if (age < 0 || age > 0.14) continue;
-        const fade = clamp(1 - age / 0.14, 0, 1);
+        if (age < 0 || age > 0.13) continue;
+        const fade = clamp(1 - age / 0.13, 0, 1);
         const orig = sourceToThree(sh.x, sh.y, hasZ ? sh.z : 0);
-        if (!hasZ) {
-          orig.y = this._resolveFloorY(orig.x, orig.z, this._nearestPlayerFloorY(orig.x, orig.z));
-        }
+        if (!hasZ) orig.y = this._resolveFloorY(orig.x, orig.z, this._nearestPlayerFloorY(orig.x, orig.z));
         const fwd = forwardFromAngles(sh.yaw, sh.pitch);
         const startVec = new THREE.Vector3(orig.x + fwd.x * 0.45, orig.y + 1.48 + fwd.y * 0.45, orig.z + fwd.z * 0.45);
         const dist = 20;
         const endVec = new THREE.Vector3(startVec.x + fwd.x * dist, startVec.y + fwd.y * dist, startVec.z + fwd.z * dist);
         dirVec.subVectors(endVec, startVec).normalize();
         midVec.addVectors(startVec, endVec).multiplyScalar(0.5);
-        const quat = new THREE.Quaternion().setFromUnitVectors(upAxis, dirVec);
 
         const isSniper = /awp|ssg|scar|g3sg1/i.test(sh.weapon || "");
-        const beamMat = new THREE.MeshBasicMaterial({
-          color: isSniper ? 0xfef9c3 : (sh.side === "CT" ? 0xbae6fd : 0xfde68a),
-          transparent: true,
-          opacity: fade * (isSniper ? 0.85 : 0.52),
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        });
-        const beam = new THREE.Mesh(fx.unitCylinder, beamMat);
-        beam.position.copy(midVec);
-        beam.quaternion.copy(quat);
-        const radius = isSniper ? 0.015 : 0.008;
-        beam.scale.set(radius, dist, radius);
-        this.tracerGroup.add(beam);
+        const slot = this.tracerPool[tracerIdx++];
+        slot.mesh.visible = true;
+        slot.mesh.position.copy(midVec);
+        slot.mesh.quaternion.setFromUnitVectors(upAxis, dirVec);
+        const radius = isSniper ? 0.014 : 0.007;
+        slot.mesh.scale.set(radius, dist, radius);
+        slot.mat.color.setHex(isSniper ? 0xfef9c3 : (sh.side === "CT" ? 0xbae6fd : 0xfde68a));
+        slot.mat.opacity = fade * (isSniper ? 0.85 : 0.48);
 
-        if (age < 0.07) {
-          const muzzleSp = new THREE.Sprite(new THREE.SpriteMaterial({
-            map: fx.flashTex,
-            transparent: true,
-            opacity: (1 - age / 0.07) * 0.72,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-          }));
-          muzzleSp.position.copy(startVec);
-          muzzleSp.scale.set(0.45, 0.45, 1);
-          this.tracerGroup.add(muzzleSp);
+        if (age < 0.065 && muzzleIdx < this.muzzlePool.length) {
+          const mSlot = this.muzzlePool[muzzleIdx++];
+          mSlot.sp.visible = true;
+          mSlot.sp.position.copy(startVec);
+          mSlot.sp.scale.set(0.42, 0.42, 1);
+          mSlot.mat.opacity = (1 - age / 0.065) * 0.68;
         }
       }
     }
 
-    // Granadas em voo com arco limpo até detonar (parseGrenades)
+    // Granadas 3D reais girando no ar (modelos oficiais CS2 + rastro limpo!)
     const nades = round?.nades || [];
     if (nades.length) {
-      const curTick = state.tick || 0;
       const nadeColors = { smoke: 0x94a3b8, flash: 0xf8fafc, he: 0xf97316, fire: 0xf59e0b, decoy: 0xa78bfa };
+      const nadeModelKey = { smoke: "smokegrenade", flash: "flashbang", he: "hegrenade", fire: "molotov", decoy: "flashbang" };
+      let nadeSlotIdx = 0;
       for (const nd of nades) {
         const pts = nd.pts;
         if (!pts || pts.length < 2) continue;
-        const t0 = pts[0][0];
-        const t1 = pts[pts.length - 1][0];
+        const t0 = pts[0][0], t1 = pts[pts.length - 1][0];
         if (curTick < t0 || curTick > t1 + 16) continue;
-
         const colorHex = nadeColors[nd.type] || 0xf8fafc;
         const trailVerts = [];
         let curPos = null;
@@ -2067,57 +2324,170 @@ export class Demo3DEngine {
             curPos = tp;
           } else if (i > 0) {
             const [prevT, px, py, pz] = pts[i - 1];
-            const span = Math.max(1, ptTick - prevT);
-            const a = clamp((curTick - prevT) / span, 0, 1);
+            const a = clamp((curTick - prevT) / Math.max(1, ptTick - prevT), 0, 1);
             const ip = sourceToThree(lerp(px, gx, a), lerp(py, gy, a), lerp(pz, gz, a));
             trailVerts.push(new THREE.Vector3(ip.x, ip.y, ip.z));
             curPos = ip;
             break;
           }
         }
-
         if (trailVerts.length >= 2) {
-          const tailSlice = trailVerts.slice(-18);
-          const geo = new THREE.BufferGeometry().setFromPoints(tailSlice);
+          const geo = new THREE.BufferGeometry().setFromPoints(trailVerts.slice(-18));
           const lineFade = curTick > t1 ? clamp(1 - (curTick - t1) / 16, 0, 1) : 1;
-          const lineMat = new THREE.LineBasicMaterial({
-            color: colorHex,
-            transparent: true,
-            opacity: 0.72 * lineFade,
-            depthWrite: false
-          });
-          const line = new THREE.Line(geo, lineMat);
-          line.userData.disposeGeo = true;
-          this.utilGroup.add(line);
+          this.nadeTrailGroup.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.65 * lineFade, depthWrite: false })));
         }
-
-        if (curPos && curTick <= t1) {
-          const orbMat = new THREE.MeshBasicMaterial({ color: colorHex });
-          const orb = new THREE.Mesh(fx.unitSphere, orbMat);
-          orb.position.set(curPos.x, curPos.y, curPos.z);
-          orb.scale.setScalar(0.11);
-          this.utilGroup.add(orb);
+        if (curPos && curTick <= t1 && nadeSlotIdx < this.nadeOrbPool.length) {
+          const ns = this.nadeOrbPool[nadeSlotIdx++];
+          ns.holder.visible = true;
+          ns.holder.position.set(curPos.x, curPos.y, curPos.z);
+          ns.holder.rotation.set(nowSec * 9.0, nowSec * 6.5, nowSec * 4.0);
+          const mKey = nadeModelKey[nd.type] || "hegrenade";
+          if (ns.loadedType !== mKey) {
+            ns.loadedType = mKey;
+            if (ns.modelSlot) { ns.holder.remove(ns.modelSlot); ns.modelSlot = null; }
+            ns.fallbackOrb.visible = true;
+            ns.fallbackOrb.material.color.setHex(colorHex);
+            loadWeapon3DModel(mKey).then((entry) => {
+              if (this.disposed || !entry || ns.loadedType !== mKey) return;
+              if (ns.modelSlot) ns.holder.remove(ns.modelSlot);
+              ns.modelSlot = entry.centered.clone(true);
+              ns.modelSlot.scale.setScalar(1.35);
+              ns.holder.add(ns.modelSlot);
+              ns.fallbackOrb.visible = false;
+            });
+          }
         }
       }
+    }
+
+    // Armas dropadas no chão (drops extraídos de parseWeapons!)
+    const drops = round?.drops || [];
+    const activeDropKeys = new Set();
+    for (let i = 0; i < drops.length; i += 1) {
+      const dr = drops[i];
+      if (curTick < dr.startTick || curTick > dr.endTick) continue;
+      const dKey = `${round.number}:${i}`;
+      activeDropKeys.add(dKey);
+      let slot = this.dropSlotMap.get(dKey);
+      if (!slot) {
+        const wKey = resolveWeapon3DKey(dr.weapon, "CT");
+        const grp = new THREE.Group();
+        const dp = sourceToThree(dr.x, dr.y, hasZ ? dr.z : 0);
+        if (!hasZ) dp.y = this._resolveFloorY(dp.x, dp.z);
+        grp.position.set(dp.x, dp.y + 0.04, dp.z);
+        grp.rotation.set(0, (i * 1.7) % (Math.PI * 2), Math.PI / 2); // deitada no chão!
+        this.dropGroup.add(grp);
+        slot = { grp, wKey };
+        this.dropSlotMap.set(dKey, slot);
+        loadWeapon3DModel(wKey).then((entry) => {
+          if (this.disposed || !entry) return;
+          const m = entry.centered.clone(true);
+          m.scale.setScalar(1.0);
+          grp.add(m);
+        });
+      }
+      slot.grp.visible = true;
+    }
+    for (const [k, slot] of this.dropSlotMap.entries()) {
+      if (!activeDropKeys.has(k)) slot.grp.visible = false;
     }
 
     // C4 plantada
-    const plantEv = events.find((e) => e.type === "bomb_planted" && e.tick <= state.tick);
-    const defuseEv = events.find((e) => e.type === "bomb_defused" && e.tick <= state.tick);
+    const plantEv = events.find((e) => e.type === "bomb_planted" && e.tick <= curTick);
+    const defuseEv = events.find((e) => e.type === "bomb_defused" && e.tick <= curTick);
     if (plantEv && !defuseEv && (plantEv.x || plantEv.y) && this.bombGroup) {
       const bp = sourceToThree(plantEv.x, plantEv.y, hasZ && plantEv.z ? plantEv.z : 0);
-      if (!hasZ || !plantEv.z) {
-        bp.y = this._resolveFloorY(bp.x, bp.z, this._nearestPlayerFloorY(bp.x, bp.z));
-      }
+      if (!hasZ || !plantEv.z) bp.y = this._resolveFloorY(bp.x, bp.z, this._nearestPlayerFloorY(bp.x, bp.z));
       this.bombGroup.visible = true;
       this.bombGroup.position.set(bp.x, bp.y, bp.z);
-      const pulse = (nowMs % 850) / 850;
+      const pulse = (performance.now() % 850) / 850;
       const ring = this.bombGroup.userData.pulseRing;
-      ring.scale.setScalar(0.8 + pulse * 2.4);
-      ring.material.opacity = (1 - pulse) * 0.85;
+      ring.scale.setScalar(0.8 + pulse * 2.2);
+      ring.material.opacity = (1 - pulse) * 0.82;
     } else if (this.bombGroup) {
       this.bombGroup.visible = false;
     }
+  }
+
+  // Dispara áudio espacial para tiros, granadas, kills, reloads e C4 que cruzaram o tick atual
+  _syncSpatialAudio(round, state, camera) {
+    if (!this.soundEnabled || !round || !state) return;
+    const curTick = state.tick || 0;
+    const rNum = round.number ?? -1;
+    if (rNum !== this.lastAudioRound || curTick < this.lastAudioTick || curTick - this.lastAudioTick > 36) {
+      this.lastAudioRound = rNum;
+      this.lastAudioTick = curTick;
+      this.lastC4BeepSec = -1;
+      return;
+    }
+    const prevTick = this.lastAudioTick;
+    this.lastAudioTick = curTick;
+    if (curTick <= prevTick) return;
+
+    // 1) Disparos (weapon_fire)
+    for (const sh of (round.shots || [])) {
+      if (sh.tick <= prevTick) continue;
+      if (sh.tick > curTick) break;
+      const prof = classifyWeaponProfile(sh.weapon);
+      const pos = sourceToThree(sh.x, sh.y, sh.z || 0);
+      this.sound.playSpatial(prof.snd, pos, camera, 0.72, 58);
+    }
+
+    // 2) Eventos de round (granadas + HS + plant/defuse C4)
+    for (const ev of (round.timelineEvents || [])) {
+      if (ev.tick <= prevTick || ev.tick > curTick) continue;
+      const pos = sourceToThree(ev.x || 0, ev.y || 0, ev.z || 0);
+      if (ev.type === "smoke") this.sound.playSpatial("smoke", pos, camera, 0.78, 62);
+      else if (ev.type === "flash") this.sound.playSpatial("flash", pos, camera, 0.72, 55);
+      else if (ev.type === "he") this.sound.playSpatial("he", pos, camera, 0.88, 68);
+      else if (ev.type === "fire") this.sound.playSpatial("molotov", pos, camera, 0.75, 58);
+      else if (ev.type === "bomb_planted") this.sound.playSpatial("c4_plant", pos, camera, 0.72, 65);
+      else if (ev.type === "bomb_defused") this.sound.playSpatial("c4_defuse", pos, camera, 0.72, 65);
+      else if (ev.type === "kill" && ev.hs) this.sound.playSpatial("headshot", pos, camera, 0.68, 48);
+    }
+
+    // 3) Recarga do jogador focado
+    const focusedName = this.playerPool.get(this.focusedPlayerKey)?.playerData?.name;
+    if (focusedName) {
+      for (const rl of (round.reloads || [])) {
+        if (rl.tick > prevTick && rl.tick <= curTick && rl.actor === focusedName) {
+          this.sound.playSpatial("reload", null, null, 0.45);
+        }
+      }
+      for (const eq of (round.equips || [])) {
+        if (eq.tick > prevTick && eq.tick <= curTick && eq.actor === focusedName && /knife|karambit|butterfly/i.test(eq.weapon || "")) {
+          this.sound.playSpatial("knife_draw", null, null, 0.42);
+        }
+      }
+    }
+
+    // 4) Beep da C4 plantada
+    if (this.bombGroup?.visible) {
+      const secInt = Math.floor(state.elapsedSec || 0);
+      if (secInt !== this.lastC4BeepSec) {
+        this.lastC4BeepSec = secInt;
+        this.sound.playSpatial("c4_beep", this.bombGroup.position, camera, 0.55, 42);
+      }
+    }
+  }
+
+  _playFpAction(rig, clipName, loopOnce = false, fade = 0.08) {
+    if (!rig || !rig.actions.size) return;
+    const act = rig.actions.get(clipName) || rig.actions.get("idle_glock");
+    if (!act) return;
+    const resolved = act.getClip().name;
+    if (!loopOnce && rig.curActionName === resolved) return;
+
+    const prev = rig.actions.get(rig.curActionName);
+    act.reset();
+    act.setLoop(loopOnce ? THREE.LoopOnce : THREE.LoopRepeat, loopOnce ? 1 : Infinity);
+    act.clampWhenFinished = loopOnce;
+    act.setEffectiveWeight(1);
+    act.play();
+    if (prev && prev !== act) {
+      prev.crossFadeTo(act, fade, false);
+    }
+    rig.curActionName = resolved;
   }
 
   _updateFirstPersonViewmodel(round, state, bundle, dt) {
@@ -2125,44 +2495,74 @@ export class Demo3DEngine {
     if (!vm || !bundle?.playerData?.alive) return;
     const p = bundle.playerData;
     const prof = classifyWeaponProfile(p.weapon);
-
-    // Atualiza variante da arma em 1ª pessoa
-    if (prof.sub !== vm.activeSub) {
-      vm.activeSub = prof.sub;
-      for (const [k, grp] of Object.entries(vm.variants)) {
-        grp.visible = k === prof.sub;
-      }
-    }
-
-    // Atualiza luvas/mangas conforme CT vs TR
-    if (p.side !== vm.activeSide) {
-      vm.activeSide = p.side;
-      const isCt = p.side === "CT";
-      vm.sleeveMat.color.setHex(isCt ? 0x263a54 : 0x5c4a38);
-      vm.gloveMat.color.setHex(isCt ? 0x151b26 : 0x2f261e);
-      vm.accentMat.color.setHex(isCt ? 0x38bdf8 : 0xf59e0b);
-    }
-
-    // Verifica disparos reais (weapon_fire) ou kill recente para recuo + muzzle flash autênticos!
-    const events = round?.timelineEvents || [];
+    const wKey = resolveWeapon3DKey(p.weapon, p.side);
     const curTick = state.tick || 0;
-    const recentShot = (round?.shots || []).find((sh) => {
-      if (sh.actor !== p.name) return false;
-      const age = (curTick - sh.tick) / TICK_RATE;
-      return age >= 0 && age <= 0.18;
-    });
-    const recentKill = events.find((e) => {
-      if (e.type !== "kill" || e.actor !== p.name) return false;
-      const age = (curTick - e.tick) / TICK_RATE;
-      return age >= 0 && age <= 0.25;
-    });
+    const nowSec = performance.now() * 0.001;
+
+    // Mostra apenas o rig do lado ativo (CT ou TR)
+    let activeRig = null;
+    for (const [s, rig] of vm.rigsBySide.entries()) {
+      const isMe = s === p.side;
+      rig.root.visible = isMe;
+      if (isMe) activeRig = rig;
+    }
+
+    const weaponChanged = wKey !== vm.activeWeaponKey || p.side !== vm.activeSide;
+    if (weaponChanged) {
+      vm.activeWeaponKey = wKey;
+      vm.activeSide = p.side;
+      vm.activeFpSet = prof.fpSet;
+    }
+
+    // Sincroniza arma 3D real no osso `wpn` do rig oficial de 1ª pessoa!
+    if (activeRig && activeRig.attachedWeaponKey !== wKey) {
+      activeRig.attachedWeaponKey = wKey;
+      activeRig.weaponSlot.clear();
+      loadWeapon3DModel(wKey).then((entry) => {
+        if (this.disposed || !entry || activeRig.attachedWeaponKey !== wKey) return;
+        activeRig.weaponSlot.clear();
+        const wClone = entry.raw.clone(true);
+        const off = getWeaponGripOffset(wKey);
+        wClone.position.set(off[0], off[1], off[2]);
+        activeRig.weaponSlot.add(wClone);
+      });
+    }
+
+    // Eventos exatos do tick para disparar draw / shoot / reload reais da Valve!
+    const recentEquip = (round?.equips || []).find((eq) => eq.actor === p.name && curTick >= eq.tick && (curTick - eq.tick) <= 18);
+    const recentReload = (round?.reloads || []).find((rl) => rl.actor === p.name && curTick >= rl.tick && (curTick - rl.tick) <= 24);
+    const recentShot = (round?.shots || []).find((sh) => sh.actor === p.name && curTick >= sh.tick && (curTick - sh.tick) <= 12);
+    const recentKill = (round?.timelineEvents || []).find((e) => e.type === "kill" && e.actor === p.name && curTick >= e.tick && (curTick - e.tick) <= 16);
+
+    if (activeRig) {
+      if (recentShot && recentShot.tick !== vm.lastFireTick) {
+        vm.lastFireTick = recentShot.tick;
+        this._playFpAction(activeRig, resolveFpAnimName(prof.fpSet, "shoot", p.side), true, 0.03);
+        vm.oneshotUntil = nowSec + 0.24;
+      } else if (recentReload && recentReload.tick !== vm.lastReloadTick) {
+        vm.lastReloadTick = recentReload.tick;
+        this._playFpAction(activeRig, resolveFpAnimName(prof.fpSet, "reload", p.side), true, 0.08);
+        vm.oneshotUntil = nowSec + 1.85;
+      } else if ((recentEquip && recentEquip.tick !== vm.lastEquipTick) || weaponChanged) {
+        if (recentEquip) vm.lastEquipTick = recentEquip.tick;
+        this._playFpAction(activeRig, resolveFpAnimName(prof.fpSet, "draw", p.side), true, 0.05);
+        vm.oneshotUntil = nowSec + 0.65;
+      } else if (nowSec >= vm.oneshotUntil) {
+        this._playFpAction(activeRig, resolveFpAnimName(prof.fpSet, "idle", p.side), false, 0.14);
+      }
+      activeRig.mixer.update(Math.min(dt, 0.06));
+      vm.fallbackAnchor.visible = false;
+    } else {
+      vm.fallbackAnchor.visible = true;
+    }
+
     const fireAge = recentShot ? (curTick - recentShot.tick) / TICK_RATE : (recentKill ? (curTick - recentKill.tick) / TICK_RATE : null);
     if (fireAge !== null) {
-      vm.recoil = Math.max(vm.recoil, clamp(1 - fireAge / 0.20, 0, 1));
-      vm.muzzleMat.opacity = fireAge < 0.08 ? (1 - fireAge / 0.08) * 0.92 : 0;
+      vm.recoil = Math.max(vm.recoil, clamp(1 - fireAge / 0.16, 0, 1));
+      vm.muzzleMat.opacity = fireAge < 0.065 ? (1 - fireAge / 0.065) * 0.88 : 0;
       vm.muzzle.material.rotation = (performance.now() * 0.05) % (Math.PI * 2);
     } else {
-      vm.recoil = Math.max(0, vm.recoil - dt * 5.2);
+      vm.recoil = Math.max(0, vm.recoil - dt * 6.0);
       vm.muzzleMat.opacity = 0;
     }
     if (recentKill && recentKill.tick !== this.lastKillToastTick) {
@@ -2170,22 +2570,22 @@ export class Demo3DEngine {
       this._triggerKillFeedback(recentKill);
     }
 
-    // Walk bob (figura-8 suave) + inércia de mira
+    // Balanço orgânico de corrida/passos do CS2 + inertia da mira
     const spd = clamp((bundle.lastSpeed || 0) / 5.5, 0, 1);
-    vm.bobPhase += dt * (2.2 + spd * 8.5);
-    const bobX = Math.cos(vm.bobPhase) * 0.011 * (0.2 + spd * 0.8);
-    const bobY = Math.abs(Math.sin(vm.bobPhase)) * -0.012 * (0.2 + spd * 0.8);
+    vm.bobPhase += dt * (2.2 + spd * 8.6);
+    const bobX = Math.cos(vm.bobPhase) * 0.008 * (0.12 + spd * 0.88);
+    const bobY = Math.abs(Math.sin(vm.bobPhase)) * -0.010 * (0.12 + spd * 0.88);
 
     const dYaw = ((bundle.smoothedYaw - vm.lastYaw + 540) % 360) - 180;
     const dPitch = bundle.smoothedPitch - vm.lastPitch;
     vm.lastYaw = bundle.smoothedYaw;
     vm.lastPitch = bundle.smoothedPitch;
-    const smoothSway = 1 - Math.exp(-Math.min(dt, 0.1) * 10);
-    vm.swayX = lerp(vm.swayX, clamp(-dYaw * 0.004, -0.032, 0.032), smoothSway);
-    vm.swayY = lerp(vm.swayY, clamp(dPitch * 0.003, -0.024, 0.024), smoothSway);
+    const smoothSway = 1 - Math.exp(-Math.min(dt, 0.1) * 11);
+    vm.swayX = lerp(vm.swayX, clamp(-dYaw * 0.0028, -0.022, 0.022), smoothSway);
+    vm.swayY = lerp(vm.swayY, clamp(dPitch * 0.0022, -0.018, 0.018), smoothSway);
 
-    vm.swayGroup.position.set(bobX + vm.swayX, bobY + vm.swayY, vm.recoil * 0.065);
-    vm.swayGroup.rotation.set(vm.recoil * 0.14, vm.swayX * 1.1, -vm.swayX * 0.8);
+    vm.swayGroup.position.set(bobX + vm.swayX, bobY + vm.swayY, vm.recoil * 0.032);
+    vm.swayGroup.rotation.set(vm.recoil * 0.06, vm.swayX * 0.7, -vm.swayX * 0.5);
   }
 
   _triggerKillFeedback(killEv) {
@@ -2212,7 +2612,6 @@ export class Demo3DEngine {
     const p = bundle?.playerData;
     const key = p ? (p.steamid || p.name) : "";
 
-    // 1) Damage pulse (quando HP cai no mesmo jogador focado)
     if (key !== this.lastPovKey) {
       this.lastPovKey = key;
       this.lastPovHp = p ? Number(p.hp) : null;
@@ -2222,16 +2621,23 @@ export class Demo3DEngine {
     }
     if (p) this.lastPovHp = Number(p.hp);
     this.damageFlashAlpha = Math.max(0, this.damageFlashAlpha - dt * 2.1);
-    if (this.fxDamageEl) {
-      this.fxDamageEl.style.opacity = this.damageFlashAlpha.toFixed(3);
-    }
+    if (this.fxDamageEl) this.fxDamageEl.style.opacity = this.damageFlashAlpha.toFixed(3);
 
-    // 2) GOTV Flashbang overlay (usa flash real do demo quando disponível + fallback por proximidade)
+    // Efeito de câmera dentro da smoke (só quando a câmera entra mesmo na nuvem, < 2.2m!)
+    let smokeCover = 0;
+    if (p?.alive) {
+      const camP = this.mainCamera.position;
+      for (const sm of this.smokePool) {
+        if (!sm.grp.visible) continue;
+        const d = camP.distanceTo(sm.pos);
+        if (d < 2.2) smokeCover = Math.max(smokeCover, clamp(1 - (d - 0.8) / 1.4, 0, 0.82));
+      }
+    }
+    if (this.fxSmokeEl) this.fxSmokeEl.style.opacity = smokeCover.toFixed(3);
+
     let flashAlpha = 0;
     if (p?.alive) {
-      if (Number(p.flash) > 0.05) {
-        flashAlpha = clamp(Number(p.flash) / 3.0, 0, 1) * 0.62;
-      }
+      if (Number(p.flash) > 0.05) flashAlpha = clamp(Number(p.flash) / 3.0, 0, 1) * 0.62;
       if (bundle.worldPos) {
         const fwd = forwardFromAngles(bundle.smoothedYaw, bundle.smoothedPitch);
         for (const ev of (round?.timelineEvents || [])) {
@@ -2239,26 +2645,36 @@ export class Demo3DEngine {
           const age = (state.tick - ev.tick) / TICK_RATE;
           if (age < 0 || age > 1.8) continue;
           const fp = sourceToThree(ev.x, ev.y, 0);
-          const dx = fp.x - bundle.worldPos.x;
-          const dz = fp.z - bundle.worldPos.z;
+          const dx = fp.x - bundle.worldPos.x, dz = fp.z - bundle.worldPos.z;
           const dist = Math.hypot(dx, dz);
           if (dist > 28) continue;
           const dot = (dx * fwd.x + dz * fwd.z) / Math.max(0.01, dist);
           if (dot > 0.35) {
-            const strength = clamp(1 - age / 1.8, 0, 1) * clamp(1 - dist / 28, 0.2, 1) * dot;
-            flashAlpha = Math.max(flashAlpha, strength * 0.52);
+            flashAlpha = Math.max(flashAlpha, clamp(1 - age / 1.8, 0, 1) * clamp(1 - dist / 28, 0.2, 1) * dot * 0.50);
           }
         }
       }
     }
-    if (this.fxFlashEl) {
-      this.fxFlashEl.style.opacity = flashAlpha.toFixed(3);
-    }
+    if (this.fxFlashEl) this.fxFlashEl.style.opacity = flashAlpha.toFixed(3);
 
-    // 3) Scope real da AWP / Scout + HUD de teclas (WASD/Ctrl/Shift/Space)
     const isScoped = Boolean(p?.alive && p.scoped && classifyWeaponProfile(p.weapon).cat === "sniper");
+    if (isScoped && !this.lastPovScoped) {
+      this.sound.playSpatial("awp_zoom", null, null, 0.48);
+    }
+    this.lastPovScoped = isScoped;
     if (this.scopeEl) this.scopeEl.hidden = !isScoped;
     if (this.crosshairEl) this.crosshairEl.hidden = isScoped;
+
+    if (this.speedEl && p?.alive) {
+      const u = bundle.lastHammerSpeed || 0;
+      this.speedEl.hidden = false;
+      if (this.speedValEl) this.speedValEl.textContent = String(u);
+      if (this.speedStateEl) {
+        this.speedStateEl.textContent = p.air ? "No ar" : (Number(p.duck) || 0) >= 0.45 ? "Agachado" : u > 135 ? "Correndo" : u > 18 ? "Andando" : "Parado";
+      }
+    } else if (this.speedEl) {
+      this.speedEl.hidden = true;
+    }
 
     if (this.keysHudEl) {
       const hasAnyKeys = p?.alive && (typeof p.keys === "number") && (round?.shots !== undefined || p.keys > 0);
@@ -2271,6 +2687,70 @@ export class Demo3DEngine {
       }
     }
     return isScoped;
+  }
+
+  _updateProjectedTags(camera, hiddenBundle) {
+    if (!this.tagsContainer) return;
+    const hideAll = this.viewMode !== "3d" || !this.showNames;
+    this.tagsContainer.hidden = hideAll;
+    if (hideAll) return;
+
+    const w = this.width || this.canvas.clientWidth || 800;
+    const h = this.height || this.canvas.clientHeight || 600;
+    const camPos = camera.position;
+    const proj = new THREE.Vector3();
+    const chestPos = new THREE.Vector3();
+    const activeKeys = new Set();
+
+    for (const [key, bundle] of this.playerPool.entries()) {
+      const p = bundle.playerData;
+      if (!p?.alive || !bundle.worldPos || bundle === hiddenBundle) continue;
+      chestPos.set(bundle.worldPos.x, bundle.worldPos.y + 1.25, bundle.worldPos.z);
+      const dist = camPos.distanceTo(chestPos);
+
+      // X-Ray 100% em hardware GPU com Stencil (NUNCA vaza no agente visível!)
+      bundle.xrayGroup.visible = Boolean(
+        this.xray &&
+        dist >= 2.2 &&
+        !(this.camMode === "orbit" && key === this.focusedPlayerKey)
+      );
+      if (bundle.visOutlineGroup) {
+        bundle.visOutlineGroup.visible = dist < 58 && !(this.camMode === "orbit" && key === this.focusedPlayerKey);
+      }
+
+      const duck = clamp(Number(p.duck) || 0, 0, 1);
+      proj.set(bundle.worldPos.x, bundle.worldPos.y + lerp(2.04, 1.62, duck), bundle.worldPos.z);
+      proj.project(camera);
+      if (proj.z < -1 || proj.z > 1) continue;
+
+      const sx = (proj.x * 0.5 + 0.5) * w;
+      const sy = (-proj.y * 0.5 + 0.5) * h;
+      if (sx < -40 || sx > w + 40 || sy < -20 || sy > h + 20) continue;
+
+      activeKeys.add(key);
+      let el = this.hudTagPool.get(key);
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "dt3d-tag";
+        el.innerHTML = `<span class="dt3d-tag-name"></span><div class="dt3d-tag-bar"><i></i></div>`;
+        this.tagsContainer.appendChild(el);
+        this.hudTagPool.set(key, el);
+      }
+      el.hidden = false;
+      el.className = `dt3d-tag side-${p.side === "CT" ? "ct" : "t"}`;
+      const hpPct = clamp(Math.round(p.hp || 0), 0, 100);
+      const nameEl = el.firstElementChild;
+      const barFill = el.lastElementChild.firstElementChild;
+      if (nameEl.textContent !== p.name) nameEl.textContent = p.name;
+      barFill.style.width = `${hpPct}%`;
+      barFill.classList.toggle("is-low", hpPct <= 35);
+      el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+      el.style.opacity = dist > 55 ? "0.68" : "0.96";
+    }
+
+    for (const [key, el] of this.hudTagPool.entries()) {
+      if (!activeKeys.has(key)) el.hidden = true;
+    }
   }
 
   _updateFreeCamMovement(dt) {
@@ -2291,11 +2771,7 @@ export class Demo3DEngine {
     if (this.keys.has("q")) this.freeCam.pos.y -= spd * 0.85;
 
     this.mainCamera.position.copy(this.freeCam.pos);
-    this.mainCamera.lookAt(
-      this.freeCam.pos.x + forward.x,
-      this.freeCam.pos.y + forward.y,
-      this.freeCam.pos.z + forward.z
-    );
+    this.mainCamera.lookAt(this.freeCam.pos.x + forward.x, this.freeCam.pos.y + forward.y, this.freeCam.pos.z + forward.z);
   }
 
   _positionCameraForPlayer(camera, playerKey, mode = "pov") {
@@ -2319,16 +2795,7 @@ export class Demo3DEngine {
       Math.sin(this.orbit.pitch),
       Math.cos(this.orbit.pitch) * Math.sin(this.orbit.yaw)
     ).normalize();
-    let finalDist = r;
-    if (this.mapLoaded && this.floorMeshes.length) {
-      this.raycaster.set(target, dir);
-      this.raycaster.far = r;
-      const hits = this.raycaster.intersectObjects(this.floorMeshes, false);
-      if (hits.length && hits[0].distance > 1.2) {
-        finalDist = Math.max(1.6, hits[0].distance - 0.45);
-      }
-    }
-    camera.position.set(target.x + dir.x * finalDist, target.y + dir.y * finalDist, target.z + dir.z * finalDist);
+    camera.position.set(target.x + dir.x * r, target.y + dir.y * r, target.z + dir.z * r);
     camera.lookAt(target.x, target.y, target.z);
     return bundle;
   }
@@ -2346,17 +2813,13 @@ export class Demo3DEngine {
       const k = p.steamid || p.name;
       if (!preferred.includes(k)) preferred.push(k);
     }
-
     const used = new Set();
     const out = [];
     for (let i = 0; i < count; i += 1) {
       const raw = this.multiSlots[i] || "auto";
-      if (raw === "free") {
-        out.push("free");
-      } else if (raw !== "auto" && players.some((p) => (p.steamid || p.name) === raw)) {
-        out.push(raw);
-        used.add(raw);
-      } else {
+      if (raw === "free") out.push("free");
+      else if (raw !== "auto" && players.some((p) => (p.steamid || p.name) === raw)) { out.push(raw); used.add(raw); }
+      else {
         const pick = preferred.find((k) => !used.has(k)) || preferred[0] || "free";
         out.push(pick);
         if (pick !== "free") used.add(pick);
@@ -2422,9 +2885,7 @@ export class Demo3DEngine {
     }).join("");
 
     this.multiGridEl.querySelectorAll("[data-multi-select]").forEach((sel) => {
-      sel.addEventListener("change", () => {
-        this.setMultiSlot(Number(sel.dataset.multiSelect), sel.value);
-      });
+      sel.addEventListener("change", () => this.setMultiSlot(Number(sel.dataset.multiSelect), sel.value));
     });
     this.multiGridEl.querySelectorAll("[data-multi-expand]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -2472,7 +2933,6 @@ export class Demo3DEngine {
       }
     }
 
-    // Mini-radar 2D completo (smokes, molotovs, C4, mortes recentes, cones de visão)
     if (this.minimapCtx) {
       const ctx = this.minimapCtx;
       const S = 188;
@@ -2485,9 +2945,7 @@ export class Demo3DEngine {
         ctx.drawImage(this.radarImg, 0, 0, S, S);
         ctx.restore();
       }
-
       const events = round?.timelineEvents || [];
-      // Smokes e Molotovs ativos no mini-radar
       for (const ev of events) {
         if (!ev.x && !ev.y) continue;
         if (ev.type === "smoke" || ev.type === "fire") {
@@ -2511,8 +2969,6 @@ export class Demo3DEngine {
           ctx.stroke();
         }
       }
-
-      // C4 plantada no mini-radar
       const plantEv = events.find((e) => e.type === "bomb_planted" && e.tick <= state.tick);
       if (plantEv && (plantEv.x || plantEv.y)) {
         const bp = this._worldToMinimap(plantEv.x, plantEv.y, this.mapMeta);
@@ -2527,24 +2983,17 @@ export class Demo3DEngine {
         ctx.arc(bp.x, bp.y, 3.2, 0, Math.PI * 2);
         ctx.fill();
       }
-
-      // Jogadores + cone de visão
       for (const p of (state.players || [])) {
         if (!p.alive) continue;
         const pt = this._worldToMinimap(p.x, p.y, this.mapMeta);
         const isFocused = (p.steamid || p.name) === this.focusedPlayerKey;
         const rad = (-p.yaw * Math.PI) / 180;
-
-        // Cone de visão sutil
-        ctx.fillStyle = isFocused
-          ? "rgba(255, 255, 255, 0.24)"
-          : (p.side === "CT" ? "rgba(56, 189, 248, 0.14)" : "rgba(245, 158, 11, 0.14)");
+        ctx.fillStyle = isFocused ? "rgba(255, 255, 255, 0.24)" : (p.side === "CT" ? "rgba(56, 189, 248, 0.14)" : "rgba(245, 158, 11, 0.14)");
         ctx.beginPath();
         ctx.moveTo(pt.x, pt.y);
         ctx.arc(pt.x, pt.y, isFocused ? 22 : 12, rad - 0.36, rad + 0.36);
         ctx.closePath();
         ctx.fill();
-
         ctx.fillStyle = p.side === "CT" ? "#38bdf8" : "#f59e0b";
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, isFocused ? 5.0 : 3.5, 0, Math.PI * 2);
@@ -2562,6 +3011,15 @@ export class Demo3DEngine {
     if (this.disposed || !state) return;
     this.lastRound = round;
     this.lastState = state;
+
+    this._fpsFrames += 1;
+    this._fpsAccum += dt;
+    if (this._fpsAccum >= 0.5) {
+      this.measuredFps = Math.round(this._fpsFrames / this._fpsAccum);
+      this._fpsFrames = 0;
+      this._fpsAccum = 0;
+      if (typeof window !== "undefined") window.__hltpc3dFps = this.measuredFps;
+    }
 
     this._syncEntities(round, state, dt);
 
@@ -2610,12 +3068,16 @@ export class Demo3DEngine {
       this.mainCamera.fov = this.currentFov;
       this.mainCamera.aspect = w / h;
       this.mainCamera.updateProjectionMatrix();
+      this.mainCamera.updateMatrixWorld();
+
+      this._syncSpatialAudio(round, state, this.mainCamera);
+      this._updateProjectedTags(this.mainCamera, hiddenSelfBundle);
+
       if (this.skyDome) this.skyDome.position.copy(this.mainCamera.position);
 
-      this.renderer.clear();
+      this.renderer.clear(true, true, true);
       this.renderer.render(this.scene, this.mainCamera);
 
-      // Passo 2: Viewmodel 1ª Pessoa em cena dedicada (sem wall-clipping!)
       if (renderViewmodel && this.vmScene && this.vmCamera) {
         this.vmCamera.aspect = w / h;
         this.vmCamera.updateProjectionMatrix();
@@ -2629,17 +3091,16 @@ export class Demo3DEngine {
       return;
     }
 
-    // MODO MULTI-POV (Split-Screen 2x1 ou 2x2 no mesmo WebGL Canvas)
+    // MODO MULTI-POV
+    if (this.tagsContainer) this.tagsContainer.hidden = true;
     const is2x1 = this.multiLayout === "2x1";
     const count = is2x1 ? 2 : 4;
     const slotKeys = this._resolveAutoSlotKeys(state, count);
     this._renderMultiHud(state, slotKeys);
 
     this.renderer.setScissorTest(true);
-    const cols = 2;
-    const rows = is2x1 ? 1 : 2;
-    const cellW = Math.floor(w / cols);
-    const cellH = Math.floor(h / rows);
+    const cols = 2, rows = is2x1 ? 1 : 2;
+    const cellW = Math.floor(w / cols), cellH = Math.floor(h / rows);
 
     for (let idx = 0; idx < count; idx += 1) {
       const col = idx % cols;
@@ -2676,7 +3137,7 @@ export class Demo3DEngine {
       }
 
       if (this.skyDome) this.skyDome.position.copy(cam.position);
-      this.renderer.clear();
+      this.renderer.clear(true, true, true);
       this.renderer.render(this.scene, cam);
       if (hiddenBundle) hiddenBundle.group.visible = true;
     }
@@ -2696,16 +3157,10 @@ export class Demo3DEngine {
     window.removeEventListener("keydown", this._onKeyDown);
     window.removeEventListener("keyup", this._onKeyUp);
 
-    this._clearEphemeralGroup(this.utilGroup);
-    this._clearEphemeralGroup(this.tracerGroup);
-    this._clearEphemeralGroup(this.deathGroup);
     this.envRT?.dispose?.();
-
-    for (const bundle of this.playerPool.values()) {
-      bundle.spriteMat?.map?.dispose?.();
-      bundle.spriteMat?.dispose?.();
-    }
     this.playerPool.clear();
+    this.hudTagPool.clear();
+    this.dropSlotMap.clear();
     this.renderer?.dispose?.();
     this.root?.remove();
   }
