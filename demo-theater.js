@@ -393,7 +393,96 @@
     return { ct: { name: teamA, logo: logoA }, t: { name: teamB, logo: logoB } };
   }
 
-  // Interpolação contínua a 60 FPS entre keyframes (incluindo z e pitch para 3D / POV!)
+  function inflateCompactReplay(data) {
+    if (!data || data.v !== 2 || !Array.isArray(data.rounds)) return data;
+    const roster = Array.isArray(data.roster) ? data.roster : [];
+    const weapons = Array.isArray(data.weapons) ? data.weapons : [""];
+    const isDelta = data.enc === "delta";
+
+    const rounds = data.rounds.map((r) => {
+      const prevByP = new Map();
+      const frames = Array.isArray(r.frames) && r.frames.length && Array.isArray(r.frames[0])
+        ? r.frames.map((fr) => {
+            const [tick, elapsed10, ctProb1000, plantedBit, pTuples] = fr;
+            const players = (pTuples || []).map((pt) => {
+              const pIdx = pt[0];
+              const side = pt[1] === 0 ? "CT" : "T";
+              const name = roster[pIdx] || "Jogador";
+              if (pt.length <= 3) {
+                prevByP.delete(pIdx);
+                return { name, side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 0, alive: false, weapon: "", money: 0, duck: 0, scoped: false, flash: 0, keys: 0 };
+              }
+              const prev = isDelta ? prevByP.get(pIdx) : null;
+              const x = prev ? prev.x + pt[2] : pt[2];
+              const y = prev ? prev.y + pt[3] : pt[3];
+              const z = prev ? prev.z + pt[4] : pt[4];
+              const yaw = prev ? prev.yaw + pt[5] : pt[5];
+              const pitch = prev ? prev.pitch + pt[6] : pt[6];
+              const hp = pt[7];
+              const wIdx = pt[8];
+              const money = pt[9] || 0;
+              const flags = pt[10] || 0;
+              if (isDelta) prevByP.set(pIdx, { x, y, z, yaw, pitch });
+              return {
+                name,
+                side,
+                x,
+                y,
+                z,
+                yaw,
+                pitch,
+                hp,
+                alive: true,
+                weapon: weapons[wIdx] || "",
+                money,
+                keys: flags & 127,
+                scoped: Boolean((flags >> 7) & 1),
+                duck: ((flags >> 8) & 7) / 7,
+                flash: (((flags >> 11) & 31) * 2) / 10
+              };
+            });
+            return {
+              tick,
+              elapsedSec: elapsed10 / 10,
+              ctProb: ctProb1000 / 1000,
+              planted: Boolean(plantedBit),
+              players
+            };
+          })
+        : (r.frames || []);
+
+      const shots = Array.isArray(r.shots)
+        ? r.shots.map((sh) => (Array.isArray(sh)
+            ? {
+                tick: sh[0],
+                actor: roster[sh[1]] || "",
+                side: sh[2] === 0 ? "CT" : "T",
+                x: sh[3],
+                y: sh[4],
+                z: sh[5],
+                yaw: sh[6],
+                pitch: sh[7],
+                weapon: weapons[sh[8]] || ""
+              }
+            : sh))
+        : [];
+
+      const nades = Array.isArray(r.nades)
+        ? r.nades.map((nd) => ({
+            type: nd.t || nd.type || "he",
+            actor: typeof nd.a === "number" ? (roster[nd.a] || "") : (nd.actor || ""),
+            side: nd.s === 0 ? "CT" : nd.s === 1 ? "T" : (nd.side || ""),
+            pts: nd.p || nd.pts || []
+          }))
+        : [];
+
+      return { ...r, frames, shots, nades };
+    });
+
+    return { ...data, rounds };
+  }
+
+  // Interpolação contínua a 60 FPS entre keyframes (incluindo z, pitch, duck, scoped, flash e teclas!)
   function sampleRoundState(round, playSec) {
     const frames = round?.frames || [];
     if (!frames.length) {
@@ -442,6 +531,10 @@
         z: hasZ ? lerp(Number(pa.z), Number(pb.z), alpha) : pa.z,
         yaw: lerpAngle(pa.yaw, pb.yaw, alpha),
         pitch: hasPitch ? lerp(Number(pa.pitch), Number(pb.pitch), alpha) : (pa.pitch || 0),
+        duck: lerp(Number(pa.duck) || 0, Number(pb.duck) || 0, alpha),
+        flash: lerp(Number(pa.flash) || 0, Number(pb.flash) || 0, alpha),
+        scoped: alpha > 0.5 ? Boolean(pb.scoped) : Boolean(pa.scoped),
+        keys: alpha > 0.5 ? (pb.keys || 0) : (pa.keys || 0),
         hp: alpha > 0.5 ? pb.hp : pa.hp,
         weapon: alpha > 0.5 ? pb.weapon : pa.weapon,
         money: alpha > 0.5 ? pb.money : pa.money
@@ -491,7 +584,7 @@
 
   async function load3DModule() {
     if (!engine3DModulePromise) {
-      engine3DModulePromise = import("./demo-3d.js?v=7").catch((err) => {
+      engine3DModulePromise = import("./demo-3d.js?v=8").catch((err) => {
         engine3DModulePromise = null;
         throw err;
       });
@@ -502,7 +595,7 @@
   function openTheater(options) {
     if (activeCleanup) activeCleanup();
 
-    let analysis = options.analysis;
+    let analysis = inflateCompactReplay(options.analysis);
     const matchContext = options.matchContext || {};
     const savedReplays = options.savedReplays || [];
     let selectedSavedIdx = options.selectedSavedIdx || 0;

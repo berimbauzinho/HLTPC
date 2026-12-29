@@ -12,8 +12,8 @@
 
   // Ícones oficiais reais extraídos diretamente dos arquivos Panorama do Counter-Strike 2
   const SIDE_ICONS = {
-    CT: `<img class="ds-cs-side-icon is-ct" src="./assets/cs2-icons/ct.svg" alt="CT" loading="lazy" />`,
-    T: `<img class="ds-cs-side-icon is-t" src="./assets/cs2-icons/t.svg" alt="TR" loading="lazy" />`,
+    CT: `<img class="ds-cs-side-icon is-ct" src="./assets/cs2-icons/ct.svg" alt="CT" />`,
+    T: `<img class="ds-cs-side-icon is-t" src="./assets/cs2-icons/t.svg" alt="TR" />`,
     play: `<svg class="ds-inline-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.5 3.1a.6.6 0 0 1 .9-.52l8 4.9a.6.6 0 0 1 0 1.04l-8 4.9a.6.6 0 0 1-.9-.52V3.1z"/></svg>`,
     chevron: `<svg class="ds-inline-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>`
   };

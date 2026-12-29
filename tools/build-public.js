@@ -37,6 +37,9 @@ const cloudflareHeaders = `/assets/replays/*
 /assets/maps-3d/*
   Cache-Control: public, max-age=31536000, immutable
 
+/assets/agents-3d/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /assets/vendor/*
   Cache-Control: public, max-age=31536000, immutable
 

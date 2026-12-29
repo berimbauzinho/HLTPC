@@ -120,6 +120,18 @@ async function handleApi(request, pathname, env) {
     const kind = glb3dMatch[1].toLowerCase();
     const file = glb3dMatch[2].toLowerCase();
     const r2Key = kind === "maps-3d" ? file : `agents/${file}`;
+    if (env?.ASSETS) {
+      const assetUrl = new URL(`/assets/${kind}/${file}`, request.url);
+      const assetRes = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: request.method }));
+      const assetType = (assetRes.headers.get("content-type") || "").toLowerCase();
+      if (assetRes.ok && !assetType.includes("text/html")) {
+        const headers = new Headers(assetRes.headers);
+        headers.set("Content-Type", "model/gltf-binary");
+        headers.set("Cache-Control", "public, max-age=31536000, immutable");
+        headers.set("X-Content-Type-Options", "nosniff");
+        return new Response(request.method === "HEAD" ? null : assetRes.body, { status: 200, headers });
+      }
+    }
     if (env?.MAPS_3D) {
       const obj = await env.MAPS_3D.get(r2Key);
       if (obj) {
@@ -131,18 +143,6 @@ async function handleApi(request, pathname, env) {
         headers.set("X-Content-Type-Options", "nosniff");
         if (Number.isFinite(obj.size)) headers.set("Content-Length", String(obj.size));
         return new Response(request.method === "HEAD" ? null : obj.body, { status: 200, headers });
-      }
-    }
-    if (env?.ASSETS) {
-      const assetUrl = new URL(`/assets/${kind}/${file}`, request.url);
-      const assetRes = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: request.method }));
-      const assetType = (assetRes.headers.get("content-type") || "").toLowerCase();
-      if (assetRes.ok && !assetType.includes("text/html")) {
-        const headers = new Headers(assetRes.headers);
-        headers.set("Content-Type", "model/gltf-binary");
-        headers.set("Cache-Control", "public, max-age=31536000, immutable");
-        headers.set("X-Content-Type-Options", "nosniff");
-        return new Response(request.method === "HEAD" ? null : assetRes.body, { status: 200, headers });
       }
     }
     return jsonResponse(404, { error: "Asset 3D ainda não disponível." });

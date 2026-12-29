@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { inflateCompactReplay } from "./extract-replay.mjs";
 
 const TRADE_WINDOW_SEC = 5.0;
 const TRADE_OPP_MAX_DIST = 750; // ~19m in CS2 Hammer units (1 unit = 0.0254m)
@@ -744,7 +745,8 @@ export function buildDeepAnalyticsBundle(replaysDir = path.resolve("assets/repla
     const files = fs.readdirSync(replaysDir).filter((f) => f.endsWith(".replay.gz")).sort();
     for (const file of files) {
       const replayId = file.replace(/\.replay\.gz$/i, "");
-      const payload = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(replaysDir, file))).toString("utf8"));
+      const rawPayload = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(replaysDir, file))).toString("utf8"));
+      const payload = inflateCompactReplay(rawPayload);
       replays[replayId] = analyzeReplayPayload(replayId, payload);
     }
   }

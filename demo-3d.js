@@ -4,7 +4,10 @@ import { MeshoptDecoder } from "./assets/vendor/three/meshopt_decoder.module.js"
 import * as SkeletonUtils from "./assets/vendor/three/SkeletonUtils.js";
 
 const SCALE = 0.0254; // 1 unidade Hammer (polegada) = 0.0254 metros no glTF Source 2
-const EYE_HEIGHT = 64 * SCALE; // ~1.6256m acima dos pés
+const EYE_HEIGHT = 64 * SCALE; // ~1.6256m acima dos pés (em pé)
+const DUCK_EYE_HEIGHT = 46 * SCALE; // ~1.1684m acima dos pés (agachado)
+const BASE_FOV = 76;
+const SCOPE_FOV = 28;
 const TICK_RATE = 64;
 
 // Cache global de geometria 3D por mapa, agentes opcionais e texturas procedurais compartilhadas
@@ -792,6 +795,8 @@ export class Demo3DEngine {
     this.showNames = true;
     this.showSightlines = true;
     this.showViewmodel = true;
+    this.showKeys = true;
+    this.currentFov = BASE_FOV;
     this.disposed = false;
     this.mapLoaded = false;
     this.mapBounds = new THREE.Box3(new THREE.Vector3(-40, -2, -40), new THREE.Vector3(40, 15, 40));
@@ -862,12 +867,20 @@ export class Demo3DEngine {
       <div class="dt3d-pov-overlay" data-dt3d-pov hidden>
         <div class="dt3d-fx-damage" data-dt3d-fx-damage></div>
         <div class="dt3d-fx-flash" data-dt3d-fx-flash></div>
+        <div class="dt3d-scope-overlay" data-dt3d-scope hidden aria-hidden="true">
+          <i class="sc-h"></i><i class="sc-v"></i><i class="sc-ring"></i><i class="sc-dot"></i>
+        </div>
         <div class="dt3d-crosshair" data-dt3d-crosshair aria-hidden="true">
           <i class="ch-t"></i><i class="ch-b"></i><i class="ch-l"></i><i class="ch-r"></i>
         </div>
         <div class="dt3d-kill-toast" data-dt3d-kill-toast hidden></div>
         <div class="dt3d-minimap-wrap" data-dt3d-minimap-wrap title="Clique em um jogador para trocar o POV">
           <canvas width="188" height="188" data-dt3d-minimap></canvas>
+        </div>
+        <div class="dt3d-keys-hud" data-dt3d-keys hidden aria-hidden="true">
+          <div class="dt3d-keys-row"><span data-key-bit="1">W</span></div>
+          <div class="dt3d-keys-row"><span data-key-bit="4">A</span><span data-key-bit="2">S</span><span data-key-bit="8">D</span></div>
+          <div class="dt3d-keys-row is-mods"><span data-key-bit="64">SHIFT</span><span data-key-bit="16">CTRL</span><span data-key-bit="32">SPACE</span></div>
         </div>
         <div class="dt3d-pov-card" data-dt3d-pov-card></div>
       </div>
@@ -884,6 +897,12 @@ export class Demo3DEngine {
     this.povOverlayEl = this.root.querySelector("[data-dt3d-pov]");
     this.povCardEl = this.root.querySelector("[data-dt3d-pov-card]");
     this.crosshairEl = this.root.querySelector("[data-dt3d-crosshair]");
+    this.scopeEl = this.root.querySelector("[data-dt3d-scope]");
+    this.keysHudEl = this.root.querySelector("[data-dt3d-keys]");
+    this.keyBitEls = new Map();
+    this.keysHudEl?.querySelectorAll("[data-key-bit]").forEach((el) => {
+      this.keyBitEls.set(Number(el.dataset.keyBit), el);
+    });
     this.fxDamageEl = this.root.querySelector("[data-dt3d-fx-damage]");
     this.fxFlashEl = this.root.querySelector("[data-dt3d-fx-flash]");
     this.killToastEl = this.root.querySelector("[data-dt3d-kill-toast]");
@@ -1031,32 +1050,56 @@ export class Demo3DEngine {
   }
 
   async _maybeLoadCustomAgents() {
-    const cfg = typeof window !== "undefined" ? window.HLTPC_3D_AGENTS : null;
-    if (!cfg || typeof cfg !== "object") return;
+    const cfg = (typeof window !== "undefined" && window.HLTPC_3D_AGENTS && typeof window.HLTPC_3D_AGENTS === "object")
+      ? window.HLTPC_3D_AGENTS
+      : {
+          CT: ["./assets/agents-3d/ct.glb?v=2", "/api/agents-3d/ct.glb"],
+          T: ["./assets/agents-3d/t.glb?v=2", "/api/agents-3d/t.glb"]
+        };
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     for (const side of ["CT", "T"]) {
-      const url = cfg[side];
-      if (!url || AGENT_CACHE.has(side)) continue;
-      try {
-        const gltf = await new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
-        if (this.disposed) return;
-        const model = gltf.scene;
-        const box = new THREE.Box3().setFromObject(model);
-        const h = Math.max(0.1, box.max.y - box.min.y);
-        const s = 1.78 / h;
-        model.scale.setScalar(s);
-        const scaledBox = new THREE.Box3().setFromObject(model);
-        model.position.y -= scaledBox.min.y;
-        model.traverse((obj) => {
-          if (obj.isLight) { obj.intensity = 0; obj.visible = false; }
-        });
-        AGENT_CACHE.set(side, model);
+      if (AGENT_CACHE.has(side)) {
         for (const bundle of this.playerPool.values()) {
           if (bundle.side === side) this._attachCustomAgent(bundle, side);
         }
-      } catch {
-        // Mantém operador tático procedural caso não exista GLB
+        continue;
+      }
+      const rawUrl = cfg[side];
+      const urls = Array.isArray(rawUrl) ? rawUrl : (rawUrl ? [rawUrl] : []);
+      for (const url of urls) {
+        if (this.disposed) return;
+        try {
+          const gltf = await new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
+          if (this.disposed) return;
+          const model = gltf.scene;
+          const box = new THREE.Box3().setFromObject(model);
+          const h = Math.max(0.1, box.max.y - box.min.y);
+          const s = 1.78 / h;
+          model.scale.setScalar(s);
+          const scaledBox = new THREE.Box3().setFromObject(model);
+          model.position.y -= scaledBox.min.y;
+          model.traverse((obj) => {
+            if (obj.isLight) { obj.intensity = 0; obj.visible = false; }
+            if (obj.isMesh) {
+              obj.frustumCulled = false;
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach((m) => {
+                if (!m) return;
+                if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.72);
+                if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, 0.35);
+                if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+              });
+            }
+          });
+          AGENT_CACHE.set(side, model);
+          for (const bundle of this.playerPool.values()) {
+            if (bundle.side === side) this._attachCustomAgent(bundle, side);
+          }
+          break;
+        } catch {
+          // Tenta fallback seguinte ou mantém operador procedural
+        }
       }
     }
   }
@@ -1069,6 +1112,9 @@ export class Demo3DEngine {
     bundle.bodyRoot.visible = false;
     bundle.group.add(clone);
     bundle.customAgentSlot = clone;
+    bundle.customLegs = clone.getObjectByName("AgentLegs") || null;
+    bundle.customUpper = clone.getObjectByName("AgentUpper") || null;
+    bundle.customBaseUpperY = bundle.customUpper ? bundle.customUpper.position.y : 0.90;
   }
 
   async _loadRealMap() {
@@ -1082,7 +1128,7 @@ export class Demo3DEngine {
     }
 
     this._setStatus(`Baixando mapa 3D (${mapKey})...`, true);
-    const urls = [`/api/maps-3d/${encodeURIComponent(mapKey)}.glb`, `./assets/maps-3d/${encodeURIComponent(mapKey)}.glb`];
+    const urls = [`./assets/maps-3d/${encodeURIComponent(mapKey)}.glb?v=2`, `/api/maps-3d/${encodeURIComponent(mapKey)}.glb`];
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const maxAniso = Math.min(8, this.renderer?.capabilities?.getMaxAnisotropy?.() || 4);
@@ -1314,7 +1360,12 @@ export class Demo3DEngine {
     };
     this._onKeyDown = (e) => {
       if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
-      this.keys.add(e.key.toLowerCase());
+      const k = e.key.toLowerCase();
+      this.keys.add(k);
+      if (k === "k" && !e.repeat) {
+        this.showKeys = !this.showKeys;
+        if (!this.showKeys && this.keysHudEl) this.keysHudEl.hidden = true;
+      }
     };
     this._onKeyUp = (e) => {
       this.keys.delete(e.key.toLowerCase());
@@ -1640,6 +1691,25 @@ export class Demo3DEngine {
       bundle.group.rotation.y = yawRad - Math.PI / 2;
       bundle.headGroup.rotation.z = -(bundle.smoothedPitch * Math.PI) / 180 * 0.6;
 
+      // Agachamento real (duck) + inclinação de pitch + passo tático suave no agente CS2 / procedural
+      const duck = clamp(Number(p.duck) || 0, 0, 1);
+      const bobStep = bundle.lastSpeed > 0.35 ? Math.abs(Math.sin(bundle.walkPhase)) * 0.035 : 0;
+      if (bundle.customAgentSlot) {
+        if (bundle.customLegs && bundle.customUpper) {
+          bundle.customLegs.scale.y = lerp(1.0, 0.56, duck);
+          bundle.customUpper.position.y = lerp(bundle.customBaseUpperY, bundle.customBaseUpperY - 0.40, duck) + bobStep;
+          bundle.customUpper.rotation.x = clamp(((bundle.smoothedPitch * Math.PI) / 180) * 0.42, -0.52, 0.52);
+        } else {
+          bundle.customAgentSlot.scale.y = lerp(1.0, 0.72, duck);
+          bundle.customAgentSlot.position.y = bobStep;
+        }
+      } else {
+        bundle.bodyRoot.scale.y = lerp(1.0, 0.76, duck);
+        bundle.bodyRoot.position.y = -0.06 * duck + bobStep;
+      }
+      bundle.xrayGroup.scale.y = lerp(1.0, 0.72, duck);
+      bundle.sprite.position.y = lerp(2.22, 1.78, duck);
+
       const prof = classifyWeaponProfile(p.weapon);
       if (prof.cat !== bundle.lastWeaponCat && bundle.weapons?.variants) {
         bundle.lastWeaponCat = prof.cat;
@@ -1674,6 +1744,7 @@ export class Demo3DEngine {
   _clearEphemeralGroup(grp) {
     while (grp.children.length) {
       const c = grp.children.pop();
+      if (c.userData?.disposeGeo) c.geometry?.dispose?.();
       // Geometrias e texturas são compartilhadas em SHARED_FX: só descarta materiais únicos efêmeros!
       if (c.material && !c.userData?.sharedMat) c.material.dispose?.();
     }
@@ -1919,6 +1990,117 @@ export class Demo3DEngine {
       }
     }
 
+    // Traçantes rápidos de todos os disparos reais (weapon_fire) nos últimos 0.14s
+    const shots = round?.shots || [];
+    if (shots.length) {
+      const curTick = state.tick || 0;
+      const minShotTick = curTick - Math.ceil(TICK_RATE * 0.14);
+      for (let i = 0; i < shots.length; i += 1) {
+        const sh = shots[i];
+        if (sh.tick < minShotTick) continue;
+        if (sh.tick > curTick) break;
+        const age = (curTick - sh.tick) / TICK_RATE;
+        if (age < 0 || age > 0.14) continue;
+        const fade = clamp(1 - age / 0.14, 0, 1);
+        const orig = sourceToThree(sh.x, sh.y, hasZ ? sh.z : 0);
+        if (!hasZ) {
+          orig.y = this._resolveFloorY(orig.x, orig.z, this._nearestPlayerFloorY(orig.x, orig.z));
+        }
+        const fwd = forwardFromAngles(sh.yaw, sh.pitch);
+        const startVec = new THREE.Vector3(orig.x + fwd.x * 0.45, orig.y + 1.48 + fwd.y * 0.45, orig.z + fwd.z * 0.45);
+        const dist = 20;
+        const endVec = new THREE.Vector3(startVec.x + fwd.x * dist, startVec.y + fwd.y * dist, startVec.z + fwd.z * dist);
+        dirVec.subVectors(endVec, startVec).normalize();
+        midVec.addVectors(startVec, endVec).multiplyScalar(0.5);
+        const quat = new THREE.Quaternion().setFromUnitVectors(upAxis, dirVec);
+
+        const isSniper = /awp|ssg|scar|g3sg1/i.test(sh.weapon || "");
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: isSniper ? 0xfef9c3 : (sh.side === "CT" ? 0xbae6fd : 0xfde68a),
+          transparent: true,
+          opacity: fade * (isSniper ? 0.85 : 0.52),
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const beam = new THREE.Mesh(fx.unitCylinder, beamMat);
+        beam.position.copy(midVec);
+        beam.quaternion.copy(quat);
+        const radius = isSniper ? 0.015 : 0.008;
+        beam.scale.set(radius, dist, radius);
+        this.tracerGroup.add(beam);
+
+        if (age < 0.07) {
+          const muzzleSp = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: fx.flashTex,
+            transparent: true,
+            opacity: (1 - age / 0.07) * 0.72,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          }));
+          muzzleSp.position.copy(startVec);
+          muzzleSp.scale.set(0.45, 0.45, 1);
+          this.tracerGroup.add(muzzleSp);
+        }
+      }
+    }
+
+    // Granadas em voo com arco limpo até detonar (parseGrenades)
+    const nades = round?.nades || [];
+    if (nades.length) {
+      const curTick = state.tick || 0;
+      const nadeColors = { smoke: 0x94a3b8, flash: 0xf8fafc, he: 0xf97316, fire: 0xf59e0b, decoy: 0xa78bfa };
+      for (const nd of nades) {
+        const pts = nd.pts;
+        if (!pts || pts.length < 2) continue;
+        const t0 = pts[0][0];
+        const t1 = pts[pts.length - 1][0];
+        if (curTick < t0 || curTick > t1 + 16) continue;
+
+        const colorHex = nadeColors[nd.type] || 0xf8fafc;
+        const trailVerts = [];
+        let curPos = null;
+        for (let i = 0; i < pts.length; i += 1) {
+          const [ptTick, gx, gy, gz] = pts[i];
+          if (ptTick <= curTick) {
+            const tp = sourceToThree(gx, gy, gz);
+            trailVerts.push(new THREE.Vector3(tp.x, tp.y, tp.z));
+            curPos = tp;
+          } else if (i > 0) {
+            const [prevT, px, py, pz] = pts[i - 1];
+            const span = Math.max(1, ptTick - prevT);
+            const a = clamp((curTick - prevT) / span, 0, 1);
+            const ip = sourceToThree(lerp(px, gx, a), lerp(py, gy, a), lerp(pz, gz, a));
+            trailVerts.push(new THREE.Vector3(ip.x, ip.y, ip.z));
+            curPos = ip;
+            break;
+          }
+        }
+
+        if (trailVerts.length >= 2) {
+          const tailSlice = trailVerts.slice(-18);
+          const geo = new THREE.BufferGeometry().setFromPoints(tailSlice);
+          const lineFade = curTick > t1 ? clamp(1 - (curTick - t1) / 16, 0, 1) : 1;
+          const lineMat = new THREE.LineBasicMaterial({
+            color: colorHex,
+            transparent: true,
+            opacity: 0.72 * lineFade,
+            depthWrite: false
+          });
+          const line = new THREE.Line(geo, lineMat);
+          line.userData.disposeGeo = true;
+          this.utilGroup.add(line);
+        }
+
+        if (curPos && curTick <= t1) {
+          const orbMat = new THREE.MeshBasicMaterial({ color: colorHex });
+          const orb = new THREE.Mesh(fx.unitSphere, orbMat);
+          orb.position.set(curPos.x, curPos.y, curPos.z);
+          orb.scale.setScalar(0.11);
+          this.utilGroup.add(orb);
+        }
+      }
+    }
+
     // C4 plantada
     const plantEv = events.find((e) => e.type === "bomb_planted" && e.tick <= state.tick);
     const defuseEv = events.find((e) => e.type === "bomb_defused" && e.tick <= state.tick);
@@ -1961,25 +2143,31 @@ export class Demo3DEngine {
       vm.accentMat.color.setHex(isCt ? 0x38bdf8 : 0xf59e0b);
     }
 
-    // Verifica se o jogador focado fez kill nos últimos 0.25s para recuo + muzzle flash
+    // Verifica disparos reais (weapon_fire) ou kill recente para recuo + muzzle flash autênticos!
     const events = round?.timelineEvents || [];
+    const curTick = state.tick || 0;
+    const recentShot = (round?.shots || []).find((sh) => {
+      if (sh.actor !== p.name) return false;
+      const age = (curTick - sh.tick) / TICK_RATE;
+      return age >= 0 && age <= 0.18;
+    });
     const recentKill = events.find((e) => {
       if (e.type !== "kill" || e.actor !== p.name) return false;
-      const age = (state.tick - e.tick) / TICK_RATE;
+      const age = (curTick - e.tick) / TICK_RATE;
       return age >= 0 && age <= 0.25;
     });
-    if (recentKill) {
-      const age = (state.tick - recentKill.tick) / TICK_RATE;
-      vm.recoil = Math.max(vm.recoil, clamp(1 - age / 0.25, 0, 1));
-      vm.muzzleMat.opacity = age < 0.10 ? (1 - age / 0.10) * 0.95 : 0;
+    const fireAge = recentShot ? (curTick - recentShot.tick) / TICK_RATE : (recentKill ? (curTick - recentKill.tick) / TICK_RATE : null);
+    if (fireAge !== null) {
+      vm.recoil = Math.max(vm.recoil, clamp(1 - fireAge / 0.20, 0, 1));
+      vm.muzzleMat.opacity = fireAge < 0.08 ? (1 - fireAge / 0.08) * 0.92 : 0;
       vm.muzzle.material.rotation = (performance.now() * 0.05) % (Math.PI * 2);
-      if (recentKill.tick !== this.lastKillToastTick) {
-        this.lastKillToastTick = recentKill.tick;
-        this._triggerKillFeedback(recentKill);
-      }
     } else {
       vm.recoil = Math.max(0, vm.recoil - dt * 5.2);
       vm.muzzleMat.opacity = 0;
+    }
+    if (recentKill && recentKill.tick !== this.lastKillToastTick) {
+      this.lastKillToastTick = recentKill.tick;
+      this._triggerKillFeedback(recentKill);
     }
 
     // Walk bob (figura-8 suave) + inércia de mira
@@ -2038,29 +2226,51 @@ export class Demo3DEngine {
       this.fxDamageEl.style.opacity = this.damageFlashAlpha.toFixed(3);
     }
 
-    // 2) GOTV Flashbang overlay (translúcido até 0.52 para o espectador ainda enxergar)
+    // 2) GOTV Flashbang overlay (usa flash real do demo quando disponível + fallback por proximidade)
     let flashAlpha = 0;
-    if (p?.alive && bundle.worldPos) {
-      const fwd = forwardFromAngles(bundle.smoothedYaw, bundle.smoothedPitch);
-      for (const ev of (round?.timelineEvents || [])) {
-        if (ev.type !== "flash" || (!ev.x && !ev.y)) continue;
-        const age = (state.tick - ev.tick) / TICK_RATE;
-        if (age < 0 || age > 1.8) continue;
-        const fp = sourceToThree(ev.x, ev.y, 0);
-        const dx = fp.x - bundle.worldPos.x;
-        const dz = fp.z - bundle.worldPos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 28) continue;
-        const dot = (dx * fwd.x + dz * fwd.z) / Math.max(0.01, dist);
-        if (dot > 0.35) {
-          const strength = clamp(1 - age / 1.8, 0, 1) * clamp(1 - dist / 28, 0.2, 1) * dot;
-          flashAlpha = Math.max(flashAlpha, strength * 0.52);
+    if (p?.alive) {
+      if (Number(p.flash) > 0.05) {
+        flashAlpha = clamp(Number(p.flash) / 3.0, 0, 1) * 0.62;
+      }
+      if (bundle.worldPos) {
+        const fwd = forwardFromAngles(bundle.smoothedYaw, bundle.smoothedPitch);
+        for (const ev of (round?.timelineEvents || [])) {
+          if (ev.type !== "flash" || (!ev.x && !ev.y)) continue;
+          const age = (state.tick - ev.tick) / TICK_RATE;
+          if (age < 0 || age > 1.8) continue;
+          const fp = sourceToThree(ev.x, ev.y, 0);
+          const dx = fp.x - bundle.worldPos.x;
+          const dz = fp.z - bundle.worldPos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 28) continue;
+          const dot = (dx * fwd.x + dz * fwd.z) / Math.max(0.01, dist);
+          if (dot > 0.35) {
+            const strength = clamp(1 - age / 1.8, 0, 1) * clamp(1 - dist / 28, 0.2, 1) * dot;
+            flashAlpha = Math.max(flashAlpha, strength * 0.52);
+          }
         }
       }
     }
     if (this.fxFlashEl) {
       this.fxFlashEl.style.opacity = flashAlpha.toFixed(3);
     }
+
+    // 3) Scope real da AWP / Scout + HUD de teclas (WASD/Ctrl/Shift/Space)
+    const isScoped = Boolean(p?.alive && p.scoped && classifyWeaponProfile(p.weapon).cat === "sniper");
+    if (this.scopeEl) this.scopeEl.hidden = !isScoped;
+    if (this.crosshairEl) this.crosshairEl.hidden = isScoped;
+
+    if (this.keysHudEl) {
+      const hasAnyKeys = p?.alive && (typeof p.keys === "number") && (round?.shots !== undefined || p.keys > 0);
+      this.keysHudEl.hidden = !(this.showKeys && hasAnyKeys);
+      if (!this.keysHudEl.hidden) {
+        const mask = p.keys || 0;
+        for (const [bit, el] of this.keyBitEls.entries()) {
+          el.classList.toggle("is-on", Boolean(mask & bit));
+        }
+      }
+    }
+    return isScoped;
   }
 
   _updateFreeCamMovement(dt) {
@@ -2093,19 +2303,33 @@ export class Demo3DEngine {
     if (!bundle || !bundle.worldPos || !bundle.playerData) return null;
     const pos = bundle.worldPos;
     const fwd = forwardFromAngles(bundle.smoothedYaw, bundle.smoothedPitch);
+    const duck = clamp(Number(bundle.playerData.duck) || 0, 0, 1);
+    const eyeH = lerp(EYE_HEIGHT, DUCK_EYE_HEIGHT, duck);
 
     if (mode === "pov" || mode === "director") {
-      camera.position.set(pos.x, pos.y + EYE_HEIGHT, pos.z);
-      camera.lookAt(pos.x + fwd.x * 12, pos.y + EYE_HEIGHT + fwd.y * 12, pos.z + fwd.z * 12);
+      camera.position.set(pos.x, pos.y + eyeH, pos.z);
+      camera.lookAt(pos.x + fwd.x * 12, pos.y + eyeH + fwd.y * 12, pos.z + fwd.z * 12);
       return bundle;
     }
 
     const r = this.orbit.dist;
-    const ox = pos.x + r * Math.cos(this.orbit.pitch) * Math.cos(this.orbit.yaw);
-    const oy = pos.y + 1.5 + r * Math.sin(this.orbit.pitch);
-    const oz = pos.z + r * Math.cos(this.orbit.pitch) * Math.sin(this.orbit.yaw);
-    camera.position.set(ox, oy, oz);
-    camera.lookAt(pos.x, pos.y + 1.25, pos.z);
+    const target = new THREE.Vector3(pos.x, pos.y + 1.38, pos.z);
+    const dir = new THREE.Vector3(
+      Math.cos(this.orbit.pitch) * Math.cos(this.orbit.yaw),
+      Math.sin(this.orbit.pitch),
+      Math.cos(this.orbit.pitch) * Math.sin(this.orbit.yaw)
+    ).normalize();
+    let finalDist = r;
+    if (this.mapLoaded && this.floorMeshes.length) {
+      this.raycaster.set(target, dir);
+      this.raycaster.far = r;
+      const hits = this.raycaster.intersectObjects(this.floorMeshes, false);
+      if (hits.length && hits[0].distance > 1.2) {
+        finalDist = Math.max(1.6, hits[0].distance - 0.45);
+      }
+    }
+    camera.position.set(target.x + dir.x * finalDist, target.y + dir.y * finalDist, target.z + dir.z * finalDist);
+    camera.lookAt(target.x, target.y, target.z);
     return bundle;
   }
 
@@ -2350,6 +2574,7 @@ export class Demo3DEngine {
 
       let hiddenSelfBundle = null;
       let renderViewmodel = false;
+      let targetFov = BASE_FOV;
 
       if (this.camMode === "free") {
         this._updateFreeCamMovement(dt);
@@ -2371,14 +2596,18 @@ export class Demo3DEngine {
           hiddenSelfBundle = b;
           b.group.visible = false;
           this._renderPovHudAndMinimap(round, state, b);
-          this._updatePovScreenFx(round, state, b, dt);
-          if (this.showViewmodel && b.playerData?.alive) {
+          const isScoped = this._updatePovScreenFx(round, state, b, dt);
+          if (isScoped) targetFov = SCOPE_FOV;
+          if (this.showViewmodel && b.playerData?.alive && !isScoped) {
             this._updateFirstPersonViewmodel(round, state, b, dt);
             renderViewmodel = true;
           }
         }
       }
 
+      const fovSmooth = 1 - Math.exp(-Math.min(dt, 0.1) * 18);
+      this.currentFov = lerp(this.currentFov, targetFov, fovSmooth);
+      this.mainCamera.fov = this.currentFov;
       this.mainCamera.aspect = w / h;
       this.mainCamera.updateProjectionMatrix();
       if (this.skyDome) this.skyDome.position.copy(this.mainCamera.position);

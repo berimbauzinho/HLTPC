@@ -7496,6 +7496,115 @@ body.demo-theater-open {
   opacity: 0.82;
 }
 
+/* Luneta autêntica de AWP / Scout em 1ª pessoa */
+.dt3d-scope-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at center, transparent 34%, rgba(0, 0, 0, 0.68) 44%, rgba(0, 0, 0, 0.98) 54%);
+}
+
+.dt3d-scope-overlay[hidden] {
+  display: none !important;
+}
+
+.dt3d-scope-overlay .sc-h {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: rgba(0, 0, 0, 0.92);
+  transform: translateY(-50%);
+}
+
+.dt3d-scope-overlay .sc-v {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: rgba(0, 0, 0, 0.92);
+  transform: translateX(-50%);
+}
+
+.dt3d-scope-overlay .sc-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(74vh, 74vw);
+  height: min(74vh, 74vw);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.95);
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.65);
+}
+
+.dt3d-scope-overlay .sc-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #ef4444;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.9);
+}
+
+/* HUD compacto de teclas pressionadas (WASD / Ctrl / Shift / Space) */
+.dt3d-keys-hud {
+  position: absolute;
+  bottom: 18px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: rgba(13, 17, 25, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.dt3d-keys-hud[hidden] {
+  display: none !important;
+}
+
+.dt3d-keys-row {
+  display: flex;
+  gap: 4px;
+}
+
+.dt3d-keys-hud span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(203, 213, 225, 0.6);
+  font: 700 10px "Chakra Petch", monospace;
+  transition: background 0.06s ease, color 0.06s ease, border-color 0.06s ease;
+}
+
+.dt3d-keys-row.is-mods span {
+  font-size: 9px;
+  min-width: 34px;
+}
+
+.dt3d-keys-hud span.is-on {
+  background: rgba(239, 180, 73, 0.92);
+  border-color: #fde68a;
+  color: #0b0e14;
+  box-shadow: 0 0 10px rgba(239, 180, 73, 0.45);
+}
+
 .dt3d-kill-toast {
   position: absolute;
   bottom: 94px;

@@ -2,12 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const parser = require("@laihoe/demoparser2");
 
 const TICK_RATE = 64;
-const SAMPLE_STRIDE = 16; // 4 FPS reais -> super leve (~120-250 KB gzip) e fluido
+const SAMPLE_STRIDE = 4; // 16 Hz reais -> ultra-fluido em formato compacto v2 (~400-900 KB gzip)
 
 const MAP_META = {
   de_mirage: { label: "Mirage", posX: -3230, posY: 1713, scale: 5.0 },
@@ -22,6 +23,8 @@ const MAP_META = {
   de_cache: { label: "Cache", posX: -2000, posY: 3250, scale: 5.5 }
 };
 
+const NON_GUN_FIRE_RE = /knife|bayonet|karambit|dagger|c4|smoke|flash|hegrenade|molotov|incgrenade|decoy|grenade/i;
+
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const bool = (v) => v === true || v === 1 || String(v).toLowerCase() === "true";
 const cleanWeapon = (name) => String(name || "").replace(/^weapon_/i, "").replace(/^item_/i, "").replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
@@ -33,6 +36,16 @@ const teamSide = (teamNum, teamName) => {
   if (u === "TERRORIST" || u === "T") return "T";
   return "";
 };
+
+function classifyGrenadeProjectile(rawType) {
+  const s = String(rawType || "").toLowerCase();
+  if (s.includes("smoke")) return "smoke";
+  if (s.includes("flash")) return "flash";
+  if (s.includes("molotov") || s.includes("incendiary")) return "fire";
+  if (s.includes("hegrenade") || s.includes("he")) return "he";
+  if (s.includes("decoy")) return "decoy";
+  return "";
+}
 
 function estimateCtWinProb({ ctAlive, tAlive, ctHp, tHp, bombPlanted, timeLeftSec }) {
   if (ctAlive === 0 && tAlive > 0) return 0.02;
@@ -60,6 +73,95 @@ function filterOfficialEvents(events) {
   return sorted.filter((e) => num(e.tick) >= minTick && !bool(e.is_warmup_period));
 }
 
+export function inflateCompactReplay(data) {
+  if (!data || data.v !== 2 || !Array.isArray(data.rounds)) return data;
+  const roster = Array.isArray(data.roster) ? data.roster : [];
+  const weapons = Array.isArray(data.weapons) ? data.weapons : [""];
+
+  const rounds = data.rounds.map((r) => {
+    const isDelta = data.enc === "delta";
+    const prevByP = new Map();
+    const frames = Array.isArray(r.frames) && r.frames.length && Array.isArray(r.frames[0])
+      ? r.frames.map((fr) => {
+          const [tick, elapsed10, ctProb1000, plantedBit, pTuples] = fr;
+          const players = (pTuples || []).map((pt) => {
+            const pIdx = pt[0];
+            const side = pt[1] === 0 ? "CT" : "T";
+            const name = roster[pIdx] || "Jogador";
+            if (pt.length <= 3) {
+              prevByP.delete(pIdx);
+              return { name, side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 0, alive: false, weapon: "", money: 0, duck: 0, scoped: false, flash: 0, keys: 0 };
+            }
+            const prev = isDelta ? prevByP.get(pIdx) : null;
+            const x = prev ? prev.x + pt[2] : pt[2];
+            const y = prev ? prev.y + pt[3] : pt[3];
+            const z = prev ? prev.z + pt[4] : pt[4];
+            const yaw = prev ? prev.yaw + pt[5] : pt[5];
+            const pitch = prev ? prev.pitch + pt[6] : pt[6];
+            const hp = pt[7];
+            const wIdx = pt[8];
+            const money = pt[9] || 0;
+            const flags = pt[10] || 0;
+            if (isDelta) prevByP.set(pIdx, { x, y, z, yaw, pitch });
+            return {
+              name,
+              side,
+              x,
+              y,
+              z,
+              yaw,
+              pitch,
+              hp,
+              alive: true,
+              weapon: weapons[wIdx] || "",
+              money,
+              keys: flags & 127,
+              scoped: Boolean((flags >> 7) & 1),
+              duck: ((flags >> 8) & 7) / 7,
+              flash: (((flags >> 11) & 31) * 2) / 10
+            };
+          });
+          return {
+            tick,
+            elapsedSec: elapsed10 / 10,
+            ctProb: ctProb1000 / 1000,
+            planted: Boolean(plantedBit),
+            players
+          };
+        })
+      : (r.frames || []);
+
+    const shots = Array.isArray(r.shots)
+      ? r.shots.map((sh) => (Array.isArray(sh)
+          ? {
+              tick: sh[0],
+              actor: roster[sh[1]] || "",
+              side: sh[2] === 0 ? "CT" : "T",
+              x: sh[3],
+              y: sh[4],
+              z: sh[5],
+              yaw: sh[6],
+              pitch: sh[7],
+              weapon: weapons[sh[8]] || ""
+            }
+          : sh))
+      : [];
+
+    const nades = Array.isArray(r.nades)
+      ? r.nades.map((nd) => ({
+          type: nd.t || nd.type || "he",
+          actor: typeof nd.a === "number" ? (roster[nd.a] || "") : (nd.actor || ""),
+          side: nd.s === 0 ? "CT" : nd.s === 1 ? "T" : (nd.side || ""),
+          pts: nd.p || nd.pts || []
+        }))
+      : [];
+
+    return { ...r, frames, shots, nades };
+  });
+
+  return { ...data, rounds };
+}
+
 export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
   const header = parser.parseHeader(filePath) || {};
   const rawMap = String(header.map_name || "de_mirage").toLowerCase();
@@ -70,7 +172,7 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     "bomb_planted", "bomb_defused", "bomb_exploded",
     "smokegrenade_detonate", "inferno_startburn", "hegrenade_detonate", "flashbang_detonate"
   ];
-  const allEvents = parser.parseEvents(filePath, eventNames, ["team_name", "X", "Y"], ["total_rounds_played", "is_warmup_period"]);
+  const allEvents = parser.parseEvents(filePath, eventNames, ["team_name", "X", "Y", "Z"], ["total_rounds_played", "is_warmup_period"]);
   const events = filterOfficialEvents(allEvents);
   const roundEnds = events.filter((e) => e.event_name === "round_end").sort((a, b) => num(a.tick) - num(b.tick));
   if (!roundEnds.length) throw new Error("Sem rounds competitivos.");
@@ -92,8 +194,36 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     else if (winnerSide === "T") tScore += 1;
 
     const roundEvents = events.filter((e) => num(e.tick) >= startTick && num(e.tick) <= endTick && e.event_name !== "round_freeze_end" && e.event_name !== "begin_new_match");
-    rounds.push({ number: i + 1, startTick, endTick, winnerSide, reason: String(endEv.reason || ""), ctScore, tScore, events: roundEvents, frames: [], swings: [] });
+    rounds.push({ number: i + 1, startTick, endTick, winnerSide, reason: String(endEv.reason || ""), ctScore, tScore, events: roundEvents, frames: [], swings: [], shots: [], nades: [] });
   }
+
+  // Dicionários compactos de nomes de jogadores e armas
+  const roster = [];
+  const rosterIdx = new Map();
+  const getRosterIdx = (name) => {
+    const k = String(name || "Jogador");
+    if (!rosterIdx.has(k)) { rosterIdx.set(k, roster.length); roster.push(k); }
+    return rosterIdx.get(k);
+  };
+  const weapons = [""];
+  const weaponIdx = new Map([["", 0]]);
+  const getWeaponIdx = (w) => {
+    const k = String(w || "");
+    if (!weaponIdx.has(k)) { weaponIdx.set(k, weapons.length); weapons.push(k); }
+    return weaponIdx.get(k);
+  };
+
+  const findRoundIdxForTick = (tick) => {
+    let lo = 0, hi = rounds.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const r = rounds[mid];
+      if (tick < r.startTick) hi = mid - 1;
+      else if (tick > r.endTick) lo = mid + 1;
+      else return mid;
+    }
+    return -1;
+  };
 
   const wantedTicks = [];
   const tickToRound = new Map();
@@ -108,11 +238,17 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     }
   });
 
-  const tickRows = parser.parseTicks(filePath, ["X", "Y", "Z", "yaw", "pitch", "health", "is_alive", "team_num", "team_name", "active_weapon_name", "balance"], wantedTicks);
+  const tickFields = [
+    "X", "Y", "Z", "yaw", "pitch", "health", "is_alive", "team_num", "team_name",
+    "active_weapon_name", "balance", "duck_amount", "is_scoped", "flash_duration",
+    "FORWARD", "BACK", "LEFT", "RIGHT", "DUCK", "JUMP", "is_walking"
+  ];
+  const tickRows = parser.parseTicks(filePath, tickFields, wantedTicks);
 
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   const frameMap = rounds.map(() => new Map());
   const canonName = (steamid, rawName) => canonicalBySteam.get(String(steamid || "").trim()) || String(rawName || "Jogador");
+  const playerSideByRound = rounds.map(() => new Map());
 
   for (const row of tickRows) {
     const tick = num(row.tick);
@@ -120,6 +256,20 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     if (rIdx === undefined) continue;
     const side = teamSide(row.team_num, row.team_name);
     if (!side) continue;
+    const cname = canonName(row.steamid, row.name);
+    const pIdx = getRosterIdx(cname);
+    const sideBit = side === "CT" ? 0 : 1;
+    playerSideByRound[rIdx].set(pIdx, sideBit);
+
+    const alive = row.is_alive !== undefined ? bool(row.is_alive) : num(row.health) > 0;
+    const rf = frameMap[rIdx];
+    if (!rf.has(tick)) rf.set(tick, []);
+
+    if (!alive) {
+      rf.get(tick).push([pIdx, sideBit, 0]);
+      continue;
+    }
+
     const x = Math.round(num(row.X));
     const y = Math.round(num(row.Y));
     const z = Math.round(num(row.Z));
@@ -127,21 +277,119 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
       if (x < minX) minX = x; if (x > maxX) maxX = x;
       if (y < minY) minY = y; if (y > maxY) maxY = y;
     }
-    const rf = frameMap[rIdx];
-    if (!rf.has(tick)) rf.set(tick, []);
-    rf.get(tick).push({
-      name: canonName(row.steamid, row.name),
-      side,
+    const wIdx = getWeaponIdx(cleanWeapon(row.active_weapon_name));
+    const duckLevel = Math.max(0, Math.min(7, Math.round(num(row.duck_amount) * 7)));
+    const scopedBit = bool(row.is_scoped) ? 1 : 0;
+    const flashBucket = Math.max(0, Math.min(31, Math.round((num(row.flash_duration) * 10) / 2)));
+    let keysMask = 0;
+    if (bool(row.FORWARD)) keysMask |= 1;
+    if (bool(row.BACK)) keysMask |= 2;
+    if (bool(row.LEFT)) keysMask |= 4;
+    if (bool(row.RIGHT)) keysMask |= 8;
+    if (bool(row.DUCK) || duckLevel >= 3) keysMask |= 16;
+    if (bool(row.JUMP)) keysMask |= 32;
+    if (bool(row.is_walking)) keysMask |= 64;
+
+    // Bit-pack de todos os estados extras em 1 único inteiro (reduz ~30% do payload gzip em 16 Hz!)
+    const flags = keysMask | (scopedBit << 7) | (duckLevel << 8) | (flashBucket << 11);
+
+    const tuple = [
+      pIdx,
+      sideBit,
       x,
       y,
       z,
-      yaw: Math.round(num(row.yaw)),
-      pitch: Math.round(num(row.pitch)),
-      hp: Math.max(0, Math.round(num(row.health))),
-      alive: row.is_alive !== undefined ? bool(row.is_alive) : num(row.health) > 0,
-      weapon: cleanWeapon(row.active_weapon_name),
-      money: Math.round(num(row.balance))
-    });
+      Math.round(num(row.yaw)),
+      Math.round(num(row.pitch)),
+      Math.max(0, Math.round(num(row.health))),
+      wIdx,
+      Math.round(num(row.balance))
+    ];
+    if (flags) tuple.push(flags);
+    rf.get(tick).push(tuple);
+  }
+
+  // Captura todos os disparos reais (weapon_fire) filtrados nos rounds oficiais
+  try {
+    const fireEvents = parser.parseEvent(filePath, "weapon_fire", ["X", "Y", "Z", "yaw", "pitch", "team_name"], ["is_warmup_period"]);
+    for (const fe of fireEvents) {
+      if (bool(fe.is_warmup_period)) continue;
+      const rawWpn = String(fe.weapon || "");
+      if (NON_GUN_FIRE_RE.test(rawWpn)) continue;
+      const tick = num(fe.tick);
+      const rIdx = findRoundIdxForTick(tick);
+      if (rIdx < 0) continue;
+      const cname = canonName(fe.user_steamid, fe.user_name);
+      const pIdx = getRosterIdx(cname);
+      const s = teamSide(null, fe.user_team_name);
+      const sideBit = s === "CT" ? 0 : s === "T" ? 1 : (playerSideByRound[rIdx].get(pIdx) ?? 0);
+      const wIdx = getWeaponIdx(cleanWeapon(rawWpn));
+      rounds[rIdx].shots.push([
+        tick,
+        pIdx,
+        sideBit,
+        Math.round(num(fe.user_X ?? fe.X)),
+        Math.round(num(fe.user_Y ?? fe.Y)),
+        Math.round(num(fe.user_Z ?? fe.Z)),
+        Math.round(num(fe.user_yaw ?? fe.yaw)),
+        Math.round(num(fe.user_pitch ?? fe.pitch)),
+        wIdx
+      ]);
+    }
+  } catch {
+    // Fallback silencioso se alguma demo antiga não tiver weapon_fire
+  }
+
+  // Captura trajetórias de granadas em voo (parseGrenades) amostradas a cada 4 ticks enquanto voam
+  try {
+    const rawGrens = parser.parseGrenades(filePath) || [];
+    const activeByRoundEnt = new Map();
+    for (const g of rawGrens) {
+      if (g.x === null || g.y === null || g.z === null || g.x === undefined) continue;
+      const tick = num(g.tick);
+      const rIdx = findRoundIdxForTick(tick);
+      if (rIdx < 0) continue;
+      const gType = classifyGrenadeProjectile(g.grenade_type);
+      if (!gType) continue;
+
+      const key = `${rIdx}:${g.grenade_entity_id}:${gType}`;
+      const gx = Math.round(num(g.x));
+      const gy = Math.round(num(g.y));
+      const gz = Math.round(num(g.z));
+
+      let segs = activeByRoundEnt.get(key);
+      if (!segs) { segs = []; activeByRoundEnt.set(key, segs); }
+      let cur = segs[segs.length - 1];
+      if (!cur || tick - cur.lastTick > 24) {
+        const cname = canonName(g.steamid, g.name);
+        const pIdx = getRosterIdx(cname);
+        const sideBit = playerSideByRound[rIdx].get(pIdx) ?? 0;
+        cur = { t: gType, a: pIdx, s: sideBit, p: [[tick, gx, gy, gz]], lastTick: tick, lastMoveTick: tick, lx: gx, ly: gy, lz: gz };
+        segs.push(cur);
+      } else {
+        const moved = Math.abs(gx - cur.lx) + Math.abs(gy - cur.ly) + Math.abs(gz - cur.lz) >= 3;
+        if (moved) {
+          cur.lastMoveTick = tick;
+          cur.lx = gx; cur.ly = gy; cur.lz = gz;
+        }
+        cur.lastTick = tick;
+        // Só grava pontos enquanto a granada ainda está voando (corta após ficar parada > 20 ticks!)
+        if (tick - cur.lastMoveTick <= 20 && tick - cur.p[cur.p.length - 1][0] >= SAMPLE_STRIDE) {
+          cur.p.push([tick, gx, gy, gz]);
+        }
+      }
+    }
+
+    for (const [key, segs] of activeByRoundEnt.entries()) {
+      const rIdx = Number(key.split(":")[0]);
+      for (const seg of segs) {
+        if (seg.p.length >= 2) {
+          rounds[rIdx].nades.push({ t: seg.t, a: seg.a, s: seg.s, p: seg.p });
+        }
+      }
+    }
+  } catch {
+    // Fallback silencioso
   }
 
   const playerStats = new Map();
@@ -159,29 +407,45 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     const plantTick = plantEv ? num(plantEv.tick) : null;
     round.durationSec = Math.round(Math.max(1, (round.endTick - round.startTick) / TICK_RATE));
 
+    const frameProbs = [];
+    const prevByP = new Map();
     round.frames = sortedTicks.map((tick) => {
-      const players = frameMap[rIdx].get(tick);
+      const pTuples = frameMap[rIdx].get(tick);
       let ctAlive = 0, tAlive = 0, ctHp = 0, tHp = 0;
-      for (const p of players) {
-        if (p.alive) {
-          if (p.side === "CT") { ctAlive += 1; ctHp += p.hp; }
-          else { tAlive += 1; tHp += p.hp; }
+      const encodedTuples = pTuples.map((pt) => {
+        const pIdx = pt[0];
+        if (pt.length <= 3) {
+          prevByP.delete(pIdx);
+          return pt;
         }
-      }
+        if (pt[1] === 0) { ctAlive += 1; ctHp += pt[7]; }
+        else { tAlive += 1; tHp += pt[7]; }
+        const prev = prevByP.get(pIdx);
+        const x = pt[2], y = pt[3], z = pt[4], yaw = pt[5], pitch = pt[6];
+        const out = prev
+          ? [pIdx, pt[1], x - prev.x, y - prev.y, z - prev.z, yaw - prev.yaw, pitch - prev.pitch, pt[7], pt[8], pt[9]]
+          : [pIdx, pt[1], x, y, z, yaw, pitch, pt[7], pt[8], pt[9]];
+        if (pt.length > 10 && pt[10]) out.push(pt[10]);
+        prevByP.set(pIdx, { x, y, z, yaw, pitch });
+        return out;
+      });
       const planted = plantTick !== null && tick >= plantTick;
-      const elapsedSec = Math.round(Math.max(0, (tick - round.startTick) / TICK_RATE) * 10) / 10;
+      const elapsedSec = Math.max(0, (tick - round.startTick) / TICK_RATE);
       const timeLeftSec = planted ? Math.max(0, 40 - (tick - plantTick) / TICK_RATE) : Math.max(0, 115 - elapsedSec);
       const ctProb = Math.round(estimateCtWinProb({ ctAlive, tAlive, ctHp, tHp, bombPlanted: planted, timeLeftSec }) * 1000) / 1000;
-      return { tick, elapsedSec, players, ctProb, planted };
+      frameProbs.push({ tick, ctProb });
+      return [tick, Math.round(elapsedSec * 10), Math.round(ctProb * 1000), planted ? 1 : 0, encodedTuples];
     });
 
     const probAtTick = (targetTick) => {
-      if (!round.frames.length) return 0.5;
-      let closest = round.frames[0];
-      for (const f of round.frames) {
-        if (f.tick <= targetTick) closest = f; else break;
+      if (!frameProbs.length) return 0.5;
+      let lo = 0, hi = frameProbs.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (frameProbs[mid].tick <= targetTick) lo = mid;
+        else hi = mid - 1;
       }
-      return closest.ctProb;
+      return frameProbs[lo].ctProb;
     };
 
     const killsInRound = new Map();
@@ -199,8 +463,8 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
         const weapon = cleanWeapon(ev.weapon);
         const hs = bool(ev.headshot);
         const flash = bool(ev.assistedflash);
-        const beforeProb = probAtTick(tick - SAMPLE_STRIDE);
-        const afterProb = probAtTick(tick + SAMPLE_STRIDE);
+        const beforeProb = probAtTick(tick - SAMPLE_STRIDE * 2);
+        const afterProb = probAtTick(tick + SAMPLE_STRIDE * 2);
         const gain = aSide === "CT" ? afterProb - beforeProb : aSide === "T" ? beforeProb - afterProb : 0;
 
         if (ev.user_name) {
@@ -228,7 +492,7 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
         }
         const item = {
           type: "kill", round: round.number, tick, sec, side: aSide || "CT", actor: aName, target: vName, weapon, hs,
-          x: Math.round(num(ev.user_X ?? ev.X)), y: Math.round(num(ev.user_Y ?? ev.Y)),
+          x: Math.round(num(ev.user_X ?? ev.X)), y: Math.round(num(ev.user_Y ?? ev.Y)), z: Math.round(num(ev.user_Z ?? ev.Z)),
           beforeProb: Math.round((aSide === "T" ? 1 - beforeProb : beforeProb) * 1000) / 1000,
           afterProb: Math.round((aSide === "T" ? 1 - afterProb : afterProb) * 1000) / 1000,
           swingPp: Math.round(Math.abs(gain) * 1000) / 10,
@@ -237,15 +501,15 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
         round.timelineEvents.push(item);
         if (item.swingPp >= 10) { round.swings.push(item); allSwings.push(item); }
       } else if (["bomb_planted", "bomb_defused", "bomb_exploded"].includes(ev.event_name)) {
-        const beforeProb = probAtTick(tick - SAMPLE_STRIDE);
-        const afterProb = probAtTick(tick + SAMPLE_STRIDE);
+        const beforeProb = probAtTick(tick - SAMPLE_STRIDE * 2);
+        const afterProb = probAtTick(tick + SAMPLE_STRIDE * 2);
         const side = ev.event_name === "bomb_defused" ? "CT" : "T";
         const delta = side === "CT" ? afterProb - beforeProb : beforeProb - afterProb;
         const actor = canonName(ev.user_steamid, ev.user_name || side);
         const label = ev.event_name === "bomb_planted" ? `${actor} plantou a C4` : ev.event_name === "bomb_defused" ? `${actor} desarmou a C4` : "C4 explodiu";
         const item = {
           type: ev.event_name, round: round.number, tick, sec, side, actor,
-          x: Math.round(num(ev.user_X ?? ev.X)), y: Math.round(num(ev.user_Y ?? ev.Y)),
+          x: Math.round(num(ev.user_X ?? ev.X)), y: Math.round(num(ev.user_Y ?? ev.Y)), z: Math.round(num(ev.user_Z ?? ev.Z)),
           beforeProb: Math.round((side === "T" ? 1 - beforeProb : beforeProb) * 1000) / 1000,
           afterProb: Math.round((side === "T" ? 1 - afterProb : afterProb) * 1000) / 1000,
           swingPp: Math.round(Math.abs(delta) * 1000) / 10,
@@ -257,7 +521,8 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
         round.timelineEvents.push({
           type: ev.event_name === "smokegrenade_detonate" ? "smoke" : ev.event_name === "inferno_startburn" ? "fire" : ev.event_name === "hegrenade_detonate" ? "he" : "flash",
           round: round.number, tick, sec,
-          x: Math.round(num(ev.x ?? ev.X)), y: Math.round(num(ev.y ?? ev.Y)),
+          side: teamSide(null, ev.user_team_name) || "",
+          x: Math.round(num(ev.x ?? ev.X)), y: Math.round(num(ev.y ?? ev.Y)), z: Math.round(num(ev.z ?? ev.Z)),
           durationSec: ev.event_name === "smokegrenade_detonate" ? 18 : ev.event_name === "inferno_startburn" ? 7 : 1.5
         });
       }
@@ -277,6 +542,8 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
   allSwings.sort((a, b) => b.swingPp - a.swingPp);
 
   return {
+    v: 2,
+    enc: "delta",
     fileName: path.basename(filePath),
     sampleStride: SAMPLE_STRIDE,
     mapName: rawMap,
@@ -284,15 +551,17 @@ export function extractCompactReplay(filePath, canonicalBySteam = new Map()) {
     mapMeta: mapInfo.autoBounds && Number.isFinite(minX) ? { ...mapInfo, bounds: { minX: minX - 240, maxX: maxX + 240, minY: minY - 240, maxY: maxY + 240 } } : mapInfo,
     ctScore,
     tScore,
+    roster,
+    weapons,
     rounds,
     players,
     swings: allSwings.slice(0, 35)
   };
 }
 
-if (process.argv[1] && process.argv[1].endsWith("extract-replay.mjs")) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const [demPath, outBase, identitiesPath] = process.argv.slice(2);
-  if (!demPath || !outBase) { console.error("Usage: node tools/extract-replay.mjs <in.dem> <out.b64> [identities.json]"); process.exit(1); }
+  if (!demPath || !outBase) { console.error("Usage: node tools/extract-replay.mjs <in.dem> <out.replay.gz|out.b64> [identities.json]"); process.exit(1); }
   const idMap = new Map();
   if (identitiesPath && fs.existsSync(identitiesPath)) {
     for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(identitiesPath, "utf8")))) idMap.set(k, v);
@@ -300,7 +569,13 @@ if (process.argv[1] && process.argv[1].endsWith("extract-replay.mjs")) {
   const replay = extractCompactReplay(demPath, idMap);
   const jsonBuf = Buffer.from(JSON.stringify(replay), "utf8");
   const gzBuf = zlib.gzipSync(jsonBuf, { level: 9 });
-  fs.mkdirSync(path.dirname(outBase), { recursive: true });
-  fs.writeFileSync(outBase, gzBuf.toString("base64"), "utf8");
-  console.log(JSON.stringify({ mapName: replay.mapName, rounds: replay.rounds.length, rawKB: Math.round(jsonBuf.byteLength / 1024), gzKB: Math.round(gzBuf.byteLength / 1024), b64KB: Math.round((gzBuf.toString("base64").length) / 1024) }));
+  fs.mkdirSync(path.dirname(path.resolve(outBase)), { recursive: true });
+  if (outBase.endsWith(".gz")) {
+    fs.writeFileSync(outBase, gzBuf);
+  } else {
+    fs.writeFileSync(outBase, gzBuf.toString("base64"), "utf8");
+  }
+  const totalShots = replay.rounds.reduce((s, r) => s + (r.shots?.length || 0), 0);
+  const totalNades = replay.rounds.reduce((s, r) => s + (r.nades?.length || 0), 0);
+  console.log(JSON.stringify({ mapName: replay.mapName, rounds: replay.rounds.length, shots: totalShots, nades: totalNades, rawKB: Math.round(jsonBuf.byteLength / 1024), gzKB: Math.round(gzBuf.byteLength / 1024) }));
 }
