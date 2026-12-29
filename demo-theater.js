@@ -128,7 +128,42 @@
   function weaponIconMarkup(weaponName, cls = "") {
     const src = weaponIconSrc(weaponName);
     if (!src) return `<span class="dt-wpn-fallback">${esc(weaponName || "—")}</span>`;
-    return `<img class="dt-wpn-icon ${cls}" src="${src}" alt="${esc(weaponName)}" title="${esc(weaponName)}" />`;
+    return `<img class="dt-wpn-icon ${cls}" src="${src}" alt="${esc(weaponName)}" title="${esc(weaponName)}" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='./assets/weapons/knife.svg';}" />`;
+  }
+
+  const PRIMARY_WPN_RE = /(ak|m4|awp|aug|sg 553|sg556|famas|galil|ssg|scar|g3sg1|mp9|mac.?10|mp7|mp5|ump|p90|bizon|nova|xm1014|mag.?7|sawed|m249|negev)/i;
+  const PISTOL_WPN_RE = /(glock|usp|hkp|p2000|p250|five.?seven|tec.?9|cz75|deagle|desert eagle|elite|dual|revolver|r8|taser|zeus)/i;
+  const GRENADE_WPN_RE = /(smoke|flash|hegrenade|high explosive|molotov|incgrenade|incendiary|decoy)/i;
+
+  function renderPlayerEquipmentMarkup(p) {
+    if (!p?.alive) return '<span class="dt-p-dead-lbl">Eliminado</span>';
+    const inv = Array.isArray(p.inv) && p.inv.length ? p.inv : (p.weapon ? [p.weapon] : []);
+    const primary = inv.find((w) => PRIMARY_WPN_RE.test(w)) || "";
+    const pistol = inv.find((w) => PISTOL_WPN_RE.test(w)) || "";
+    const mainWpn = primary || pistol || (p.weapon && !GRENADE_WPN_RE.test(p.weapon) && !/c4/i.test(p.weapon) ? p.weapon : "");
+    const hasC4 = inv.some((w) => /c4/i.test(w)) || /c4/i.test(p.weapon || "");
+    const nades = inv.filter((w) => GRENADE_WPN_RE.test(w));
+
+    const parts = [];
+    if (p.armor === 2) {
+      parts.push(`<img class="dt-eq-icon is-gear" src="./assets/weapons/armor_helmet.svg" alt="Colete + Capacete" title="Colete + Capacete" />`);
+    } else if (p.armor === 1) {
+      parts.push(`<img class="dt-eq-icon is-gear" src="./assets/weapons/kevlar.svg" alt="Colete" title="Colete" />`);
+    }
+    if (p.defuser) {
+      parts.push(`<img class="dt-eq-icon is-defuse" src="./assets/weapons/defuser.svg" alt="Kit de Desarme" title="Kit de Desarme" />`);
+    }
+    if (hasC4) {
+      parts.push(`<img class="dt-eq-icon is-c4" src="./assets/weapons/c4.svg" alt="C4" title="Carregando C4" />`);
+    }
+    if (mainWpn) {
+      parts.push(weaponIconMarkup(mainWpn, "is-hud is-main-eq"));
+    }
+    if (nades.length) {
+      parts.push(`<span class="dt-eq-nades">${nades.map((g) => weaponIconMarkup(g, "is-nade")).join("")}</span>`);
+    }
+    if (!parts.length) return weaponIconMarkup(p.weapon || "knife", "is-hud");
+    return parts.join("");
   }
 
   function worldToMap(x, y, mapMeta, useOfficialRadar) {
@@ -397,6 +432,7 @@
     if (!data || data.v !== 2 || !Array.isArray(data.rounds)) return data;
     const roster = Array.isArray(data.roster) ? data.roster : [];
     const weapons = Array.isArray(data.weapons) ? data.weapons : [""];
+    const invDict = Array.isArray(data.invDict) ? data.invDict : [[]];
     const isDelta = data.enc === "delta";
 
     const rounds = data.rounds.map((r) => {
@@ -410,7 +446,7 @@
               const name = roster[pIdx] || "Jogador";
               if (pt.length <= 3) {
                 prevByP.delete(pIdx);
-                return { name, side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 0, alive: false, weapon: "", money: 0, duck: 0, scoped: false, flash: 0, keys: 0 };
+                return { name, side, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 0, alive: false, weapon: "", money: 0, duck: 0, scoped: false, flash: 0, keys: 0, air: false, armor: 0, defuser: false, inv: [] };
               }
               const prev = isDelta ? prevByP.get(pIdx) : null;
               const x = prev ? prev.x + pt[2] : pt[2];
@@ -422,7 +458,10 @@
               const wIdx = pt[8];
               const money = pt[9] || 0;
               const flags = pt[10] || 0;
+              const invIdx = pt[11] || 0;
               if (isDelta) prevByP.set(pIdx, { x, y, z, yaw, pitch });
+              const rawInv = invDict[invIdx] || [];
+              const inv = Array.isArray(rawInv) ? rawInv.map((idx) => (typeof idx === "number" ? (weapons[idx] || "") : String(idx))).filter(Boolean) : [];
               return {
                 name,
                 side,
@@ -438,7 +477,11 @@
                 keys: flags & 127,
                 scoped: Boolean((flags >> 7) & 1),
                 duck: ((flags >> 8) & 7) / 7,
-                flash: (((flags >> 11) & 31) * 2) / 10
+                flash: (((flags >> 11) & 31) * 2) / 10,
+                air: Boolean((flags >> 16) & 1),
+                armor: (flags >> 17) & 3,
+                defuser: Boolean((flags >> 19) & 1),
+                inv
               };
             });
             return {
@@ -476,7 +519,29 @@
           }))
         : [];
 
-      return { ...r, frames, shots, nades };
+      const equips = Array.isArray(r.equips)
+        ? r.equips.map((eq) => (Array.isArray(eq) ? { tick: eq[0], actor: roster[eq[1]] || "", weapon: weapons[eq[2]] || "" } : eq))
+        : [];
+
+      const reloads = Array.isArray(r.reloads)
+        ? r.reloads.map((rl) => (Array.isArray(rl) ? { tick: rl[0], actor: roster[rl[1]] || "" } : rl))
+        : [];
+
+      const drops = Array.isArray(r.drops)
+        ? r.drops.map((dr) => (Array.isArray(dr)
+            ? { startTick: dr[0], endTick: dr[1], weapon: weapons[dr[2]] || "", x: dr[3], y: dr[4], z: dr[5] }
+            : dr))
+        : [];
+
+      const plants = Array.isArray(r.plants)
+        ? r.plants.map((pl) => (Array.isArray(pl) ? { startTick: pl[0], endTick: pl[1], actor: roster[pl[2]] || "" } : pl))
+        : [];
+
+      const defuses = Array.isArray(r.defuses)
+        ? r.defuses.map((df) => (Array.isArray(df) ? { startTick: df[0], endTick: df[1], actor: roster[df[2]] || "" } : df))
+        : [];
+
+      return { ...r, frames, shots, nades, equips, reloads, drops, plants, defuses };
     });
 
     return { ...data, rounds };
@@ -534,10 +599,14 @@
         duck: lerp(Number(pa.duck) || 0, Number(pb.duck) || 0, alpha),
         flash: lerp(Number(pa.flash) || 0, Number(pb.flash) || 0, alpha),
         scoped: alpha > 0.5 ? Boolean(pb.scoped) : Boolean(pa.scoped),
+        air: alpha > 0.5 ? Boolean(pb.air) : Boolean(pa.air),
         keys: alpha > 0.5 ? (pb.keys || 0) : (pa.keys || 0),
         hp: alpha > 0.5 ? pb.hp : pa.hp,
         weapon: alpha > 0.5 ? pb.weapon : pa.weapon,
-        money: alpha > 0.5 ? pb.money : pa.money
+        money: alpha > 0.5 ? pb.money : pa.money,
+        armor: alpha > 0.5 ? (pb.armor || 0) : (pa.armor || 0),
+        defuser: alpha > 0.5 ? Boolean(pb.defuser) : Boolean(pa.defuser),
+        inv: alpha > 0.5 ? (pb.inv || []) : (pa.inv || [])
       };
     });
 
@@ -551,10 +620,39 @@
     };
   }
 
-  function roundScoresBefore(analysis, roundIdx) {
-    if (roundIdx <= 0) return { ct: 0, t: 0 };
-    const prev = analysis.rounds[roundIdx - 1];
-    return { ct: prev?.ctScore || 0, t: prev?.tScore || 0 };
+  function roundScoresBefore(analysis, roundIdx, currentTick = null) {
+    const cur = analysis.rounds[roundIdx];
+    if (!cur) return { ct: 0, t: 0 };
+    const afterEnd = currentTick !== null && cur.endTick && currentTick >= cur.endTick - 8;
+    // Se já temos ctScoreBefore/tScoreBefore (corrigido com halftime/overtime!), usa direto!
+    if (Number.isFinite(cur.ctScoreBefore) && Number.isFinite(cur.tScoreBefore)) {
+      return afterEnd
+        ? { ct: cur.ctScore ?? cur.ctScoreBefore, t: cur.tScore ?? cur.tScoreBefore }
+        : { ct: cur.ctScoreBefore, t: cur.tScoreBefore };
+    }
+    // Fallback para replays antigos sem ctScoreBefore: recalcula trocando lados no halftime!
+    let ct = 0, t = 0;
+    for (let i = 0; i <= roundIdx; i += 1) {
+      const r = analysis.rounds[i];
+      if (i > 0) {
+        const prevP = analysis.rounds[i - 1]?.frames?.[0]?.players || [];
+        const curP = r?.frames?.[0]?.players || [];
+        const prevMap = new Map(prevP.map((p) => [p.name, p.side]));
+        let same = 0, swap = 0;
+        for (const p of curP) {
+          const ps = prevMap.get(p.name);
+          if (!ps) continue;
+          if (ps === p.side) same += 1;
+          else swap += 1;
+        }
+        if (swap > same) [ct, t] = [t, ct];
+      }
+      if (i === roundIdx && !afterEnd) return { ct, t };
+      const win = r.winnerSide || r.winner || "";
+      if (win === "CT") ct += 1;
+      else if (win === "T") t += 1;
+    }
+    return { ct, t };
   }
 
   const TOOL_ICONS = {
@@ -576,7 +674,17 @@
     pause: `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`,
     prev: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>`,
     next: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>`,
-    download: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`
+    download: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+    director: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="14" height="10" rx="2"/><polygon points="22 8 16 12 22 16 22 8"/><circle cx="7" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>`,
+    pov: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>`,
+    freeCam: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 3-3 3-3-3 3-3z"/><path d="M12 16l3 3-3 3-3-3 3-3z"/><path d="M2 12l3-3 3 3-3 3-3-3z"/><path d="M16 12l3-3 3 3-3 3-3-3z"/></svg>`,
+    orbit: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5"/><path d="M19 8.5l2 1.5-2.5 1"/></svg>`,
+    weaponVm: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h13l2-2h3v4h-4l-1 2h-4l-1 4H8l1-4H5l-2-4z"/></svg>`,
+    sightlines: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="19" r="2"/><path d="M7 17L20 4"/><path d="M14 4h6v6"/></svg>`,
+    soundOn: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`,
+    soundOff: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
+    layout4: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
+    layout2: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7.5" height="16" rx="1"/><rect x="13.5" y="4" width="7.5" height="16" rx="1"/></svg>`
   };
 
   let activeCleanup = null;
@@ -584,7 +692,7 @@
 
   async function load3DModule() {
     if (!engine3DModulePromise) {
-      engine3DModulePromise = import("./demo-3d.js?v=8").catch((err) => {
+      engine3DModulePromise = import("./demo-3d.js?v=19").catch((err) => {
         engine3DModulePromise = null;
         throw err;
       });
@@ -616,6 +724,8 @@
     let cam3DMode = options.initialCam || (options.initialPlayer ? "pov" : "director"); // "director" | "pov" | "free" | "orbit"
     let multiLayout = "2x2";
     let xray3D = true;
+    let sound3D = true;
+    let quality3D = "high";
     let showViewmodel3D = true;
     let showSightlines3D = true;
     let skipBetweenKills = false;
@@ -635,6 +745,7 @@
     let lastRenderedKeyIdx = -1;
     let lastRenderedRoundIdx = -1;
     let lastKillFeedSig = "";
+    let lastHudSig = "";
     let lastHudPlayers = [];
     let rafId = null;
     let lastTs = 0;
@@ -654,37 +765,39 @@
 
     const renderShell = () => {
       const currentSaved = savedReplays[selectedSavedIdx];
-      const mapSwitcher = savedReplays.length > 1
-        ? `<div class="dt-map-pills">${savedReplays.map((r, i) => `<button type="button" class="${i === selectedSavedIdx ? "active" : ""}" data-dt-map="${i}">${r.mapKey ? `<img src="./assets/maps/icon-${r.mapKey}.png" alt="" />` : ""}<span>${esc(r.label)}</span></button>`).join("")}</div>`
-        : "";
       const dlBtn = currentSaved?.demoUrl
         ? `<a class="dt-top-btn" href="${esc(currentSaved.demoUrl)}" target="_blank" rel="noopener noreferrer" title="Baixar arquivo .dem">${TOOL_ICONS.download}<span>.dem</span></a>`
         : "";
-      const logoA = matchContext.teamALogo ? `<img class="dt-top-logo" src="${esc(matchContext.teamALogo)}" alt="" />` : "";
-      const logoB = matchContext.teamBLogo ? `<img class="dt-top-logo" src="${esc(matchContext.teamBLogo)}" alt="" />` : "";
       const iconMap = mapIconSrc(analysis.mapName);
 
       overlay.innerHTML = `
         <header class="dt-topbar">
           <div class="dt-top-left">
             <button type="button" class="dt-back-btn" data-dt-close title="Fechar replay (ESC)" aria-label="Fechar replay">${TOOL_ICONS.back}</button>
-            <div class="dt-match-title">
-              <div class="dt-match-logos">${logoA}${logoB}</div>
-              <strong>${esc(matchContext.teamA || "Time A")} <span>vs</span> ${esc(matchContext.teamB || "Time B")}</strong>
-              <small>${esc(matchContext.eventName || "HLTPC")}</small>
+            <div class="dt-event-pill">
+              ${iconMap ? `<img src="${iconMap}" alt="" />` : ""}
+              <div class="dt-event-copy">
+                <strong>${esc(analysis.mapLabel)}</strong>
+                <small>${esc(matchContext.eventName || "HLTPC")}</small>
+              </div>
             </div>
-            ${mapSwitcher}
           </div>
 
           <div class="dt-top-center">
-            <div class="dt-score-side left" data-dt-top-ct-name>CT</div>
+            <div class="dt-score-team left">
+              <img class="dt-top-team-logo" data-dt-top-ct-logo alt="" hidden />
+              <span class="dt-score-side left" data-dt-top-ct-name>CT</span>
+            </div>
             <strong class="dt-score-num ct" data-dt-top-ct-score>0</strong>
             <div class="dt-round-clock-box">
               <b data-dt-clock>1:55</b>
-              <small>${iconMap ? `<img src="${iconMap}" alt="" />` : ""}<span data-dt-round-label>R1 · ${esc(analysis.mapLabel)}</span></small>
+              <small><span data-dt-round-label>R1 · ${esc(analysis.mapLabel)}</span></small>
             </div>
             <strong class="dt-score-num t" data-dt-top-t-score>0</strong>
-            <div class="dt-score-side right" data-dt-top-t-name>TR</div>
+            <div class="dt-score-team right">
+              <span class="dt-score-side right" data-dt-top-t-name>TR</span>
+              <img class="dt-top-team-logo" data-dt-top-t-logo alt="" hidden />
+            </div>
           </div>
 
           <div class="dt-top-right">
@@ -704,21 +817,38 @@
 
         <div class="dt-body">
           <aside class="dt-rail" aria-label="Ferramentas do replay">
-            <div class="dt-rail-group">
+            <div class="dt-rail-group" data-dt-rail-3d-cam>
+              <button type="button" class="dt-tool" data-dt-cam="director" data-tip="Auto-Diretor GOTV">${TOOL_ICONS.director}</button>
+              <button type="button" class="dt-tool" data-dt-cam="pov" data-tip="1ª Pessoa (POV)">${TOOL_ICONS.pov}</button>
+              <button type="button" class="dt-tool" data-dt-cam="free" data-tip="Câmera Livre (WASD)">${TOOL_ICONS.freeCam}</button>
+              <button type="button" class="dt-tool" data-dt-cam="orbit" data-tip="Órbita 3ª Pessoa">${TOOL_ICONS.orbit}</button>
+            </div>
+            <div class="dt-rail-group" data-dt-rail-multi hidden>
+              <button type="button" class="dt-tool" data-dt-mlayout="2x2" data-tip="4 Telas (2×2)">${TOOL_ICONS.layout4}</button>
+              <button type="button" class="dt-tool" data-dt-mlayout="2x1" data-tip="2 Telas (2×1)">${TOOL_ICONS.layout2}</button>
+            </div>
+            <div class="dt-rail-group" data-dt-rail-2d hidden>
               <button type="button" class="dt-tool" data-dt-tool="autoZoom" data-tip="Zoom automático 2D (Z)">${TOOL_ICONS.autoZoom}</button>
-              <button type="button" class="dt-tool" data-dt-tool="focus" data-tip="Modo foco (F)">${TOOL_ICONS.focus}</button>
               <button type="button" class="dt-tool" data-dt-tool="draw" data-tip="Desenhar tática 2D (D)">${TOOL_ICONS.draw}</button>
               <button type="button" class="dt-tool is-hidden" data-dt-tool="clearDraw" data-tip="Limpar desenhos (Backspace)">${TOOL_ICONS.clearDraw}</button>
+              <button type="button" class="dt-tool active" data-dt-tool="trails" data-tip="Rastros 2D (T)">${TOOL_ICONS.trails}</button>
+              <button type="button" class="dt-tool" data-dt-tool="utils" data-tip="Todas as utilitárias (G)">${TOOL_ICONS.utils}</button>
             </div>
             <div class="dt-rail-sep"></div>
+            <div class="dt-rail-group" data-dt-rail-3d-opts>
+              <button type="button" class="dt-tool active" data-dt-tool="viewmodel" data-tip="Arma em 1ª pessoa">${TOOL_ICONS.weaponVm}</button>
+              <button type="button" class="dt-tool active" data-dt-tool="sightlines" data-tip="Linhas de mira 3D">${TOOL_ICONS.sightlines}</button>
+              <button type="button" class="dt-tool active" data-dt-tool="xray" data-tip="X-Ray 3D (X)">${TOOL_ICONS.xray}</button>
+              <button type="button" class="dt-tool active" data-dt-tool="sound" data-tip="Áudio espacial 3D">${TOOL_ICONS.soundOn}</button>
+              <button type="button" class="dt-tool dt-tool-text" data-dt-tool="quality" data-tip="Qualidade gráfica 3D (HQ / Média / Leve)">HQ</button>
+            </div>
+            <div class="dt-rail-sep" data-dt-rail-3d-sep></div>
             <div class="dt-rail-group">
               <button type="button" class="dt-tool" data-dt-tool="highlights" data-tip="Lances & Viradas (H)">${TOOL_ICONS.highlights}</button>
               <button type="button" class="dt-tool" data-dt-tool="stats" data-tip="Análises · Trades · Clutches (A)">${TOOL_ICONS.stats}</button>
               <button type="button" class="dt-tool" data-dt-tool="killSkip" data-tip="Pular entre kills (L)">${TOOL_ICONS.killSkip}</button>
-              <button type="button" class="dt-tool active" data-dt-tool="xray" data-tip="X-Ray 3D (X)">${TOOL_ICONS.xray}</button>
-              <button type="button" class="dt-tool active" data-dt-tool="trails" data-tip="Rastros 2D (T)">${TOOL_ICONS.trails}</button>
               <button type="button" class="dt-tool active" data-dt-tool="names" data-tip="Nomes dos jogadores (N)">${TOOL_ICONS.names}</button>
-              <button type="button" class="dt-tool" data-dt-tool="utils" data-tip="Todas as utilitárias (G)">${TOOL_ICONS.utils}</button>
+              <button type="button" class="dt-tool" data-dt-tool="focus" data-tip="Modo foco (F)">${TOOL_ICONS.focus}</button>
             </div>
             <div class="dt-rail-sep"></div>
             <div class="dt-rail-group">
@@ -730,7 +860,6 @@
           <main class="dt-stage" data-dt-stage>
             <canvas class="dt-canvas" data-dt-canvas></canvas>
             <div class="dt-stage-3d" data-dt-stage-3d hidden></div>
-            <div class="dt-3d-subbar" data-dt-3d-bar hidden></div>
             <div class="dt-killfeed" data-dt-killfeed></div>
             <div class="dt-stage-hint" data-dt-hint></div>
             <div class="dt-drawer" data-dt-drawer hidden></div>
@@ -766,8 +895,14 @@
     const canvas = overlay.querySelector("[data-dt-canvas]");
     const ctx = canvas.getContext("2d");
     const stage3DEl = overlay.querySelector("[data-dt-stage-3d]");
-    const bar3DEl = overlay.querySelector("[data-dt-3d-bar]");
     const hudEl = overlay.querySelector("[data-dt-hud]");
+    // Event delegation via pointerdown no container da sidebar -> clique 100% instantâneo mesmo em 32 Hz!
+    hudEl?.addEventListener("pointerdown", (e) => {
+      const btn = e.target?.closest?.("[data-dt-focus-player]");
+      if (!btn) return;
+      e.preventDefault();
+      focusPlayerByKey(btn.dataset.dtFocusPlayer, btn.dataset.dtFocusName);
+    });
     const killfeedEl = overlay.querySelector("[data-dt-killfeed]");
     const roundsStripEl = overlay.querySelector("[data-dt-rounds]");
     const drawerEl = overlay.querySelector("[data-dt-drawer]");
@@ -777,6 +912,8 @@
     const roundLblEl = overlay.querySelector("[data-dt-round-label]");
     const topCtName = overlay.querySelector("[data-dt-top-ct-name]");
     const topTName = overlay.querySelector("[data-dt-top-t-name]");
+    const topCtLogo = overlay.querySelector("[data-dt-top-ct-logo]");
+    const topTLogo = overlay.querySelector("[data-dt-top-t-logo]");
     const topCtScore = overlay.querySelector("[data-dt-top-ct-score]");
     const topTScore = overlay.querySelector("[data-dt-top-t-score]");
     const wpCtBar = overlay.querySelector("[data-dt-wp-ct]");
@@ -815,71 +952,52 @@
     };
 
     const render3DSubbar = () => {
-      if (!bar3DEl) return;
-      if (viewMode === "2d") {
-        bar3DEl.hidden = true;
-        return;
-      }
-      bar3DEl.hidden = false;
-      bar3DEl.classList.toggle("is-multi", viewMode === "multi");
-      if (viewMode === "3d") {
-        const isFirstPerson = cam3DMode === "pov" || cam3DMode === "director";
-        bar3DEl.innerHTML = `
-          <div class="dt-3d-pill-group">
-            <button type="button" class="${cam3DMode === "director" ? "active" : ""}" data-cam3d="director" title="Câmera inteligente estilo GOTV que acompanha duelos, clutches e plants">Auto-Diretor</button>
-            <button type="button" class="${cam3DMode === "pov" ? "active" : ""}" data-cam3d="pov">1ª Pessoa (POV)</button>
-            <button type="button" class="${cam3DMode === "free" ? "active" : ""}" data-cam3d="free">Câmera Livre</button>
-            <button type="button" class="${cam3DMode === "orbit" ? "active" : ""}" data-cam3d="orbit">Órbita 3ªP</button>
-          </div>
-          ${isFirstPerson
-            ? `<button type="button" class="dt-3d-chip ${showViewmodel3D ? "active" : ""}" data-3d-vm title="Mostrar ou ocultar arma em 1ª pessoa">Arma 1ªP</button>`
-            : `<button type="button" class="dt-3d-chip ${showSightlines3D ? "active" : ""}" data-3d-lines title="Mostrar linhas de visão dos jogadores">Mira 3D</button>`}
-          <button type="button" class="dt-3d-chip ${xray3D ? "active" : ""}" data-3d-xray>X-Ray ${xray3D ? "ON" : "OFF"}</button>`;
-        bar3DEl.querySelectorAll("[data-cam3d]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            cam3DMode = btn.dataset.cam3d;
-            engine3D?.setCamMode(cam3DMode);
-            render3DSubbar();
-            const hints = {
-              director: "Auto-Diretor GOTV · alterna automaticamente para duelos e clutches",
-              pov: "1ª Pessoa · clique em um jogador ou use 1–0",
-              free: "Câmera Livre · arraste e use WASD (duplo clique reseta)",
-              orbit: "Órbita 3ª Pessoa · arraste para girar em torno do jogador"
-            };
-            showHint(hints[cam3DMode] || "");
-          });
-        });
-        bar3DEl.querySelector("[data-3d-vm]")?.addEventListener("click", () => {
-          showViewmodel3D = !showViewmodel3D;
-          engine3D?.setShowViewmodel(showViewmodel3D);
-          render3DSubbar();
-        });
-        bar3DEl.querySelector("[data-3d-lines]")?.addEventListener("click", () => {
-          showSightlines3D = !showSightlines3D;
-          engine3D?.setShowSightlines(showSightlines3D);
-          render3DSubbar();
-        });
-      } else {
-        bar3DEl.innerHTML = `
-          <div class="dt-3d-pill-group">
-            <button type="button" class="${multiLayout === "2x2" ? "active" : ""}" data-mlayout="2x2">4 Telas (2×2)</button>
-            <button type="button" class="${multiLayout === "2x1" ? "active" : ""}" data-mlayout="2x1">2 Telas (2×1)</button>
-          </div>
-          <button type="button" class="dt-3d-chip ${xray3D ? "active" : ""}" data-3d-xray>X-Ray ${xray3D ? "ON" : "OFF"}</button>`;
-        bar3DEl.querySelectorAll("[data-mlayout]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            multiLayout = btn.dataset.mlayout;
-            engine3D?.setMultiLayout(multiLayout);
-            render3DSubbar();
-          });
-        });
-      }
-      bar3DEl.querySelector("[data-3d-xray]")?.addEventListener("click", () => {
-        xray3D = !xray3D;
-        engine3D?.setXRay(xray3D);
-        syncToolButtons();
-        render3DSubbar();
+      // Todos os controles 3D agora vivem unificados no menu lateral esquerdo (.dt-rail)!
+      const is3D = viewMode === "3d";
+      const isMulti = viewMode === "multi";
+      const is2D = viewMode === "2d";
+      const isFirstPerson = cam3DMode === "pov" || cam3DMode === "director";
+
+      const grp3DCam = overlay.querySelector("[data-dt-rail-3d-cam]");
+      const grpMulti = overlay.querySelector("[data-dt-rail-multi]");
+      const grp2D = overlay.querySelector("[data-dt-rail-2d]");
+      const grp3DOpts = overlay.querySelector("[data-dt-rail-3d-opts]");
+      const sep3D = overlay.querySelector("[data-dt-rail-3d-sep]");
+      if (grp3DCam) grp3DCam.hidden = !is3D;
+      if (grpMulti) grpMulti.hidden = !isMulti;
+      if (grp2D) grp2D.hidden = !is2D;
+      if (grp3DOpts) grp3DOpts.hidden = is2D;
+      if (sep3D) sep3D.hidden = is2D;
+
+      overlay.querySelectorAll("[data-dt-cam]").forEach((btn) => {
+        btn.classList.toggle("active", is3D && btn.dataset.dtCam === cam3DMode);
       });
+      overlay.querySelectorAll("[data-dt-mlayout]").forEach((btn) => {
+        btn.classList.toggle("active", isMulti && btn.dataset.dtMlayout === multiLayout);
+      });
+
+      const vmBtn = overlay.querySelector('[data-dt-tool="viewmodel"]');
+      const slBtn = overlay.querySelector('[data-dt-tool="sightlines"]');
+      const sndBtn = overlay.querySelector('[data-dt-tool="sound"]');
+      const qualBtn = overlay.querySelector('[data-dt-tool="quality"]');
+      if (vmBtn) {
+        vmBtn.hidden = !(is3D && isFirstPerson);
+        vmBtn.classList.toggle("active", showViewmodel3D);
+      }
+      if (slBtn) {
+        slBtn.hidden = !(is3D && !isFirstPerson);
+        slBtn.classList.toggle("active", showSightlines3D);
+      }
+      if (sndBtn) {
+        sndBtn.innerHTML = sound3D ? TOOL_ICONS.soundOn : TOOL_ICONS.soundOff;
+        sndBtn.classList.toggle("active", sound3D);
+        sndBtn.dataset.tip = sound3D ? "Áudio espacial 3D (Ligado)" : "Áudio espacial 3D (Mudo)";
+      }
+      if (qualBtn) {
+        qualBtn.textContent = quality3D === "high" ? "HQ" : quality3D === "medium" ? "MD" : "LV";
+        qualBtn.classList.toggle("active", quality3D === "high");
+        qualBtn.dataset.tip = `Qualidade 3D: ${quality3D === "high" ? "Alta (2K)" : quality3D === "medium" ? "Média (1K)" : "Leve (60 FPS)"}`;
+      }
     };
 
     const ensure3DEngine = async () => {
@@ -894,6 +1012,7 @@
           mapName: analysis.mapName,
           mapMeta: analysis.mapMeta,
           weaponIconMarkup,
+          getPlayerPhoto: typeof matchContext.getPlayerPhoto === "function" ? matchContext.getPlayerPhoto : () => "",
           onSelectPlayer: (key, name) => {
             focusedPlayerKey = key;
             lastRenderedKeyIdx = -1;
@@ -906,6 +1025,8 @@
           }
         });
         engine3D.setXRay(xray3D);
+        engine3D.setSoundEnabled?.(sound3D);
+        engine3D.setQuality?.(quality3D);
         engine3D.setShowNames(showNames);
         engine3D.setShowViewmodel(showViewmodel3D);
         engine3D.setShowSightlines(showSightlines3D);
@@ -1291,7 +1412,7 @@
     const renderRightHud = (round, state) => {
       if (!hudEl) return;
       const sides = resolveSideIdentities(round, matchContext);
-      const scores = roundScoresBefore(analysis, roundIdx);
+      const scores = roundScoresBefore(analysis, roundIdx, state.tick);
       const cts = state.players.filter((p) => p.side === "CT").sort((a, b) => (b.alive - a.alive) || a.name.localeCompare(b.name));
       const ts = state.players.filter((p) => p.side === "T").sort((a, b) => (b.alive - a.alive) || a.name.localeCompare(b.name));
       lastHudPlayers = [...cts, ...ts];
@@ -1300,9 +1421,23 @@
 
       if (topCtName) topCtName.textContent = sides.ct.name;
       if (topTName) topTName.textContent = sides.t.name;
+      if (topCtLogo) {
+        if (sides.ct.logo) { topCtLogo.src = sides.ct.logo; topCtLogo.hidden = false; }
+        else topCtLogo.hidden = true;
+      }
+      if (topTLogo) {
+        if (sides.t.logo) { topTLogo.src = sides.t.logo; topTLogo.hidden = false; }
+        else topTLogo.hidden = true;
+      }
       if (topCtScore) topCtScore.textContent = String(scores.ct);
       if (topTScore) topTScore.textContent = String(scores.t);
       if (roundLblEl) roundLblEl.textContent = `R${round.number} · ${analysis.mapLabel}`;
+
+      // Só reconstrói o DOM da sidebar quando algo visível realmente muda (evita destruir botões 32x/seg!)
+      const hudSig = `${round.number}|${scores.ct}:${scores.t}|${ctBuy}:${tBuy}|${focusedPlayerKey}|` +
+        lastHudPlayers.map((p) => `${p.name}:${p.side}:${p.alive ? 1 : 0}:${Math.round(p.hp || 0)}:${Math.round(p.money || 0)}:${p.armor || 0}:${p.defuser ? 1 : 0}:${(p.inv || []).join(",")}`).join(";");
+      if (hudSig === lastHudSig) return;
+      lastHudSig = hudSig;
 
       let slotNum = 0;
       const renderTeamBox = (sideCls, info, score, buyLabel, list) => `
@@ -1329,7 +1464,7 @@
                 </div>
                 <div class="dt-p-hpbar"><i style="width:${p.alive ? clamp(p.hp, 0, 100) : 0}%"></i></div>
                 <div class="dt-p-bot">
-                  <span class="dt-p-weapon">${p.alive ? weaponIconMarkup(p.weapon || "—", "is-hud") : '<span class="dt-p-dead-lbl">Eliminado</span>'}</span>
+                  <span class="dt-p-weapon dt-p-equip">${renderPlayerEquipmentMarkup(p)}</span>
                   <span class="dt-p-hpnum">${p.alive ? `${p.hp} HP` : "✕"}</span>
                 </div>
               </button>`;
@@ -1340,12 +1475,6 @@
       hudEl.innerHTML =
         renderTeamBox("ct", sides.ct, scores.ct, ctBuy, cts) +
         renderTeamBox("t", sides.t, scores.t, tBuy, ts);
-
-      hudEl.querySelectorAll("[data-dt-focus-player]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          focusPlayerByKey(btn.dataset.dtFocusPlayer, btn.dataset.dtFocusName);
-        });
-      });
     };
 
     const renderKillFeed = (round, currentTick) => {
@@ -1359,9 +1488,19 @@
       killfeedEl.innerHTML = recent.map((k) => {
         const aCls = k.side === "CT" ? "ct" : "t";
         const vCls = k.side === "CT" ? "t" : "ct";
-        const wpnHtml = weaponIconMarkup(k.weapon || "kill", "is-kf");
+        const assisterHtml = k.assister
+          ? `<span class="dt-kf-plus">+</span>${k.assistFlash ? `<img class="dt-kf-mod is-flash" src="./assets/weapons/flashbang_assist.svg" alt="Flash Assist" title="Assistência de Flash" />` : ""}<b class="${aCls} is-assist">${esc(k.assister)}</b>`
+          : "";
+        const blindHtml = k.blind ? `<img class="dt-kf-mod" src="./assets/weapons/blind_kill.svg" alt="Cego" title="Kill cego pela flash" />` : "";
+        const wpnHtml = k.suicide
+          ? `<img class="dt-kf-mod" src="./assets/weapons/icon_suicide.svg" alt="Suicídio" title="Suicídio" />`
+          : weaponIconMarkup(k.weapon || "kill", "is-kf");
+        const nsHtml = k.ns ? `<img class="dt-kf-mod" src="./assets/weapons/noscope.svg" alt="No-Scope" title="Sem mira (No-Scope)" />` : "";
+        const airHtml = k.air ? `<img class="dt-kf-mod" src="./assets/weapons/inairkill.svg" alt="No ar" title="Kill pulando (No ar)" />` : "";
+        const smokeHtml = k.smoke ? `<img class="dt-kf-mod" src="./assets/weapons/smoke_kill.svg" alt="Na smoke" title="Através da smoke" />` : "";
+        const wbHtml = k.wb ? `<img class="dt-kf-mod" src="./assets/weapons/penetrate.svg" alt="Varado" title="Varado (Wallbang)" />` : "";
         const hsHtml = k.hs ? `<img class="dt-hs-icon" src="./assets/weapons/icon_headshot.svg" alt="Headshot" title="Headshot" />` : "";
-        return `<div class="dt-kf-pill"><b class="${aCls}">${esc(k.actor)}</b><span class="dt-kf-icons">${wpnHtml}${hsHtml}</span><b class="${vCls}">${esc(k.target)}</b></div>`;
+        return `<div class="dt-kf-pill"><b class="${aCls}">${esc(k.actor)}</b>${assisterHtml}<span class="dt-kf-icons">${blindHtml}${wpnHtml}${nsHtml}${airHtml}${smokeHtml}${wbHtml}${hsHtml}</span><b class="${vCls}">${esc(k.target)}</b></div>`;
       }).join("");
     };
 
@@ -1863,6 +2002,27 @@
       } else if (tool === "killSkip") {
         skipBetweenKills = !skipBetweenKills;
         showHint(skipBetweenKills ? "Pular entre kills ativado (L)" : "Reprodução contínua");
+      } else if (tool === "viewmodel") {
+        showViewmodel3D = !showViewmodel3D;
+        engine3D?.setShowViewmodel(showViewmodel3D);
+        render3DSubbar();
+        showHint(showViewmodel3D ? "Arma em 1ª pessoa visível" : "Arma em 1ª pessoa oculta");
+      } else if (tool === "sightlines") {
+        showSightlines3D = !showSightlines3D;
+        engine3D?.setShowSightlines(showSightlines3D);
+        render3DSubbar();
+        showHint(showSightlines3D ? "Linhas de mira 3D visíveis" : "Linhas de mira 3D ocultas");
+      } else if (tool === "sound") {
+        sound3D = !sound3D;
+        engine3D?.setSoundEnabled?.(sound3D);
+        render3DSubbar();
+        showHint(sound3D ? "Áudio espacial 3D ativado" : "Áudio 3D silenciado");
+      } else if (tool === "quality") {
+        const nextQ = quality3D === "high" ? "medium" : quality3D === "medium" ? "low" : "high";
+        quality3D = nextQ;
+        engine3D?.setQuality?.(quality3D);
+        render3DSubbar();
+        showHint(`Qualidade 3D: ${quality3D === "high" ? "Alta (Sombras 2K)" : quality3D === "medium" ? "Média (Sombras 1K)" : "Leve (60 FPS)"}`);
       } else if (tool === "xray") {
         xray3D = !xray3D;
         engine3D?.setXRay(xray3D);
@@ -1896,6 +2056,29 @@
 
     overlay.querySelectorAll("[data-dt-tool]").forEach((btn) => {
       btn.addEventListener("click", () => triggerTool(btn.dataset.dtTool));
+    });
+
+    overlay.querySelectorAll("[data-dt-cam]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        cam3DMode = btn.dataset.dtCam;
+        engine3D?.setCamMode(cam3DMode);
+        render3DSubbar();
+        const hints = {
+          director: "Auto-Diretor GOTV · acompanha duelos e clutches",
+          pov: "1ª Pessoa · clique em um jogador ou use 1–0",
+          free: "Câmera Livre · arraste e use WASD (duplo clique reseta)",
+          orbit: "Órbita 3ª Pessoa · arraste para girar em torno do jogador"
+        };
+        showHint(hints[cam3DMode] || "");
+      });
+    });
+
+    overlay.querySelectorAll("[data-dt-mlayout]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        multiLayout = btn.dataset.dtMlayout;
+        engine3D?.setMultiLayout(multiLayout);
+        render3DSubbar();
+      });
     });
 
     const onKeyDown = (e) => {

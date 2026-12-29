@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "map": "de_overpass",
+  "intact": true,
+  "totalTris": 1976583,
+  "totalMB": 91.05,
+  "chunks": [
+    "de_overpass_c0.glb",
+    "de_overpass_c1.glb",
+    "de_overpass_c2.glb",
+    "de_overpass_c3.glb",
+    "de_overpass_c4.glb"
+  ]
+}

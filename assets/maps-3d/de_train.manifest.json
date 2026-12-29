@@ -1,0 +1,17 @@
+{
+  "version": 3,
+  "map": "de_train",
+  "intact": true,
+  "totalTris": 3447071,
+  "totalMB": 155.33,
+  "chunks": [
+    "de_train_c0.glb",
+    "de_train_c1.glb",
+    "de_train_c2.glb",
+    "de_train_c3.glb",
+    "de_train_c4.glb",
+    "de_train_c5.glb",
+    "de_train_c6.glb",
+    "de_train_c7.glb"
+  ]
+}

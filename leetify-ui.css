@@ -4522,8 +4522,9 @@ body.demo-theater-open {
 .dt-top-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .dt-back-btn {
@@ -4596,25 +4597,32 @@ body.demo-theater-open {
 .dt-map-pills {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: 6px;
+  gap: 3px;
+  margin-left: 4px;
   padding: 3px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.07);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+
+.dt-map-pills::-webkit-scrollbar { display: none; }
 
 .dt-map-pills button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 28px !important;
-  padding: 3px 9px;
+  min-height: 26px !important;
+  padding: 3px 8px;
   border-radius: 6px;
   border: 0;
   background: transparent;
   color: #94a3b8;
-  font: 600 12px Barlow, sans-serif;
+  font: 600 11.5px Barlow, sans-serif;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
 }
 
@@ -4627,6 +4635,73 @@ body.demo-theater-open {
 .dt-map-pills button.active {
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
+}
+
+/* Topbar Broadcast Limpa (logos junto aos times, sem seletor de mapas) */
+.dt-event-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dt-event-pill img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex: none;
+}
+
+.dt-event-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.dt-event-copy strong {
+  font: 700 13px "Chakra Petch", sans-serif;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+
+.dt-event-copy small {
+  font-size: 11px !important;
+  color: #7c899e !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dt-score-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dt-top-team-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+}
+
+.dt-top-team-logo[hidden] {
+  display: none !important;
+}
+
+/* Rail lateral esquerda unificada (também controla 3D sem barra flutuante no topo!) */
+.dt-rail-group[hidden],
+.dt-rail-sep[hidden],
+.dt-tool[hidden] {
+  display: none !important;
+}
+
+.dt-tool-text {
+  font: 700 10.5px/1 "Chakra Petch", sans-serif !important;
+  letter-spacing: 0.04em;
 }
 
 /* Placar Central + Relógio */
@@ -5390,6 +5465,13 @@ body.demo-theater-open {
   font-variant-numeric: tabular-nums;
   color: #cbd5e1;
   white-space: nowrap;
+}
+
+@media (max-width: 1320px) {
+  .dt-match-title strong,
+  .dt-match-title small {
+    display: none;
+  }
 }
 
 @media (max-width: 1020px) {
@@ -7269,22 +7351,22 @@ body.demo-theater-open {
   box-shadow: 0 2px 10px rgba(239, 180, 73, 0.35);
 }
 
-/* Sub-barra flutuante do modo 3D / Multi-POV */
+/* Sub-barra flutuante do modo 3D / Multi-POV (discreta e compacta) */
 .dt-3d-subbar {
   position: absolute;
-  top: 14px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 16;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 7px;
-  border-radius: 11px;
-  background: rgba(15, 18, 24, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  background: rgba(14, 17, 23, 0.80);
+  border: 1px solid rgba(255, 255, 255, 0.10);
   backdrop-filter: blur(10px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36);
 }
 
 .dt-3d-subbar[hidden] {
@@ -7294,21 +7376,36 @@ body.demo-theater-open {
 .dt-3d-pill-group {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .dt-3d-pill-group button,
-.dt-3d-chip {
-  min-height: 28px !important;
-  padding: 4px 11px;
-  border-radius: 7px;
+.dt-3d-chip,
+.dt-3d-quality {
+  min-height: 25px !important;
+  padding: 3px 9px;
+  border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
   color: #cbd5e1;
-  font: 600 12px Barlow, sans-serif;
+  font: 600 11.5px Barlow, sans-serif;
   cursor: pointer;
   white-space: nowrap;
   transition: background .14s ease, color .14s ease, border-color .14s ease;
+}
+
+.dt-3d-quality {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 11px;
+  padding: 3px 6px;
+  outline: none;
+}
+
+.dt-3d-quality option {
+  background: #141821;
+  color: #f8fafc;
 }
 
 .dt-3d-pill-group button:hover,
@@ -7364,6 +7461,104 @@ body.demo-theater-open {
 
 .dt3d-canvas:active {
   cursor: grabbing;
+}
+
+/* Nametags 2D projetadas em pixels (tamanho constante, nunca ficam gigantes!) */
+.dt3d-hud-tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  overflow: hidden;
+}
+
+.dt3d-hud-tags[hidden] {
+  display: none !important;
+}
+
+.dt3d-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.dt3d-tag[hidden] {
+  display: none !important;
+}
+
+.dt3d-tag-name {
+  font: 700 11px/1.15 Barlow, system-ui, sans-serif;
+  color: #ffffff;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96), 0 0 2px rgba(0, 0, 0, 0.92);
+}
+
+.dt3d-tag.side-ct .dt3d-tag-name { color: #e0f2fe; }
+.dt3d-tag.side-t .dt3d-tag-name { color: #fef3c7; }
+
+.dt3d-tag-bar {
+  width: 38px;
+  height: 3.5px;
+  border-radius: 2px;
+  background: rgba(10, 14, 20, 0.78);
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.dt3d-tag-bar i {
+  display: block;
+  height: 100%;
+  transition: width 0.08s linear;
+}
+
+.dt3d-tag.side-ct .dt3d-tag-bar i { background: #38bdf8; }
+.dt3d-tag.side-t .dt3d-tag-bar i { background: #f59e0b; }
+.dt3d-tag .dt3d-tag-bar i.is-low { background: #ef4444; }
+
+/* Velocidade u/s discreta em 1ª pessoa */
+.dt3d-speed-pill {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(12, 16, 24, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(8px);
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dt3d-speed-pill[hidden] {
+  display: none !important;
+}
+
+.dt3d-speed-pill strong {
+  font: 700 16px/1 "Chakra Petch", sans-serif;
+  color: #f8fafc;
+}
+
+.dt3d-speed-pill span {
+  font: 600 10.5px Barlow, sans-serif;
+  color: #94a3b8;
+}
+
+.dt3d-speed-pill em {
+  margin-left: 4px;
+  font-style: normal;
+  font: 600 11px Barlow, sans-serif;
+  color: #cbd5e1;
 }
 
 .dt3d-status {
@@ -7443,11 +7638,17 @@ body.demo-theater-open {
 }
 
 .dt3d-fx-damage,
-.dt3d-fx-flash {
+.dt3d-fx-flash,
+.dt3d-fx-smoke {
   position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 0;
+  transition: opacity 0.08s linear;
+}
+
+.dt3d-fx-smoke {
+  background: radial-gradient(circle at 50% 50%, rgba(196, 204, 214, 0.92) 0%, rgba(160, 170, 182, 0.96) 100%);
   transition: opacity 0.08s linear;
 }
 
@@ -10497,4 +10698,142 @@ button.dt-p-row.is-focused {
   .dir-result-count {
     margin-left: 0;
   }
+}
+
+/* ==========================================================================
+   REPLAY 3D / THEATER V17 — AVATAR POV, EQUIPAMENTO COMPLETO & KILLFEED CS2
+   ========================================================================== */
+
+.dt3d-pov-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #141923;
+  font: 700 14px "Chakra Petch", sans-serif;
+  letter-spacing: 0.04em;
+  position: relative;
+}
+
+.dt3d-pov-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.dt3d-pov-avatar.side-ct {
+  border: 2px solid #38bdf8;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25), 0 0 12px rgba(56, 189, 248, 0.32);
+  color: #7dd3fc;
+}
+
+.dt3d-pov-avatar.side-t {
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25), 0 0 12px rgba(245, 158, 11, 0.32);
+  color: #fde68a;
+}
+
+.dt-p-equip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.dt-eq-icon {
+  height: 13px;
+  width: auto;
+  max-width: 15px;
+  object-fit: contain;
+  display: block;
+  flex: none;
+  opacity: 0.88;
+}
+
+.dt-eq-icon.is-gear {
+  filter: brightness(0) invert(1);
+  opacity: 0.72;
+}
+
+.dt-eq-icon.is-defuse {
+  filter: brightness(0) saturate(100%) invert(70%) sepia(72%) saturate(750%) hue-rotate(175deg) brightness(102%);
+  opacity: 0.95;
+}
+
+.dt-eq-icon.is-c4 {
+  filter: brightness(0) saturate(100%) invert(58%) sepia(88%) saturate(1600%) hue-rotate(340deg) brightness(104%);
+  opacity: 0.98;
+}
+
+.dt-wpn-icon.is-main-eq {
+  height: 15px;
+  max-width: 56px;
+}
+
+.dt-eq-nades {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 2px;
+  padding-left: 4px;
+  border-left: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.dt-wpn-icon.is-nade {
+  height: 13px;
+  width: auto;
+  max-width: 14px;
+  object-fit: contain;
+  display: block;
+  opacity: 0.84;
+  filter: brightness(0) invert(1);
+}
+
+.dt-kf-plus {
+  color: #94a3b8;
+  font: 700 11px Barlow, sans-serif;
+  margin: 0 -2px;
+}
+
+.dt-kf-pill b.is-assist {
+  opacity: 0.85;
+  font-weight: 600;
+}
+
+.dt-kf-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dt-kf-mod {
+  height: 14px;
+  width: auto;
+  max-width: 16px;
+  object-fit: contain;
+  display: block;
+  filter: brightness(0) invert(1);
+  opacity: 0.92;
+}
+
+.dt-kf-mod.is-flash {
+  height: 13px;
+  opacity: 0.88;
+}
+
+.dt3d-kill-toast span.is-mod {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fde68a;
+}
+
+/* Color-grading fiel ao CS2 (realça ocre quente do deserto e azul mediterrâneo sem lavar os tons médios) */
+.dt3d-canvas {
+  filter: contrast(1.06) saturate(1.16) brightness(0.99);
 }

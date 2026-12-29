@@ -1,0 +1,13 @@
+{
+  "version": 3,
+  "map": "de_dust2",
+  "intact": true,
+  "totalTris": 1683668,
+  "totalMB": 77.42,
+  "chunks": [
+    "de_dust2_c0.glb",
+    "de_dust2_c1.glb",
+    "de_dust2_c2.glb",
+    "de_dust2_c3.glb"
+  ]
+}

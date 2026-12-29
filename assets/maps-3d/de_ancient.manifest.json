@@ -1,0 +1,17 @@
+{
+  "version": 3,
+  "map": "de_ancient",
+  "intact": true,
+  "totalTris": 3498985,
+  "totalMB": 85.4,
+  "chunks": [
+    "de_ancient_c0.glb",
+    "de_ancient_c1.glb",
+    "de_ancient_c2.glb",
+    "de_ancient_c3.glb",
+    "de_ancient_c4.glb",
+    "de_ancient_c5.glb",
+    "de_ancient_c6.glb",
+    "de_ancient_c7.glb"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "version": 3,
+  "map": "de_cache",
+  "intact": true,
+  "totalTris": 1524616,
+  "totalMB": 70,
+  "chunks": [
+    "de_cache_c0.glb",
+    "de_cache_c1.glb",
+    "de_cache_c2.glb",
+    "de_cache_c3.glb"
+  ]
+}

@@ -5,15 +5,16 @@ import bmesh
 from mathutils import Vector
 
 # ============================================================================
-# HLTPC — Preparação dos Agentes Oficiais CS2 (CT SAS & TR Phoenix) no Blender 5.3
-# Separa AgentLegs + AgentUpper (pivô na cintura) para suportar pitch + crouch (duck)
-# reais no Three.js, corrige orientação (+X forward), aplica decimação limpa (~7k tris)
+# HLTPC — Agentes Oficiais CS2 (CT SAS & TR Phoenix) no Blender 5.3
+# - Remove a arma fixa (M4/AK) para acoplarmos a arma 3D real do jogador no Three.js!
+# - Cria nó vazio WeaponAnchor na posição exata do punho direito
+# - Separa AgentLegs + AgentUpper (pivô na cintura) para pitch + crouch (duck) reais
 # ============================================================================
 
 def parse_args():
     argv = sys.argv
     args = argv[argv.index("--") + 1 :]
-    return args[0], args[1], args[2]  # in_glb, out_glb, side (CT|T)
+    return args[0], args[1], args[2]
 
 
 def find_principled(mat):
@@ -30,15 +31,11 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=in_glb)
 
-    # Remove luzes/câmeras se houver
     for obj in list(bpy.data.objects):
         if obj.type != "MESH":
             bpy.data.objects.remove(obj, do_unlink=True)
 
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
-    if not meshes:
-        raise RuntimeError(f"Sem mesh em {in_glb}")
-
     if len(meshes) > 1:
         bpy.ops.object.select_all(action="DESELECT")
         for m in meshes:
@@ -47,22 +44,19 @@ def main():
         bpy.ops.object.join()
     obj = bpy.context.view_layer.objects.active
 
-    # Aplica transformações atuais
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    # Mede bounding box em espaço Blender (Z-up)
+    # Mede e escala para altura oficial CS2 (1.78m)
     pts = [Vector(c) for c in obj.bound_box]
     min_z = min(p.z for p in pts)
     max_z = max(p.z for p in pts)
     cx = (min(p.x for p in pts) + max(p.x for p in pts)) * 0.5
     cy = (min(p.y for p in pts) + max(p.y for p in pts)) * 0.5
-    h = max(0.01, max_z - min_z)
-    scale = 1.78 / h  # Altura exata de um agente CS2 (70-72 Hammer units = ~1.78m)
+    scale = 1.78 / max(0.01, max_z - min_z)
 
-    # Centraliza pés em (0, 0, 0) e escala para 1.78m
     me = obj.data
     for v in me.vertices:
         v.co.x = (v.co.x - cx) * scale
@@ -70,7 +64,23 @@ def main():
         v.co.z = (v.co.z - min_z) * scale
     me.update()
 
-    # Limpa materiais: mantém textura Base Color nítida, remove normal maps pesados 4K
+    # Calcula o centro da arma original para posicionar o WeaponAnchor, depois remove os polígonos da arma fixa!
+    weapon_mat_indices = {i for i, m in enumerate(me.materials) if m and ("weapon" in m.name.lower() or "m4a1" in m.name.lower() or "ak47" in m.name.lower())}
+    anchor_pos = Vector((0.14, 0.24, 1.24))
+    if weapon_mat_indices:
+        bm_w = bmesh.new()
+        bm_w.from_mesh(me)
+        w_faces = [f for f in bm_w.faces if f.material_index in weapon_mat_indices]
+        if w_faces:
+            xs = [v.co.x for f in w_faces for v in f.verts]
+            ys = [v.co.y for f in w_faces for v in f.verts]
+            zs = [v.co.z for f in w_faces for v in f.verts]
+            anchor_pos = Vector(((min(xs) + max(xs)) * 0.5, (min(ys) + max(ys)) * 0.5, (min(zs) + max(zs)) * 0.5))
+            bmesh.ops.delete(bm_w, geom=w_faces, context="FACES")
+            bm_w.to_mesh(me)
+        bm_w.free()
+
+    # Limpa materiais preservando BaseColor nítido
     for mat in bpy.data.materials:
         bsdf = find_principled(mat)
         if not bsdf:
@@ -81,24 +91,19 @@ def main():
                 for l in list(inp.links):
                     mat.node_tree.links.remove(l)
         if "Roughness" in bsdf.inputs:
-            bsdf.inputs["Roughness"].default_value = 0.72
+            bsdf.inputs["Roughness"].default_value = 0.74
         if "Metallic" in bsdf.inputs:
-            bsdf.inputs["Metallic"].default_value = 0.12 if "weapon" not in mat.name.lower() else 0.45
+            bsdf.inputs["Metallic"].default_value = 0.12
         mat.use_backface_culling = False
 
-    # Decima suavemente no Blender de ~50k tris para ~8.5k tris preservando 100% das UVs e silhueta!
+    # Decima suavemente para ~7.5k tris preservando silhueta e UVs
     poly_count = len(me.polygons)
-    if poly_count > 9000:
+    if poly_count > 8000:
         mod = obj.modifiers.new("HLTPC_AgentDecimate", "DECIMATE")
-        mod.ratio = min(0.28, 8500.0 / poly_count)
+        mod.ratio = min(0.32, 7500.0 / poly_count)
         bpy.ops.object.modifier_apply(modifier=mod.name)
 
-    # Separa em 2 partes: AgentLegs (abaixo da cintura z < 0.90m ou material legs) e AgentUpper (acima da cintura, pivô em z = 0.90m)
     waist_z = 0.90
-    bm_full = bmesh.new()
-    bm_full.from_mesh(obj.data)
-    bm_full.faces.ensure_lookup_table()
-
     legs_mat_indices = {i for i, m in enumerate(obj.data.materials) if m and "leg" in m.name.lower()}
 
     def make_part(name, keep_upper, pivot_z):
@@ -106,7 +111,6 @@ def main():
         new_mesh.name = name
         new_obj = bpy.data.objects.new(name, new_mesh)
         bpy.context.collection.objects.link(new_obj)
-
         bm = bmesh.new()
         bm.from_mesh(new_mesh)
         to_del = []
@@ -129,9 +133,14 @@ def main():
 
     legs_obj = make_part("AgentLegs", False, 0.0)
     upper_obj = make_part("AgentUpper", True, waist_z)
-    bm_full.free()
-    bpy.data.objects.remove(obj, do_unlink=True)
 
+    # Cria Empty WeaponAnchor filho de AgentUpper na posição exata da arma original
+    anchor = bpy.data.objects.new("WeaponAnchor", None)
+    bpy.context.collection.objects.link(anchor)
+    anchor.parent = upper_obj
+    anchor.location = (anchor_pos.x, anchor_pos.y, anchor_pos.z - waist_z)
+
+    bpy.data.objects.remove(obj, do_unlink=True)
     bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
 
     os.makedirs(os.path.dirname(os.path.abspath(out_glb)), exist_ok=True)
@@ -145,7 +154,7 @@ def main():
         export_cameras=False,
         export_animations=False,
     )
-    print(f"[agent] {side} exportado: legs={len(legs_obj.data.polygons)} polys, upper={len(upper_obj.data.polygons)} polys -> {out_glb}", flush=True)
+    print(f"[agent] {side} OK: legs={len(legs_obj.data.polygons)}, upper={len(upper_obj.data.polygons)}, anchor={tuple(round(c,3) for c in anchor_pos)}", flush=True)
 
 
 if __name__ == "__main__":

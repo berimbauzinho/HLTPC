@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "map": "de_nuke",
+  "intact": true,
+  "totalTris": 1617556,
+  "totalMB": 41.21,
+  "chunks": [
+    "de_nuke_c0.glb",
+    "de_nuke_c1.glb",
+    "de_nuke_c2.glb",
+    "de_nuke_c3.glb",
+    "de_nuke_c4.glb"
+  ]
+}

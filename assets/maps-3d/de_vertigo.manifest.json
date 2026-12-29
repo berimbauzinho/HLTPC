@@ -1,0 +1,12 @@
+{
+  "version": 3,
+  "map": "de_vertigo",
+  "intact": true,
+  "totalTris": 883715,
+  "totalMB": 21.42,
+  "chunks": [
+    "de_vertigo_c0.glb",
+    "de_vertigo_c1.glb",
+    "de_vertigo_c2.glb"
+  ]
+}
